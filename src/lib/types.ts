@@ -1,0 +1,30 @@
+export type User = {
+  name: string;
+  email: string;
+  avatar: string;
+  role: 'administrator' | 'user';
+};
+
+export type SectorObject = {
+  id: string;
+  name: string;
+  type: 'Pertambangan' | 'Perkebunan';
+  location: string;
+  area: number; // in hectares
+  status: 'active' | 'inactive' | 'disputed';
+  owner: string;
+  lastActivity: string;
+};
+
+export type CriminalCase = {
+  id: string;
+  caseNumber: string;
+  date: string;
+  reporter: string;
+  suspect: string;
+  chronology: string;
+  articles: string;
+  status: 'Penyelidikan' | 'Penyidikan' | 'P21' | 'SP3';
+  evidencePhotoUrl?: string;
+  unit: 'Unit 1' | 'Unit 2' | 'Unit 3' | 'Unit 4';
+};
