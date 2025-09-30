@@ -9,6 +9,7 @@ import {
 } from '@/components/ui/card';
 import { criminalCases } from '@/lib/data';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { cn } from '@/lib/utils';
 
 export function RecentCases() {
   const recentCases = criminalCases.slice(0, 5);
@@ -27,11 +28,11 @@ export function RecentCases() {
             <Avatar className="hidden h-9 w-9 sm:flex">
               <AvatarFallback>{index + 1}</AvatarFallback>
             </Avatar>
-            <div className="grid gap-1">
-              <p className="text-sm font-medium leading-none">
+            <div className="grid gap-1 min-w-0">
+              <p className="text-sm font-medium leading-none truncate">
                 {caseItem.caseNumber}
               </p>
-              <p className="text-sm text-muted-foreground">
+              <p className="text-sm text-muted-foreground truncate">
                 Pelapor: {caseItem.reporter}
               </p>
             </div>
