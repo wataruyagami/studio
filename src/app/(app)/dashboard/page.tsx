@@ -8,14 +8,14 @@ export default function DashboardPage() {
   return (
     <div className="flex-1 space-y-4">
       <StatsCards />
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="col-span-1">
+      <div className="grid gap-4 lg:grid-cols-5">
+        <div className="lg:col-span-1">
           <RecentCases />
         </div>
-        <div className="col-span-1 grid grid-rows-1 gap-4">
+        <div className="lg:col-span-3">
            <MapPlaceholder />
         </div>
-        <div className="col-span-1 grid grid-rows-1 gap-4 auto-rows-min">
+        <div className="lg:col-span-1 grid grid-rows-2 gap-4 auto-rows-min">
           <CaseChart />
           <SectorChart />
         </div>
