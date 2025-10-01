@@ -2,13 +2,14 @@
 'use client';
 
 import React from 'react';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { DataTable } from '@/components/data-table/data-table';
 import { columns } from '@/components/laporan-polisi/columns';
 import { criminalCases } from '@/lib/data';
 import type { CriminalCase } from '@/lib/types';
 import { LaporanPolisiDetail } from '@/components/laporan-polisi/laporan-polisi-detail';
+import { BookCopy, CheckCircle, FileStack, FolderOpen } from 'lucide-react';
 
 export default function LaporanPolisiPage() {
   const data = criminalCases;
@@ -23,14 +24,73 @@ export default function LaporanPolisiPage() {
     }
   };
 
+  const stats = React.useMemo(() => {
+    const total = data.length;
+    const lidik = data.filter(c => c.status_perkara === 'Lidik').length;
+    const sidik = data.filter(c => c.status_perkara === 'Sidik').length;
+    const p21 = data.filter(c => c.status_perkara === 'P21').length;
+    return { total, lidik, sidik, p21 };
+  }, [data]);
 
   return (
-    <div className="h-page flex flex-col p-4 md:p-6">
-       <div className="flex items-center justify-between mb-4">
+    <div className="h-page flex flex-col p-4 md:p-6 space-y-4">
+      <div className="flex items-center justify-between">
         <div>
             <h2 className="text-2xl font-bold tracking-tight font-headline">Data Perkara</h2>
         </div>
       </div>
+
+       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">
+              Total Perkara
+            </CardTitle>
+            <FileStack className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{stats.total}</div>
+            <p className="text-xs text-muted-foreground">Jumlah semua laporan perkara</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">
+              Tahap Penyelidikan (Lidik)
+            </CardTitle>
+            <FolderOpen className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{stats.lidik}</div>
+             <p className="text-xs text-muted-foreground">Perkara dalam proses lidik</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">
+              Tahap Penyidikan (Sidik)
+            </CardTitle>
+            <BookCopy className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{stats.sidik}</div>
+             <p className="text-xs text-muted-foreground">Perkara dalam proses sidik</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">
+                Selesai (P21)
+            </CardTitle>
+            <CheckCircle className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{stats.p21}</div>
+             <p className="text-xs text-muted-foreground">Perkara dinyatakan lengkap</p>
+          </CardContent>
+        </Card>
+      </div>
+
       <div className="flex-1 grid grid-cols-1 md:grid-cols-10 gap-4 overflow-hidden">
         {/* Kolom Kiri - Tabel */}
         <div className="md:col-span-6 flex flex-col h-full overflow-hidden">
