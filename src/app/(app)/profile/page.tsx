@@ -1,0 +1,253 @@
+
+'use client';
+
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
+import * as z from 'zod';
+import { Button } from '@/components/ui/button';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useToast } from '@/hooks/use-toast';
+import { useUser } from '@/hooks/use-user';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { KeyRound, Save } from 'lucide-react';
+
+const profileSchema = z.object({
+  name: z.string().min(1, 'Nama harus diisi'),
+  email: z.string().email(),
+  nrp: z.string().min(1, 'NRP harus diisi'),
+  pangkat: z.string().min(1, 'Pangkat harus diisi'),
+  satuan: z.string().min(1, 'Satuan harus diisi'),
+});
+
+type ProfileFormValues = z.infer<typeof profileSchema>;
+
+const passwordSchema = z.object({
+    currentPassword: z.string().min(1, 'Password saat ini harus diisi'),
+    newPassword: z.string().min(8, 'Password baru minimal 8 karakter'),
+    confirmPassword: z.string(),
+}).refine(data => data.newPassword === data.confirmPassword, {
+    message: 'Konfirmasi password tidak cocok',
+    path: ['confirmPassword'],
+});
+
+type PasswordFormValues = z.infer<typeof passwordSchema>;
+
+export default function ProfilePage() {
+  const { toast } = useToast();
+  const user = useUser();
+
+  const profileForm = useForm<ProfileFormValues>({
+    resolver: zodResolver(profileSchema),
+    defaultValues: {
+      name: user.name,
+      email: user.email,
+      nrp: user.nrp || '',
+      pangkat: user.pangkat || '',
+      satuan: user.satuan || '',
+    },
+  });
+
+  const passwordForm = useForm<PasswordFormValues>({
+      resolver: zodResolver(passwordSchema),
+      defaultValues: {
+          currentPassword: '',
+          newPassword: '',
+          confirmPassword: '',
+      }
+  })
+
+  function onProfileSubmit(data: ProfileFormValues) {
+    console.log('Profile updated:', data);
+    toast({
+      title: 'Profil Diperbarui (Mode Demo)',
+      description: 'Informasi profil Anda telah disimpan.',
+    });
+  }
+
+  function onPasswordSubmit(data: PasswordFormValues) {
+    console.log('Password change attempt:', data);
+    toast({
+      title: 'Password Diubah (Mode Demo)',
+      description: 'Password Anda telah berhasil diperbarui.',
+    });
+    passwordForm.reset();
+  }
+
+  return (
+    <div className="space-y-6 p-4 md:p-6">
+      <div>
+        <h2 className="text-2xl font-bold tracking-tight font-headline">
+          Profil Pengguna
+        </h2>
+        <p className="text-muted-foreground">
+          Kelola informasi akun dan pengaturan Anda.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2">
+           <Card>
+            <CardHeader>
+                <CardTitle>Informasi Profil</CardTitle>
+                <CardDescription>Perbarui data pribadi Anda di sini.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                <Form {...profileForm}>
+                <form onSubmit={profileForm.handleSubmit(onProfileSubmit)} className="space-y-6">
+                    <div className="flex items-center space-x-6">
+                         <Avatar className="h-20 w-20">
+                            <AvatarImage src={user.avatar} alt={user.name} />
+                            <AvatarFallback>{user.name.charAt(0)}</AvatarFallback>
+                        </Avatar>
+                        <Button type="button" variant="outline">Ubah Foto</Button>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <FormField
+                            control={profileForm.control}
+                            name="name"
+                            render={({ field }) => (
+                                <FormItem>
+                                <FormLabel>Nama Lengkap</FormLabel>
+                                <FormControl>
+                                    <Input {...field} />
+                                </FormControl>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                         <FormField
+                            control={profileForm.control}
+                            name="email"
+                            render={({ field }) => (
+                                <FormItem>
+                                <FormLabel>Email</FormLabel>
+                                <FormControl>
+                                    <Input {...field} readOnly />
+                                </FormControl>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                         <FormField
+                            control={profileForm.control}
+                            name="nrp"
+                            render={({ field }) => (
+                                <FormItem>
+                                <FormLabel>NRP</FormLabel>
+                                <FormControl>
+                                    <Input {...field} />
+                                </FormControl>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                         <FormField
+                            control={profileForm.control}
+                            name="pangkat"
+                            render={({ field }) => (
+                                <FormItem>
+                                <FormLabel>Pangkat</FormLabel>
+                                <FormControl>
+                                    <Input {...field} />
+                                </FormControl>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                         <FormField
+                            control={profileForm.control}
+                            name="satuan"
+                            render={({ field }) => (
+                                <FormItem className="md:col-span-2">
+                                <FormLabel>Satuan</FormLabel>
+                                <FormControl>
+                                    <Input {...field} />
+                                </FormControl>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                    </div>
+                    <div className="flex justify-end">
+                    <Button type="submit">
+                        <Save className="mr-2 h-4 w-4" />
+                        Simpan Perubahan
+                    </Button>
+                    </div>
+                </form>
+                </Form>
+            </CardContent>
+            </Card>
+        </div>
+        <div>
+        <Card>
+            <CardHeader>
+                <CardTitle>Ubah Password</CardTitle>
+                <CardDescription>Pastikan Anda menggunakan password yang kuat.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                 <Form {...passwordForm}>
+                    <form onSubmit={passwordForm.handleSubmit(onPasswordSubmit)} className="space-y-4">
+                        <FormField
+                            control={passwordForm.control}
+                            name="currentPassword"
+                            render={({ field }) => (
+                                <FormItem>
+                                <FormLabel>Password Saat Ini</FormLabel>
+                                <FormControl>
+                                    <Input type="password" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                         <FormField
+                            control={passwordForm.control}
+                            name="newPassword"
+                            render={({ field }) => (
+                                <FormItem>
+                                <FormLabel>Password Baru</FormLabel>
+                                <FormControl>
+                                    <Input type="password" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                         <FormField
+                            control={passwordForm.control}
+                            name="confirmPassword"
+                            render={({ field }) => (
+                                <FormItem>
+                                <FormLabel>Konfirmasi Password Baru</FormLabel>
+                                <FormControl>
+                                    <Input type="password" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                        <div className="flex justify-end pt-2">
+                            <Button type="submit">
+                                <KeyRound className="mr-2 h-4 w-4" />
+                                Ubah Password
+                            </Button>
+                        </div>
+                    </form>
+                 </Form>
+            </CardContent>
+        </Card>
+        </div>
+      </div>
+    </div>
+  );
+}
