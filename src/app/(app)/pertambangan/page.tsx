@@ -6,14 +6,14 @@ import { BiaxialBarChart } from "@/components/pertambangan/biaxial-bar-chart";
 
 export default function PertambanganPage() {
   return (
-    <div className="h-full w-full grid grid-cols-1 md:grid-cols-10 gap-4 p-4 md:p-6">
+    <div className="h-page grid grid-cols-1 md:grid-cols-10 gap-4 p-4 md:p-6">
       {/* Kolom 1 */}
-      <div className="md:col-span-3 flex flex-col h-page overflow-hidden">
+      <div className="md:col-span-3 flex flex-col h-full overflow-hidden">
         <MapPlaceholder />
       </div>
 
       {/* Kolom 2 (Dibagi menjadi 2 baris) */}
-      <div className="md:col-span-4 grid grid-rows-4 gap-4 h-page overflow-hidden">
+      <div className="md:col-span-4 grid grid-rows-4 gap-4 h-full overflow-hidden">
         <Card className="row-span-1 p-2">
           <CardContent className="p-0.5 h-full">
             <BiaxialBarChart />
@@ -28,7 +28,7 @@ export default function PertambanganPage() {
 
 
       {/* Kolom 3 */}
-      <Card className="md:col-span-3 flex flex-col h-page overflow-hidden">
+      <Card className="md:col-span-3 flex flex-col h-full overflow-hidden">
         <ScrollArea className="flex-1">
           <CardContent className="p-6">
             <div className="flex items-center justify-center h-full">
