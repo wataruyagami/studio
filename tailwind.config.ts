@@ -10,7 +10,7 @@ export default {
   theme: {
     extend: {
       height: {
-        page: 'calc(100vh - 8rem)', // Full height minus header and footer
+        page: 'calc(100vh - 7rem)', // Full height minus header (4rem) and footer (3rem)
       },
       fontFamily: {
         body: ['Inter', 'sans-serif'],

@@ -22,7 +22,7 @@ export default function PertambanganPage() {
           </CardContent>
         </Card>
         <Card className="row-span-3">
-          <CardContent className="p-6 h-full flex items-center justify-center">
+          <CardContent className="p-6 h-full flex items-center justify-center overflow-hidden">
              <p className="text-muted-foreground">Kolom 2, Baris 2</p>
           </CardContent>
         </Card>
