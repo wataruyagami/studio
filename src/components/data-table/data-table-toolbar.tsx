@@ -9,8 +9,8 @@ import { useRouter } from 'next/navigation';
 interface DataTableToolbarProps<TData> {
   table: Table<TData>;
   filterColumnId: string;
-  addHref: string;
-  addLabel: string;
+  addHref?: string;
+  addLabel?: string;
 }
 
 export function DataTableToolbar<TData>({
@@ -37,10 +37,12 @@ export function DataTableToolbar<TData>({
           <FileDown className="mr-2 h-4 w-4" />
           Export PDF
         </Button>
-        <Button size="sm" className="h-8" onClick={() => router.push(addHref)}>
-          <PlusCircle className="mr-2 h-4 w-4" />
-          {addLabel}
-        </Button>
+        {addHref && addLabel && (
+          <Button size="sm" className="h-8" onClick={() => router.push(addHref)}>
+            <PlusCircle className="mr-2 h-4 w-4" />
+            {addLabel}
+          </Button>
+        )}
       </div>
     </div>
   );

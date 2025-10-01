@@ -34,8 +34,8 @@ interface DataTableProps<TData, TValue> {
   data: TData[];
   toolbarProps: {
     filterColumnId: string;
-    addHref: string;
-    addLabel: string;
+    addHref?: string;
+    addLabel?: string;
   }
   showPagination?: boolean;
 }

@@ -21,8 +21,6 @@ export default function PertambanganPage() {
             data={data}
             toolbarProps={{
               filterColumnId: "name",
-              addHref: "/pertambangan/new",
-              addLabel: "Tambah Objek",
             }}
             showPagination={false}
           />
