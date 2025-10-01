@@ -172,9 +172,7 @@ export function ObjectDetail({ object, data }: ObjectDetailProps) {
             </Card>
         </div>
         <div className="p-4 pt-0 mt-auto">
-            <div className="flex flex-col items-center justify-center text-center p-8 rounded-lg bg-muted/30">
-                <p className="text-sm text-muted-foreground">Pilih item dari tabel untuk melihat detail lengkapnya di sini.</p>
-            </div>
+            {/* The placeholder div was here */}
         </div>
      </div>
   );
