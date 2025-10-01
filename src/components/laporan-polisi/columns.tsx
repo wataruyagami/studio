@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { MoreHorizontal } from 'lucide-react';
 import { useUser } from '@/hooks/use-user';
 import { useToast } from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
 
 const StatusBadge = ({ status }: { status: CriminalCase['status'] }) => {
   const variant: 'default' | 'secondary' | 'destructive' | 'outline' =
