@@ -37,4 +37,5 @@ export type CriminalCase = {
   status: 'Lidik' | 'Sidik' | 'Henti Lidik' | 'Henti Sidik' | 'HAP 1' | 'HAP 2' | 'P21' | 'Lainnya';
   evidencePhotoUrl?: string;
   unit: 'Unit 1' | 'Unit 2' | 'Unit 3' | 'Unit 4';
+  submittedBy: string; // User's email
 };

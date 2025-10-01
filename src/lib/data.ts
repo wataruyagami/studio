@@ -27,4 +27,56 @@ export const sectorObjects: SectorObject[] = [
     { id: "17", name: "Gudang Pupuk Bersubsidi", type: 'Perkebunan', subType: 'Lainnya', location: 'Loa Kulu', latitude: -0.55, longitude: 116.92, area: 1, status: 'active', owner: 'Dinas Pertanian', lastActivity: '2024-06-05', submittedBy: 'user@polreskukar.id', imageUrl: 'https://picsum.photos/seed/gudang1/600/400', description: 'Gudang penyimpanan dan distribusi pupuk untuk petani.' }
 ];
 
-export const criminalCases: CriminalCase[] = [];
+export const criminalCases: CriminalCase[] = [
+    {
+      id: "LP001",
+      caseNumber: "LP/B/01/I/2024/SPKT/POLRES KUKAR",
+      date: "2024-01-10",
+      reporter: "Siti Aminah",
+      suspect: "Joko Susilo",
+      chronology: "Pada hari Senin tanggal 8 Januari 2024, sekitar pukul 15.00 WITA, pelapor melihat terlapor melakukan penambangan batubara tanpa izin di lahan milik pelapor di Desa Sumber Sari, Kecamatan Loa Kulu.",
+      articles: "Pasal 158 UU No. 3 Tahun 2020 tentang Pertambangan Mineral dan Batubara.",
+      status: "Lidik",
+      unit: "Unit 2",
+      submittedBy: "user@polreskukar.id",
+      evidencePhotoUrl: "https://picsum.photos/seed/evidence1/600/400"
+    },
+    {
+      id: "LP002",
+      caseNumber: "LP/A/05/II/2024/SPKT/POLRES KUKAR",
+      date: "2024-02-22",
+      reporter: "Aipda Budi Santoso",
+      suspect: "PT. Sawit Makmur",
+      chronology: "Tim patroli menemukan adanya kegiatan pembukaan lahan dengan cara membakar di area konsesi PT. Sawit Makmur yang diduga melanggar peraturan perundang-undangan.",
+      articles: "Pasal 108 UU No. 32 Tahun 2009 tentang Perlindungan dan Pengelolaan Lingkungan Hidup.",
+      status: "Sidik",
+      unit: "Unit 4",
+      submittedBy: "admin@polreskukar.id",
+      evidencePhotoUrl: "https://picsum.photos/seed/evidence2/600/400"
+    },
+    {
+      id: "LP003",
+      caseNumber: "LP/B/12/III/2024/SPKT/POLRES KUKAR",
+      date: "2024-03-15",
+      reporter: "Rahmat Hidayat",
+      suspect: "Tidak Diketahui",
+      chronology: "Pelapor melaporkan kehilangan 2 ekor sapi di area perkebunan miliknya. Diduga dicuri dan diangkut menggunakan truk pada malam hari.",
+      articles: "Pasal 363 KUHP tentang Pencurian dengan Pemberatan.",
+      status: "P21",
+      unit: "Unit 1",
+      submittedBy: "user@polreskukar.id"
+    },
+    {
+      id: "LP004",
+      caseNumber: "LP/B/25/IV/2024/SPKT/POLRES KUKAR",
+      date: "2024-04-05",
+      reporter: "Warga Desa Muara Kaman",
+      suspect: "CV. Berkah Alam",
+      chronology: "Adanya laporan dari masyarakat terkait dugaan penggunaan jetty non-resmi (NR) untuk pengangkutan hasil tambang yang menyebabkan kerusakan jalan desa.",
+      articles: "Pasal 161 UU No. 3 Tahun 2020 tentang Pertambangan Mineral dan Batubara.",
+      status: "Henti Sidik",
+      unit: "Unit 2",
+      submittedBy: "user@polreskukar.id",
+      evidencePhotoUrl: "https://picsum.photos/seed/evidence3/600/400"
+    }
+  ];
