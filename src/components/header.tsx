@@ -27,10 +27,10 @@ import {
 import { useUser } from '@/hooks/use-user';
 
 const navItems = [
-  { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-  { href: '/pertambangan', icon: Landmark, label: 'Pertambangan' },
-  { href: '/perkebunan', icon: GanttChartSquare, label: 'Perkebunan' },
-  { href: '/laporan-polisi', icon: ShieldHalf, label: 'Laporan Polisi' },
+  { href: '/dashboard', label: 'Dashboard' },
+  { href: '/pertambangan', label: 'Pertambangan' },
+  { href: '/perkebunan', label: 'Perkebunan' },
+  { href: '/laporan-polisi', label: 'Laporan Polisi' },
 ];
 
 export function Header() {
@@ -39,24 +39,26 @@ export function Header() {
   const user = useUser();
 
   return (
-    <header className="sticky top-0 z-10 flex h-16 items-center gap-4 border-b bg-background/80 px-4 backdrop-blur-sm md:px-6">
-      <Link href="/dashboard" className="flex items-center gap-2">
-        <AppLogo className="h-6 w-6 text-primary" />
-        <h1 className="hidden md:block text-lg font-semibold font-headline text-foreground">
-          Mastermind Report
-        </h1>
-      </Link>
+    <header className="sticky top-0 z-10 flex h-16 items-center border-b bg-background/80 px-4 backdrop-blur-sm md:px-6">
+      <div className="flex w-1/3 items-center">
+        <Link href="/dashboard" className="flex items-center gap-2">
+          <AppLogo className="h-6 w-6 text-primary" />
+          <h1 className="hidden md:block text-lg font-semibold font-headline text-foreground">
+            Mastermind Report
+          </h1>
+        </Link>
+      </div>
 
-      <nav className="flex-1 justify-center hidden md:flex">
-        <div className="flex items-center space-x-4 lg:space-x-6">
+      <nav className="flex w-1/3 justify-center">
+        <div className="hidden items-center space-x-2 rounded-full border bg-card p-1 md:flex">
           {navItems.map((item) => (
             <Link
               key={item.href}
               href={item.href}
               className={cn(
-                'text-sm font-medium transition-colors hover:text-primary',
+                'rounded-full px-4 py-1.5 text-sm font-medium transition-colors hover:bg-muted',
                 pathname.startsWith(item.href)
-                  ? 'text-primary'
+                  ? 'bg-accent text-accent-foreground'
                   : 'text-muted-foreground'
               )}
             >
@@ -67,9 +69,9 @@ export function Header() {
              <Link
                 href="/users"
                 className={cn(
-                  'text-sm font-medium transition-colors hover:text-primary',
+                  'rounded-full px-4 py-1.5 text-sm font-medium transition-colors hover:bg-muted',
                   pathname.startsWith('/users')
-                    ? 'text-primary'
+                    ? 'bg-accent text-accent-foreground'
                     : 'text-muted-foreground'
                 )}
               >
@@ -79,7 +81,7 @@ export function Header() {
         </div>
       </nav>
 
-      <div className="flex flex-1 items-center justify-end gap-2">
+      <div className="flex w-1/3 items-center justify-end gap-2">
         <Button variant="ghost" size="icon">
           <Bell />
           <span className="sr-only">Notifications</span>
