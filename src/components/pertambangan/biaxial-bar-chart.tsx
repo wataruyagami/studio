@@ -1,7 +1,7 @@
 
 "use client"
 
-import { Bar, BarChart, CartesianGrid, Legend, Rectangle, Tooltip, XAxis, YAxis } from "recharts"
+import { Bar, BarChart, CartesianGrid, Legend, Tooltip, XAxis, YAxis } from "recharts"
 
 import {
   Card,
@@ -66,19 +66,16 @@ export function BiaxialBarChart() {
             <Legend />
             <Bar
               dataKey="resmi"
-              stackId="a"
               fill="var(--color-resmi)"
-              radius={[0, 0, 4, 4]}
+              radius={[4, 4, 0, 0]}
             />
             <Bar
               dataKey="nonResmi"
-              stackId="a"
               fill="var(--color-nonResmi)"
               radius={[4, 4, 0, 0]}
             />
              <Bar
               dataKey="lain"
-              stackId="a"
               fill="var(--color-lain)"
               radius={4}
             />
