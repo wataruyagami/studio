@@ -252,6 +252,67 @@ export default function NewPertambanganPage() {
                       </FormItem>
                     )}
                   />
+                   <Card>
+                    <CardHeader>
+                      <CardTitle className="text-base">Informasi Lokasi</CardTitle>
+                      <CardDescription>
+                        Isi manual atau dapatkan lokasi saat ini.
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <FormField
+                          control={form.control}
+                          name="latitude"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Latitude</FormLabel>
+                              <FormControl>
+                                <Input placeholder="-0.5021" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <div className="flex items-end gap-2">
+                          <FormField
+                              control={form.control}
+                              name="longitude"
+                              render={({ field }) => (
+                                  <FormItem className="flex-1">
+                                  <FormLabel>Longitude</FormLabel>
+                                  <FormControl>
+                                      <Input placeholder="117.1534" {...field} />
+                                  </FormControl>
+                                  <FormMessage />
+                                  </FormItem>
+                              )}
+                          />
+                          <Button type="button" variant="outline" size="sm" onClick={getCurrentLocation} className="h-10">
+                              <MapPin className="mr-2 h-4 w-4" /> Ambil
+                          </Button>
+                        </div>
+                      </div>
+                      <div className="mt-4">
+                        <FormField
+                          control={form.control}
+                          name="alamat"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Alamat (Otomatis)</FormLabel>
+                              <FormControl>
+                                <Textarea placeholder="Alamat akan terisi setelah koordinat didapatkan..." {...field} readOnly/>
+                              </FormControl>
+                              <FormDescription>
+                                Alamat diekstrak secara otomatis dari data geopoint.
+                              </FormDescription>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+                    </CardContent>
+                  </Card>
                 </div>
                 <div className="space-y-4">
                   <Card>
@@ -303,68 +364,6 @@ export default function NewPertambanganPage() {
                 </div>
               </div>
 
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-base">Informasi Lokasi</CardTitle>
-                  <CardDescription>
-                    Isi manual atau dapatkan lokasi saat ini.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <FormField
-                      control={form.control}
-                      name="latitude"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Latitude</FormLabel>
-                          <FormControl>
-                            <Input placeholder="-0.5021" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <div className="flex items-end gap-2">
-                      <FormField
-                          control={form.control}
-                          name="longitude"
-                          render={({ field }) => (
-                              <FormItem className="flex-1">
-                              <FormLabel>Longitude</FormLabel>
-                              <FormControl>
-                                  <Input placeholder="117.1534" {...field} />
-                              </FormControl>
-                              <FormMessage />
-                              </FormItem>
-                          )}
-                      />
-                      <Button type="button" variant="outline" size="sm" onClick={getCurrentLocation} className="h-10">
-                          <MapPin className="mr-2 h-4 w-4" /> Ambil
-                      </Button>
-                    </div>
-                  </div>
-                  <div className="mt-4">
-                    <FormField
-                      control={form.control}
-                      name="alamat"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Alamat (Otomatis)</FormLabel>
-                          <FormControl>
-                            <Textarea placeholder="Alamat akan terisi setelah koordinat didapatkan..." {...field} readOnly/>
-                          </FormControl>
-                          <FormDescription>
-                            Alamat diekstrak secara otomatis dari data geopoint.
-                          </FormDescription>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </div>
-                </CardContent>
-              </Card>
-
               <FormField
                 control={form.control}
                 name="keterangan"
@@ -393,5 +392,3 @@ export default function NewPertambanganPage() {
     </div>
   );
 }
-
-    
