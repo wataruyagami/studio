@@ -29,9 +29,6 @@ export default function LaporanPolisiPage() {
        <div className="flex items-center justify-between mb-4">
         <div>
             <h2 className="text-2xl font-bold tracking-tight font-headline">Data Perkara</h2>
-            <p className="text-muted-foreground">
-            Kelola semua laporan polisi terkait pertambangan dan perkebunan.
-            </p>
         </div>
       </div>
       <div className="flex-1 grid grid-cols-1 md:grid-cols-10 gap-4 overflow-hidden">
@@ -41,7 +38,7 @@ export default function LaporanPolisiPage() {
             columns={columns}
             data={data}
             toolbarProps={{
-              filterColumnId: "caseNumber",
+              filterColumnId: "nomor_laporan",
             }}
             onRowClick={handleRowClick}
             selectedRowId={selectedCase?.id}
