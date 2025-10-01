@@ -116,10 +116,9 @@ export function ObjectDetail({ object, data }: ObjectDetailProps) {
                 
                 <Card className="bg-muted/30">
                     <CardContent className="p-4 space-y-3">
-                         <DetailRow icon={Building} label="Nama Entitas" value={object.name} valueClassName="font-semibold" />
+                         <DetailRow icon={Building} label="Nama Perusahaan" value={object.name} valueClassName="font-semibold" />
                          <DetailRow icon={UserIcon} label="Pemilik" value={object.owner} />
                          <DetailRow icon={BarChart2} label="Jenis Objek" value={object.subType} />
-                         <DetailRow icon={Tag} label="Status" value={<StatusBadge status={object.status} />} />
                     </CardContent>
                 </Card>
 
