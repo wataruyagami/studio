@@ -69,7 +69,7 @@ const SubmitterInfo = ({ submitter }: { submitter: User | undefined }) => {
                     </Avatar>
                     <div>
                         <p className="text-sm font-semibold">{submitter.name}</p>
-                        <p className="text-xs text-muted-foreground">{submitter.pangkat} | {submitter.unit}</p>
+                        <p className="text-xs text-muted-foreground">{submitter.pangkat} / NRP {submitter.nrp}</p>
                     </div>
                 </div>
             </CardContent>
@@ -145,7 +145,6 @@ export function ObjectDetail({ object, data }: ObjectDetailProps) {
                         </CardContent>
                     </Card>
                 )}
-                 <DetailRow icon={Hash} label="ID Objek" value={object.id} />
             </CardContent>
             <div className="p-4 pt-0">
                 <SubmitterInfo submitter={submitter} />
