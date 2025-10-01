@@ -8,14 +8,14 @@ export default function PertambanganPage() {
   return (
     <div className="h-page w-full grid grid-cols-1 md:grid-cols-10 gap-4">
       {/* Kolom 1 */}
-      <Card className="md:col-span-3 flex flex-col">
+      <Card className="md:col-span-3 flex flex-col h-page overflow-hidden">
         <CardContent className="p-0 h-full">
             <MapPlaceholder />
         </CardContent>
       </Card>
 
       {/* Kolom 2 (Dibagi menjadi 2 baris) */}
-      <div className="md:col-span-4 grid grid-rows-4 gap-4">
+      <div className="md:col-span-4 grid grid-rows-4 gap-4 h-page overflow-hidden">
         <Card className="row-span-1">
           <CardContent className="p-0.5 h-full">
             <BiaxialBarChart />
@@ -30,7 +30,7 @@ export default function PertambanganPage() {
 
 
       {/* Kolom 3 */}
-      <Card className="md:col-span-3 flex flex-col">
+      <Card className="md:col-span-3 flex flex-col h-page overflow-hidden">
         <ScrollArea className="flex-1">
           <CardContent className="p-6">
             <div className="flex items-center justify-center h-full">
