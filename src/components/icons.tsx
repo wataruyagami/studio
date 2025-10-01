@@ -1,15 +1,14 @@
-export const AppLogo = (props: React.SVGProps<SVGSVGElement>) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    {...props}
-  >
-    <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
-    <circle cx="12" cy="12" r="2" fill="hsl(var(--accent))" stroke="none" />
-  </svg>
+import Image from 'next/image';
+import { cn } from '@/lib/utils';
+
+export const AppLogo = (props: React.HTMLAttributes<HTMLDivElement>) => (
+    <div {...props}>
+        <Image 
+            src="https://i.imghippo.com/files/zQZ8084mog.webp"
+            alt="App Logo"
+            width={80}
+            height={80}
+            className="object-contain"
+        />
+    </div>
 );

@@ -55,7 +55,7 @@ export default function LoginPage() {
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
           <div className="flex justify-center mb-4">
-            <AppLogo className="h-10 w-10 text-primary" />
+            <AppLogo className="h-20 w-20" />
           </div>
           <CardTitle className="text-2xl font-headline">Mastermind Report</CardTitle>
           <CardDescription>

@@ -42,7 +42,7 @@ export function Header() {
     <header className="sticky top-0 z-10 flex h-16 items-center border-b-2 bg-card px-4 md:px-6">
       <div className="flex w-1/4 items-center">
         <Link href="/dashboard" className="flex items-center gap-2">
-          <AppLogo className="h-6 w-6 text-primary" />
+          <AppLogo className="h-10 w-10" />
           <h1 className="hidden md:block text-lg font-semibold font-headline text-foreground">
             Mastermind Report
           </h1>
