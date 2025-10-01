@@ -30,7 +30,7 @@ const navItems = [
   { href: '/dashboard', label: 'Dashboard' },
   { href: '/pertambangan', label: 'Pertambangan' },
   { href: '/perkebunan', label: 'Perkebunan' },
-  { href: '/laporan-polisi', label: 'Laporan Polisi' },
+  { href: '/laporan-polisi', label: 'Data Perkara' },
 ];
 
 export function Header() {
@@ -55,7 +55,7 @@ export function Header() {
               key={item.href}
               href={item.href}
               className={cn(
-                'rounded-full px-4 py-1.5 text-sm font-medium transition-colors hover:bg-muted',
+                'rounded-full px-4 py-1.5 text-sm font-medium transition-colors hover:bg-muted whitespace-nowrap',
                 pathname.startsWith(item.href)
                   ? 'bg-accent text-accent-foreground'
                   : 'text-muted-foreground'
