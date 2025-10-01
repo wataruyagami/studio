@@ -6,7 +6,7 @@ export default function PerkebunanPage() {
   const data = sectorObjects.filter(obj => obj.type === 'Perkebunan');
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 h-full flex flex-col">
       <div className="flex items-center justify-between">
         <div>
             <h2 className="text-2xl font-bold tracking-tight font-headline">Objek Perkebunan</h2>
