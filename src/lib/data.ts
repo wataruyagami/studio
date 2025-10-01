@@ -6,11 +6,11 @@ export const users: User[] = [
 ];
 
 export const sectorObjects: SectorObject[] = [
-  { id: 'PTB-001', name: 'PT. Bara Sejahtera', type: 'Pertambangan', location: 'Sanga-Sanga', area: 5000, status: 'active', owner: 'John Doe', lastActivity: '2023-10-15' },
-  { id: 'PTB-002', name: 'CV. Emas Hitam', type: 'Pertambangan', location: 'Muara Jawa', area: 2500, status: 'inactive', owner: 'Jane Smith', lastActivity: '2022-05-20' },
-  { id: 'PKB-001', name: 'PT. Sawit Makmur', type: 'Perkebunan', location: 'Loa Kulu', area: 10000, status: 'active', owner: 'Robert Brown', lastActivity: '2023-11-01' },
-  { id: 'PKB-002', name: 'Koperasi Tani Jaya', type: 'Perkebunan', location: 'Tenggarong Seberang', area: 3000, status: 'disputed', owner: 'Emily White', lastActivity: '2023-01-30' },
-  { id: 'PTB-003', name: 'PT. Kaltim Prima Coal', type: 'Pertambangan', location: 'Sanga-Sanga', area: 12000, status: 'active', owner: 'Michael Green', lastActivity: '2023-11-05' },
+  { id: 'PTB-001', name: 'PT. Bara Sejahtera', type: 'Pertambangan', subType: 'Jetty Resmi', location: 'Sanga-Sanga', area: 5000, status: 'active', owner: 'John Doe', lastActivity: '2023-10-15' },
+  { id: 'PTB-002', name: 'CV. Emas Hitam', type: 'Pertambangan', subType: 'Pit Tambang NR', location: 'Muara Jawa', area: 2500, status: 'inactive', owner: 'Jane Smith', lastActivity: '2022-05-20' },
+  { id: 'PKB-001', name: 'PT. Sawit Makmur', type: 'Perkebunan', subType: 'PKS', location: 'Loa Kulu', area: 10000, status: 'active', owner: 'Robert Brown', lastActivity: '2023-11-01' },
+  { id: 'PKB-002', name: 'Koperasi Tani Jaya', type: 'Perkebunan', subType: 'Lahan', location: 'Tenggarong Seberang', area: 3000, status: 'disputed', owner: 'Emily White', lastActivity: '2023-01-30' },
+  { id: 'PTB-003', name: 'PT. Kaltim Prima Coal', type: 'Pertambangan', subType: 'Pit Tambang Resmi', location: 'Sanga-Sanga', area: 12000, status: 'active', owner: 'Michael Green', lastActivity: '2023-11-05' },
 ];
 
 export const criminalCases: CriminalCase[] = [
@@ -22,7 +22,7 @@ export const criminalCases: CriminalCase[] = [
     suspect: 'Belum Diketahui',
     chronology: 'Telah terjadi penambangan ilegal di wilayah konsesi PT. Bara Sejahtera...',
     articles: 'Pasal 158 UU Minerba',
-    status: 'Penyelidikan',
+    status: 'Lidik',
     unit: 'Unit 2',
     evidencePhotoUrl: 'https://picsum.photos/seed/101/400/300',
   },
@@ -34,7 +34,7 @@ export const criminalCases: CriminalCase[] = [
     suspect: 'Joko Susilo',
     chronology: 'Tersangka diduga melakukan perambahan hutan di area perkebunan PT. Sawit Makmur...',
     articles: 'Pasal 82 UU P3H',
-    status: 'Penyidikan',
+    status: 'Sidik',
     unit: 'Unit 3',
   },
   {
@@ -56,7 +56,7 @@ export const criminalCases: CriminalCase[] = [
     suspect: 'Tidak Cukup Bukti',
     chronology: 'Dugaan pencemaran lingkungan oleh limbah tambang...',
     articles: 'Pasal 98 UU PPLH',
-    status: 'SP3',
+    status: 'Henti Sidik',
     unit: 'Unit 4',
   },
   {
@@ -67,7 +67,7 @@ export const criminalCases: CriminalCase[] = [
     suspect: 'CV. Emas Hitam',
     chronology: 'Konflik lahan antara warga dan perusahaan...',
     articles: 'Pasal 162 UU Minerba',
-    status: 'Penyelidikan',
+    status: 'Lidik',
     unit: 'Unit 2',
   },
 ];

@@ -22,15 +22,15 @@ const StatusBadge = ({ status }: { status: CriminalCase['status'] }) => {
   const variant: 'default' | 'secondary' | 'destructive' | 'outline' =
     status === 'P21'
       ? 'default'
-      : status === 'Penyidikan'
+      : ['Lidik', 'Sidik'].includes(status)
       ? 'outline'
-      : status === 'SP3'
+      : ['Henti Lidik', 'Henti Sidik'].includes(status)
       ? 'destructive'
       : 'secondary';
   
   const statusColor = status === 'P21' ? 'bg-green-500 hover:bg-green-600' :
-                      status === 'Penyidikan' ? 'border-amber-500 text-amber-500' :
-                      status === 'SP3' ? '' : ''
+                      status === 'Sidik' ? 'border-amber-500 text-amber-500' :
+                      '';
 
   return <Badge variant={variant} className={cn(statusColor)}>{status}</Badge>;
 };

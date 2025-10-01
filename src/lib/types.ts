@@ -9,6 +9,7 @@ export type SectorObject = {
   id: string;
   name: string;
   type: 'Pertambangan' | 'Perkebunan';
+  subType: string;
   location: string;
   area: number; // in hectares
   status: 'active' | 'inactive' | 'disputed';
@@ -24,7 +25,7 @@ export type CriminalCase = {
   suspect: string;
   chronology: string;
   articles: string;
-  status: 'Penyelidikan' | 'Penyidikan' | 'P21' | 'SP3';
+  status: 'Lidik' | 'Sidik' | 'Henti Lidik' | 'Henti Sidik' | 'HAP 1' | 'HAP 2' | 'P21' | 'Lainnya';
   evidencePhotoUrl?: string;
   unit: 'Unit 1' | 'Unit 2' | 'Unit 3' | 'Unit 4';
 };
