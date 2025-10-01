@@ -1,0 +1,104 @@
+
+'use client';
+
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
+import * as z from 'zod';
+import { Button } from '@/components/ui/button';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { AppLogo } from '@/components/icons';
+import { useRouter } from 'next/navigation';
+import { useToast } from '@/hooks/use-toast';
+import { LogIn } from 'lucide-react';
+
+const loginSchema = z.object({
+  email: z.string().email('Email tidak valid').min(1, 'Email harus diisi'),
+  password: z.string().min(1, 'Password harus diisi'),
+});
+
+type LoginFormValues = z.infer<typeof loginSchema>;
+
+export default function LoginPage() {
+  const router = useRouter();
+  const { toast } = useToast();
+
+  const form = useForm<LoginFormValues>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: {
+      email: '',
+      password: '',
+    }
+  });
+
+  function onSubmit(data: LoginFormValues) {
+    // Mock login logic
+    console.log('Login attempt with:', data);
+    toast({
+      title: 'Login Berhasil (Mode Demo)',
+      description: 'Anda akan diarahkan ke dashboard.',
+    });
+    // In a real app, you'd verify credentials and set a session
+    router.push('/dashboard');
+  }
+
+  return (
+    <div className="flex items-center justify-center min-h-screen bg-background">
+      <Card className="w-full max-w-sm">
+        <CardHeader className="text-center">
+          <div className="flex justify-center mb-4">
+            <AppLogo className="h-10 w-10 text-primary" />
+          </div>
+          <CardTitle className="text-2xl font-headline">Mastermind Report</CardTitle>
+          <CardDescription>
+            Satuan Reserse Kriminal Polres Kutai Kartanegara
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+              <FormField
+                control={form.control}
+                name="email"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Email</FormLabel>
+                    <FormControl>
+                      <Input type="email" placeholder="email@polreskukar.id" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="password"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Password</FormLabel>
+                    <FormControl>
+                      <Input type="password" placeholder="••••••••" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <Button type="submit" className="w-full mt-2">
+                <LogIn className="mr-2" />
+                Login
+              </Button>
+            </form>
+          </Form>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
