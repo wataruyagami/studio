@@ -10,6 +10,7 @@ import { FileText, User as UserIcon, Calendar, ShieldQuestion, FileInput, Finger
 import { useMemo } from "react";
 import { cn } from '@/lib/utils';
 import { ScrollArea } from '../ui/scroll-area';
+import { RadarChartPerkara } from './radar-chart-perkara';
 
 type DetailProps = {
   caseData: CriminalCase | null;
@@ -26,15 +27,6 @@ const DetailRow = ({ icon: Icon, label, value, valueClassName }: { icon: React.E
             {value}
         </div>
     </div>
-);
-
-const StatsCard = ({ label, value }: { label: string, value: string }) => (
-    <Card className="bg-muted/30">
-        <CardContent className="p-4">
-             <p className="text-sm text-muted-foreground">{label}</p>
-             <p className="text-xl font-bold">{value}</p>
-        </CardContent>
-    </Card>
 );
 
 const SubmitterInfo = ({ submitter }: { submitter: CriminalCase['reportedBy'] | undefined }) => {
@@ -63,18 +55,6 @@ const SubmitterInfo = ({ submitter }: { submitter: CriminalCase['reportedBy'] | 
 };
 
 export function LaporanPolisiDetail({ caseData, data }: DetailProps) {
-  const stats = useMemo(() => {
-    const totalCases = data.length;
-    const activeCases = data.filter(c => c.status_perkara === 'Lidik' || c.status_perkara === 'Sidik').length;
-    const statusCounts = data.reduce((acc, c) => {
-        acc[c.status_perkara] = (acc[c.status_perkara] || 0) + 1;
-        return acc;
-    }, {} as Record<string, number>);
-    const mostCommonStatus = Object.entries(statusCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || 'N/A';
-
-    return { totalCases, activeCases, mostCommonStatus };
-  }, [data]);
-
 
   if (caseData) {
     return (
@@ -139,16 +119,16 @@ export function LaporanPolisiDetail({ caseData, data }: DetailProps) {
 
   return (
     <div className="flex flex-col h-full p-4 space-y-4">
-      <div>
-        <h3 className="text-lg font-semibold leading-none mb-4">Statistik Perkara</h3>
-        <div className="grid grid-cols-2 gap-4">
-          <StatsCard label="Total Perkara" value={stats.totalCases.toString()} />
-          <StatsCard label="Perkara Aktif" value={stats.activeCases.toString()} />
-          <StatsCard label="Status Terbanyak" value={stats.mostCommonStatus} />
-        </div>
-      </div>
-      <div className="flex-1 flex flex-col items-center justify-center text-center p-8 rounded-lg bg-muted/30">
-          <FileText className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
+        <Card className="flex-1 bg-muted/30 flex flex-col">
+            <CardHeader>
+            <CardTitle className="text-base">Distribusi Status Perkara per Unit</CardTitle>
+            </CardHeader>
+            <CardContent className="flex-1">
+                <RadarChartPerkara data={data} />
+            </CardContent>
+        </Card>
+      <div className="flex flex-col items-center justify-center text-center p-8 rounded-lg bg-muted/30 mt-auto">
+          <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
           <p className="text-sm text-muted-foreground">Pilih laporan dari tabel untuk melihat detail lengkapnya di sini.</p>
       </div>
     </div>
