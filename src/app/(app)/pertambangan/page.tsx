@@ -1,5 +1,6 @@
 import { MapPlaceholder } from "@/components/dashboard/map-placeholder";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { BiaxialBarChart } from "@/components/pertambangan/biaxial-bar-chart";
 
 export default function PertambanganPage() {
   return (
@@ -8,14 +9,7 @@ export default function PertambanganPage() {
         <MapPlaceholder />
       </div>
       <div className="md:col-span-3 space-y-4">
-        <Card>
-          <CardHeader>
-            <CardTitle>Kolom 2, Baris 1</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p>Konten akan ditambahkan di sini.</p>
-          </CardContent>
-        </Card>
+        <BiaxialBarChart />
         <Card>
           <CardHeader>
             <CardTitle>Kolom 2, Baris 2</CardTitle>
