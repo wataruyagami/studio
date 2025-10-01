@@ -2,7 +2,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import * as z from 'zod';
 import { Button } from '@/components/ui/button';
 import {
@@ -31,12 +31,48 @@ const userSchema = z.object({
   nrp: z.string().min(1, 'NRP harus diisi'),
   pangkat: z.string().min(1, 'Pangkat harus diisi'),
   role: z.enum(['Admin', 'Pimpinan', 'Kanit', 'Staf', 'Lapangan']),
+  subRole: z.enum(['Kapolres', 'Wakapolres', 'Kasat']).optional(),
   unit: z.enum(['Pidum', 'PPA', 'Eksus', 'Tipidter', 'Tipidkor']),
   satuan: z.string().min(1, 'Satuan harus diisi'),
 });
 
 type UserFormValues = z.infer<typeof userSchema>;
 
+const ConditionalSubRoleField = ({ control }: { control: any }) => {
+  const role = useWatch({
+    control,
+    name: 'role',
+  });
+
+  if (role === 'Pimpinan') {
+    return (
+      <FormField
+        control={control}
+        name="subRole"
+        render={({ field }) => (
+          <FormItem>
+            <FormLabel>Sub Role Pimpinan</FormLabel>
+            <Select onValueChange={field.onChange} defaultValue={field.value}>
+              <FormControl>
+                <SelectTrigger>
+                  <SelectValue placeholder="Pilih sub role pimpinan" />
+                </SelectTrigger>
+              </FormControl>
+              <SelectContent>
+                {['Kapolres', 'Wakapolres', 'Kasat'].map(r => (
+                  <SelectItem key={r} value={r}>{r}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+    );
+  }
+
+  return null;
+}
 
 export default function NewUserPage() {
     const { toast } = useToast();
@@ -146,6 +182,7 @@ export default function NewUserPage() {
                     </FormItem>
                   )}
                 />
+                <ConditionalSubRoleField control={form.control} />
                 <FormField
                   control={form.control}
                   name="unit"

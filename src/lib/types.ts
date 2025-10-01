@@ -4,6 +4,7 @@ export type User = {
   email: string;
   avatar: string;
   role: 'administrator' | 'user' | 'pimpinan' | 'kanit' | 'staf' | 'lapangan';
+  subRole?: 'Kapolres' | 'Wakapolres' | 'Kasat';
   nrp?: string;
   pangkat?: string;
   unit?: 'Pidum' | 'PPA' | 'Eksus' | 'Tipidter' | 'Tipidkor';

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { ColumnDef } from '@tanstack/react-table';
@@ -18,15 +19,17 @@ import { useToast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
 import { id } from 'date-fns/locale';
 
-const RoleBadge = ({ role }: { role: User['role'] }) => {
+const RoleBadge = ({ role, subRole }: { role: User['role'], subRole?: User['subRole'] }) => {
   const variant: 'default' | 'secondary' | 'destructive' | 'outline' =
     role === 'administrator'
       ? 'default'
       : role === 'pimpinan'
       ? 'destructive'
       : 'secondary';
+  
+  const displayRole = role === 'pimpinan' && subRole ? subRole : role;
 
-  return <Badge variant={variant}>{role}</Badge>;
+  return <Badge variant={variant}>{displayRole}</Badge>;
 };
 
 const RowActions = ({ row }: { row: any }) => {
@@ -73,7 +76,10 @@ export const columns: ColumnDef<User>[] = [
   {
     accessorKey: 'role',
     header: 'Role',
-    cell: ({ row }) => <RoleBadge role={row.getValue('role')} />,
+    cell: ({ row }) => {
+        const user = row.original as User;
+        return <RoleBadge role={user.role} subRole={user.subRole} />;
+    },
   },
   {
     accessorKey: 'nrp',
