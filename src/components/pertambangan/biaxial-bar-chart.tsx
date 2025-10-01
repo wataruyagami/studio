@@ -33,7 +33,7 @@ const chartConfig = {
   },
   lain: {
     label: "Lainnya",
-    color: "hsl(var(--chart-3))",
+    color: "hsl(260, 60%, 80%)", // Pastel Purple
   }
 }
 
