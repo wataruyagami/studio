@@ -1,3 +1,4 @@
+
 "use client"
 
 import { Bar, BarChart, CartesianGrid, Legend, Rectangle, Tooltip, XAxis, YAxis } from "recharts"
@@ -16,22 +17,21 @@ import {
 } from "@/components/ui/chart"
 
 const chartData = [
-  { month: "January", desktop: 186, mobile: 80 },
-  { month: "February", desktop: 305, mobile: 200 },
-  { month: "March", desktop: 237, mobile: 120 },
-  { month: "April", desktop: 73, mobile: 190 },
-  { month: "May", desktop: 209, mobile: 130 },
-  { month: "June", desktop: 214, mobile: 140 },
+  { objectType: "Jetty Resmi", count: 18 },
+  { objectType: "Jetty NR", count: 25 },
+  { objectType: "Workshop", count: 32 },
+  { objectType: "SPBU", count: 15 },
+  { objectType: "Pit Resmi", count: 45 },
+  { objectType: "Pit NR", count: 60 },
+  { objectType: "Stockpile Resmi", count: 22 },
+  { objectType: "Stockpile NR", count: 35 },
+  { objectType: "Pangkalan", count: 12 },
 ]
 
 const chartConfig = {
-  desktop: {
-    label: "Desktop",
+  count: {
+    label: "Jumlah",
     color: "hsl(var(--chart-1))",
-  },
-  mobile: {
-    label: "Mobile",
-    color: "hsl(var(--chart-2))",
   },
 }
 
@@ -39,37 +39,32 @@ export function BiaxialBarChart() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Statistik Objek</CardTitle>
-        <CardDescription>Januari - Juni 2024</CardDescription>
+        <CardTitle>Statistik Objek Pertambangan</CardTitle>
+        <CardDescription>Jumlah objek berdasarkan jenis</CardDescription>
       </CardHeader>
       <CardContent>
-        <ChartContainer config={chartConfig}>
-          <BarChart accessibilityLayer data={chartData}>
+        <ChartContainer config={chartConfig} className="h-[300px] w-full">
+          <BarChart accessibilityLayer data={chartData} margin={{ top: 20, right: 20, bottom: 60, left: 20 }}>
             <CartesianGrid vertical={false} />
             <XAxis
-              dataKey="month"
+              dataKey="objectType"
               tickLine={false}
               tickMargin={10}
               axisLine={false}
-              tickFormatter={(value) => value.slice(0, 3)}
+              angle={-45}
+              textAnchor="end"
+              interval={0}
+              height={1}
+              tick={{ fontSize: 12 }}
             />
-            <YAxis yAxisId="left" orientation="left" />
-            <YAxis yAxisId="right" orientation="right" />
+            <YAxis />
             <Tooltip
               cursor={false}
               content={<ChartTooltipContent indicator="line" />}
             />
-            <Legend />
             <Bar
-              dataKey="desktop"
-              yAxisId="left"
-              fill="var(--color-desktop)"
-              radius={4}
-            />
-            <Bar
-              dataKey="mobile"
-              yAxisId="right"
-              fill="var(--color-mobile)"
+              dataKey="count"
+              fill="var(--color-count)"
               radius={4}
             />
           </BarChart>
