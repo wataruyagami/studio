@@ -155,25 +155,24 @@ export function ObjectDetail({ object, data }: ObjectDetailProps) {
   }
 
   return (
-     <div className="flex flex-col h-full">
-        <div className="p-4 space-y-4 flex-1">
-            <h3 className="text-lg font-semibold leading-none mb-4">Statistik Objek Pertambangan</h3>
-            <div className="grid grid-cols-1 gap-4">
-                <StatsCard label="Kategori Objek Terbanyak" value={stats.mostCommonSubType} />
-                <StatsCard label="Kecamatan Terbanyak" value={stats.mostCommonLocation} />
-            </div>
-            <Card className="h-[250px] bg-muted/30">
-                <CardHeader>
-                    <CardTitle className="text-base">Distribusi Tipe Objek</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <RadarChartComponent />
-                </CardContent>
-            </Card>
+    <div className="flex flex-col h-full p-4 space-y-4">
+      <div>
+        <h3 className="text-lg font-semibold leading-none mb-4">Statistik Objek Pertambangan</h3>
+        <div className="grid grid-cols-1 gap-4">
+          <StatsCard label="Kategori Objek Terbanyak" value={stats.mostCommonSubType} />
+          <StatsCard label="Kecamatan Terbanyak" value={stats.mostCommonLocation} />
         </div>
-        <div className="p-4 pt-0 mt-auto">
-            {/* The placeholder div was here */}
-        </div>
-     </div>
+      </div>
+      <Card className="flex-1 bg-muted/30 flex flex-col">
+        <CardHeader>
+          <CardTitle className="text-base">Distribusi Tipe Objek</CardTitle>
+        </CardHeader>
+        <CardContent className="flex-1">
+          <RadarChartComponent />
+        </CardContent>
+      </Card>
+      <div className="pt-0 mt-auto">
+      </div>
+    </div>
   );
 }
