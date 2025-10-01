@@ -1,23 +1,29 @@
 import { MapPlaceholder } from "@/components/dashboard/map-placeholder";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DataTable } from '@/components/data-table/data-table';
+import { columns } from '@/components/pertambangan/columns';
+import { sectorObjects } from '@/lib/data';
 import { BiaxialBarChart } from "@/components/pertambangan/biaxial-bar-chart";
+import { Card, CardHeader, CardContent, CardTitle } from "@/components/ui/card";
 
 export default function PertambanganPage() {
+  const data = sectorObjects.filter(obj => obj.type === 'Pertambangan');
+
   return (
     <div className="grid grid-cols-1 md:grid-cols-10 gap-4 h-full">
-      <div className="md:col-span-4 h-full">
+      <div className="md:col-span-4 h-full row-span-2">
         <MapPlaceholder />
       </div>
       <div className="md:col-span-4 space-y-4">
         <BiaxialBarChart />
-        <Card>
-          <CardHeader>
-            <CardTitle>Kolom 2, Baris 2</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p>Konten akan ditambahkan di sini.</p>
-          </CardContent>
-        </Card>
+        <DataTable
+            columns={columns}
+            data={data}
+            toolbarProps={{
+              filterColumnId: "name",
+              addHref: "/pertambangan/new",
+              addLabel: "Tambah Objek",
+            }}
+          />
       </div>
       <div className="md:col-span-2 space-y-4">
         <Card>
