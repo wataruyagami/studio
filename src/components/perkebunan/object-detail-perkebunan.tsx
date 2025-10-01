@@ -1,0 +1,158 @@
+
+'use client';
+
+import Image from 'next/image';
+import { SectorObject, User } from "@/lib/types";
+import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
+import { Badge } from "../ui/badge";
+import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
+import { Leaf, MapPin, Building, User as UserIcon, Globe, FileText, BarChart2, Ruler } from "lucide-react";
+import { useMemo } from "react";
+import { users } from '@/lib/data';
+import { cn } from '@/lib/utils';
+import { ScrollArea } from '../ui/scroll-area';
+
+type ObjectDetailProps = {
+  object: SectorObject | null;
+  data: SectorObject[];
+};
+
+const DetailRow = ({ icon: Icon, label, value, valueClassName }: { icon: React.ElementType, label: string, value: React.ReactNode, valueClassName?: string }) => (
+    <div className="flex items-start text-sm">
+        <div className="flex items-center w-2/5 text-muted-foreground">
+            <Icon className="h-4 w-4 mr-2 flex-shrink-0" />
+            <span className="font-medium">{label}</span>
+        </div>
+        <div className={cn("w-3/5 text-foreground break-words", valueClassName)}>
+            {value}
+        </div>
+    </div>
+);
+
+const StatsCard = ({ label, value }: { label: string, value: string }) => (
+    <Card className="bg-muted/30">
+        <CardContent className="p-4">
+             <p className="text-sm text-muted-foreground">{label}</p>
+             <p className="text-xl font-bold">{value}</p>
+        </CardContent>
+    </Card>
+);
+
+const SubmitterInfo = ({ submitter }: { submitter: User | undefined }) => {
+    if (!submitter) {
+        return null;
+    }
+    return (
+        <Card className="bg-card/50 mt-auto">
+            <CardHeader className="p-3">
+                <CardTitle className="text-sm font-medium">Informasi Pengirim</CardTitle>
+            </CardHeader>
+            <CardContent className="p-3 pt-0">
+                <div className="flex items-center space-x-3">
+                    <Avatar className="h-9 w-9">
+                        <AvatarImage src={submitter.avatar} alt={submitter.name} />
+                        <AvatarFallback>{submitter.name.charAt(0)}</AvatarFallback>
+                    </Avatar>
+                    <div>
+                        <p className="text-sm font-semibold">{submitter.name}</p>
+                        <p className="text-xs text-muted-foreground">{submitter.pangkat} / NRP {submitter.nrp}</p>
+                    </div>
+                </div>
+            </CardContent>
+        </Card>
+    );
+};
+
+export function ObjectDetailPerkebunan({ object, data }: ObjectDetailProps) {
+  const stats = useMemo(() => {
+    const subTypeCounts = data.reduce((acc, obj) => {
+        if(obj.type === 'Perkebunan') {
+            acc[obj.subType] = (acc[obj.subType] || 0) + 1;
+        }
+        return acc;
+    }, {} as Record<string, number>);
+
+    const locationCounts = data.reduce((acc, obj) => {
+        if(obj.type === 'Perkebunan') {
+            acc[obj.location] = (acc[obj.location] || 0) + 1;
+        }
+        return acc;
+    }, {} as Record<string, number>);
+
+    const mostCommonSubType = Object.entries(subTypeCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || 'N/A';
+    const mostCommonLocation = Object.entries(locationCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || 'N/A';
+    
+    return { mostCommonSubType, mostCommonLocation };
+  }, [data]);
+
+  const submitter = useMemo(() => {
+    if (!object) return undefined;
+    return users.find(u => u.email === object.submittedBy);
+  }, [object]);
+
+
+  if (object) {
+    return (
+        <div className="flex flex-col h-full">
+            <CardContent className="p-4 flex-1 space-y-4 overflow-y-auto">
+                {object.imageUrl && (
+                    <div className="relative aspect-video w-full rounded-lg overflow-hidden border">
+                         <Image src={object.imageUrl} alt={object.name} layout="fill" objectFit="cover" data-ai-hint="plantation aerial" />
+                    </div>
+                )}
+                
+                <Card className="bg-muted/30">
+                    <CardContent className="p-4 space-y-3">
+                         <DetailRow icon={Building} label="Nama Entitas" value={object.name} valueClassName="font-semibold" />
+                         <DetailRow icon={UserIcon} label="Pemilik" value={object.owner} />
+                         <DetailRow icon={BarChart2} label="Jenis Objek" value={object.subType} />
+                         <DetailRow icon={Ruler} label="Luas" value={`${object.area} Ha`} />
+                    </CardContent>
+                </Card>
+
+                <Card className="bg-muted/30">
+                     <CardHeader className="p-4 pb-2">
+                        <CardTitle className="text-base flex items-center"><MapPin className="mr-2 h-4 w-4"/> Lokasi</CardTitle>
+                    </CardHeader>
+                    <CardContent className="p-4 pt-2 space-y-3">
+                         <DetailRow icon={MapPin} label="Kecamatan" value={object.location} />
+                         <DetailRow icon={Globe} label="Koordinat" value={`${object.latitude}, ${object.longitude}`} />
+                    </CardContent>
+                </Card>
+                
+                {object.description && (
+                    <Card className="bg-muted/30 flex flex-col h-44">
+                        <CardHeader className="p-4 pb-2">
+                            <CardTitle className="text-base flex items-center"><FileText className="mr-2 h-4 w-4"/> Keterangan</CardTitle>
+                        </CardHeader>
+                        <CardContent className="p-4 pt-2 flex-1 overflow-hidden">
+                            <ScrollArea className="h-full">
+                                <p className="text-sm text-muted-foreground pr-4">{object.description}</p>
+                            </ScrollArea>
+                        </CardContent>
+                    </Card>
+                )}
+            </CardContent>
+            <div className="p-4 pt-0">
+                <SubmitterInfo submitter={submitter} />
+            </div>
+        </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col h-full p-4 space-y-4">
+      <div>
+        <h3 className="text-lg font-semibold leading-none mb-4">Statistik Objek Perkebunan</h3>
+        <div className="grid grid-cols-1 gap-4">
+          <StatsCard label="Kategori Objek Terbanyak" value={stats.mostCommonSubType} />
+          <StatsCard label="Kecamatan Terbanyak" value={stats.mostCommonLocation} />
+        </div>
+      </div>
+      <div className="flex-1 flex flex-col items-center justify-center text-center p-8 rounded-lg bg-muted/30">
+          <Leaf className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
+          <p className="text-sm text-muted-foreground">Pilih item dari tabel untuk melihat detail lengkapnya di sini.</p>
+      </div>
+    </div>
+  );
+}

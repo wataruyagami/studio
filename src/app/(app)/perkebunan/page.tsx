@@ -1,29 +1,70 @@
-import { DataTable } from '@/components/data-table/data-table';
-import { columns } from '@/components/perkebunan/columns';
-import { sectorObjects } from '@/lib/data';
+
+'use client';
+
+import { Card, CardContent } from "@/components/ui/card";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { MapPlaceholder } from "@/components/dashboard/map-placeholder";
+import { BarChartPerkebunan } from "@/components/perkebunan/bar-chart-perkebunan";
+import { DataTable } from "@/components/data-table/data-table";
+import { columns } from "@/components/perkebunan/columns";
+import { sectorObjects } from "@/lib/data";
+import React from 'react';
+import { SectorObject } from '@/lib/types';
+import { ObjectDetailPerkebunan } from '@/components/perkebunan/object-detail-perkebunan';
 
 export default function PerkebunanPage() {
   const data = sectorObjects.filter(obj => obj.type === 'Perkebunan');
+  const [selectedObject, setSelectedObject] = React.useState<SectorObject | null>(null);
+
+  const handleRowClick = (row: any) => {
+    const clickedObject = row.original as SectorObject;
+    if (selectedObject && selectedObject.id === clickedObject.id) {
+        setSelectedObject(null); // Deselect if the same row is clicked again
+    } else {
+        setSelectedObject(clickedObject);
+    }
+  };
 
   return (
-    <div className="space-y-4 h-full flex flex-col p-4 md:p-6">
-      <div className="flex items-center justify-between">
-        <div>
-            <h2 className="text-2xl font-bold tracking-tight font-headline">Objek Perkebunan</h2>
-            <p className="text-muted-foreground">
-            Kelola semua data objek terkait sektor perkebunan.
-            </p>
+    <div className="h-page flex flex-col p-4 md:p-6">
+        <div className="flex-1 grid grid-cols-1 md:grid-cols-10 gap-4 overflow-hidden">
+        {/* Kolom 1 */}
+        <div className="md:col-span-3 flex flex-col h-full overflow-hidden">
+          <MapPlaceholder />
         </div>
+
+        {/* Kolom 2 (Dibagi menjadi 2 baris) */}
+        <div className="md:col-span-4 grid grid-rows-4 gap-4 h-full overflow-hidden">
+          <Card className="row-span-1 p-2">
+            <CardContent className="p-0.5 h-full">
+              <BarChartPerkebunan />
+            </CardContent>
+          </Card>
+          <Card className="row-span-3 flex flex-col overflow-hidden">
+            <CardContent className="p-2 h-full flex flex-col">
+              <DataTable
+                columns={columns}
+                data={data}
+                toolbarProps={{
+                  filterColumnId: "name",
+                  addHref: "/perkebunan/new",
+                  addLabel: "Tambah Objek",
+                }}
+                onRowClick={handleRowClick}
+                selectedRowId={selectedObject?.id}
+              />
+            </CardContent>
+          </Card>
+        </div>
+
+
+        {/* Kolom 3 */}
+        <Card className="md:col-span-3 flex flex-col h-full overflow-hidden">
+          <ScrollArea className="flex-1">
+            <ObjectDetailPerkebunan object={selectedObject} data={data} />
+          </ScrollArea>
+        </Card>
       </div>
-      <DataTable
-        columns={columns}
-        data={data}
-        toolbarProps={{
-          filterColumnId: "name",
-          addHref: "/perkebunan/new",
-          addLabel: "Tambah Objek",
-        }}
-      />
     </div>
   );
 }

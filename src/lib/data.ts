@@ -1,3 +1,4 @@
+
 import type { SectorObject, CriminalCase, User } from './types';
 
 export const users: User[] = [
@@ -19,9 +20,11 @@ export const sectorObjects: SectorObject[] = [
     { id: "10", name: "Pit Ilegal Sebulu", type: 'Pertambangan', subType: 'Pit Tambang NR', location: 'Sebulu', latitude: -0.05, longitude: 116.9, area: 150, status: 'disputed', owner: 'Tidak Diketahui', lastActivity: '2024-02-15', submittedBy: 'user@polreskukar.id', imageUrl: 'https://picsum.photos/seed/pit3/600/400' },
     { id: "11", name: "Workshop Samboja", type: 'Pertambangan', subType: 'Workshop', location: 'Samboja', latitude: -1.0, longitude: 116.95, area: 10, status: 'active', owner: 'CV. Maju Jaya', lastActivity: '2024-03-20', submittedBy: 'admin@polreskukar.id', imageUrl: 'https://picsum.photos/seed/workshop2/600/400' },
     { id: "12", name: "Stockpile Muara Jawa", type: 'Pertambangan', subType: 'Stockpile NR', location: 'Muara Jawa', latitude: -0.8, longitude: 117.2, area: 45, status: 'active', owner: 'H. Ilham', lastActivity: '2024-04-25', submittedBy: 'user@polreskukar.id', imageUrl: 'https://picsum.photos/seed/stockpile2/600/400' },
-    { id: "13", name: "Sawit Sumbermas", type: 'Perkebunan', subType: 'Lahan', location: 'Kota Bangun', area: 500, status: 'active', owner: 'PT. SS', lastActivity: '2024-05-01', submittedBy: 'user@polreskukar.id' },
-    { id: "14", name: "PKS Kenohan", type: 'Perkebunan', subType: 'PKS', location: 'Kenohan', area: 30, status: 'active', owner: 'PT. Kenohan Sawit', lastActivity: '2024-05-10', submittedBy: 'admin@polreskukar.id' },
-    { id: "15", name: "Lahan Sengketa Tenggarong", type: 'Perkebunan', subType: 'Lahan', location: 'Tenggarong Seberang', area: 120, status: 'disputed', owner: 'Gugatan Warga', lastActivity: '2024-05-15', submittedBy: 'user@polreskukar.id' },
+    { id: "13", name: "Sawit Sumbermas", type: 'Perkebunan', subType: 'Lahan', location: 'Kota Bangun', latitude: -0.25, longitude: 116.6, area: 500, status: 'active', owner: 'PT. SS', lastActivity: '2024-05-01', submittedBy: 'user@polreskukar.id', imageUrl: 'https://picsum.photos/seed/sawit1/600/400', description: 'Perkebunan kelapa sawit inti milik perusahaan.' },
+    { id: "14", name: "PKS Kenohan", type: 'Perkebunan', subType: 'PKS', location: 'Kenohan', latitude: -0.1, longitude: 116.75, area: 30, status: 'active', owner: 'PT. Kenohan Sawit', lastActivity: '2024-05-10', submittedBy: 'admin@polreskukar.id', imageUrl: 'https://picsum.photos/seed/pks1/600/400', description: 'Pabrik Kelapa Sawit (PKS) dengan kapasitas 60 ton/jam.' },
+    { id: "15", name: "Lahan Sengketa Tenggarong", type: 'Perkebunan', subType: 'Lahan', location: 'Tenggarong Seberang', latitude: -0.4, longitude: 116.98, area: 120, status: 'disputed', owner: 'Gugatan Warga', lastActivity: '2024-05-15', submittedBy: 'user@polreskukar.id', imageUrl: 'https://picsum.photos/seed/sengketa1/600/400', description: 'Lahan sawit yang sedang dalam proses sengketa antara perusahaan dan masyarakat adat.' },
+    { id: "16", name: "Workshop Alat Berat Sawit", type: 'Perkebunan', subType: 'Workshop', location: 'Muara Kaman', latitude: -0.18, longitude: 116.7, area: 8, status: 'active', owner: 'Koperasi Tani Maju', lastActivity: '2024-06-01', submittedBy: 'admin@polreskukar.id', imageUrl: 'https://picsum.photos/seed/workshop3/600/400' },
+    { id: "17", name: "Gudang Pupuk Bersubsidi", type: 'Perkebunan', subType: 'Lainnya', location: 'Loa Kulu', latitude: -0.55, longitude: 116.92, area: 1, status: 'active', owner: 'Dinas Pertanian', lastActivity: '2024-06-05', submittedBy: 'user@polreskukar.id', imageUrl: 'https://picsum.photos/seed/gudang1/600/400', description: 'Gudang penyimpanan dan distribusi pupuk untuk petani.' }
 ];
 
 export const criminalCases: CriminalCase[] = [];
