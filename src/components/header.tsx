@@ -64,19 +64,6 @@ export function Header() {
               {item.label}
             </Link>
           ))}
-           {user.role === 'administrator' && (
-             <Link
-                href="/users"
-                className={cn(
-                  'rounded-full px-4 py-1.5 text-sm font-medium transition-colors hover:bg-muted',
-                  pathname.startsWith('/users')
-                    ? 'bg-accent text-accent-foreground'
-                    : 'text-muted-foreground'
-                )}
-              >
-                Pengguna
-              </Link>
-           )}
       </nav>
 
       <div className="flex w-1/3 items-center justify-end gap-2">
