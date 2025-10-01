@@ -51,8 +51,8 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
       </div>
-      <div className="grid grid-cols-5 gap-4 flex-[5]">
-        <Card className="col-span-1 flex flex-col">
+      <div className="grid lg:grid-cols-4 gap-4 flex-[5]">
+        <Card className="lg:col-span-1 flex flex-col">
           <CardHeader className="pb-2">
             <CardTitle className="text-base flex items-center gap-2">
               <List className="h-4 w-4" />
@@ -63,10 +63,10 @@ export default function DashboardPage() {
             <p>Daftar data objek akan ditampilkan di sini. Pengguna dapat memilih item untuk melihat detailnya.</p>
           </CardContent>
         </Card>
-        <div className="col-span-3">
+        <div className="lg:col-span-2">
             <MapPlaceholder />
         </div>
-        <Card className="col-span-1 flex flex-col">
+        <Card className="lg:col-span-1 flex flex-col">
             <CardHeader className="pb-2">
                 <CardTitle className="text-base flex items-center gap-2">
                     <FileText className="h-4 w-4" />
