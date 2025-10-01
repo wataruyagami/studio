@@ -98,7 +98,7 @@ export default function NewLaporanPolisiPage() {
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="flex-1 flex flex-col overflow-hidden">
-          <ScrollArea className="flex-1 -mr-4 pr-4">
+          <ScrollArea className="flex-1 pr-4">
             <div className="space-y-6">
               <Card>
                 <CardHeader>
@@ -355,6 +355,8 @@ export default function NewLaporanPolisiPage() {
     </div>
   );
 }
+
+    
 
     
 

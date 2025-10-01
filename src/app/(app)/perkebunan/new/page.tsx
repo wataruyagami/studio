@@ -183,7 +183,7 @@ export default function NewPerkebunanPage() {
       
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="flex-1 flex flex-col overflow-hidden">
-          <ScrollArea className="flex-1 -mr-4 pr-4">
+          <ScrollArea className="flex-1 pr-4">
             <div className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-4">
@@ -383,5 +383,7 @@ export default function NewPerkebunanPage() {
     </div>
   );
 }
+
+    
 
     
