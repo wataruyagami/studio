@@ -42,8 +42,6 @@ export default function LaporanPolisiPage() {
             data={data}
             toolbarProps={{
               filterColumnId: "caseNumber",
-              addHref: "/laporan-polisi/new",
-              addLabel: "Tambah Laporan",
             }}
             onRowClick={handleRowClick}
             selectedRowId={selectedCase?.id}

@@ -1,9 +1,9 @@
+
 'use client';
 
 import { ColumnDef } from '@tanstack/react-table';
 import { CriminalCase } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
-import { Checkbox } from '@/components/ui/checkbox';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -69,25 +69,6 @@ const RowActions = ({ row }: { row: any }) => {
 };
 
 export const columns: ColumnDef<CriminalCase>[] = [
-  {
-    id: 'select',
-    header: ({ table }) => (
-      <Checkbox
-        checked={table.getIsAllPageRowsSelected()}
-        onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-        aria-label="Select all"
-      />
-    ),
-    cell: ({ row }) => (
-      <Checkbox
-        checked={row.getIsSelected()}
-        onCheckedChange={(value) => row.toggleSelected(!!value)}
-        aria-label="Select row"
-      />
-    ),
-    enableSorting: false,
-    enableHiding: false,
-  },
   {
     accessorKey: 'caseNumber',
     header: 'Nomor LP',
