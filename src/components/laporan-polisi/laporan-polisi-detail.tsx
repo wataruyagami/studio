@@ -2,13 +2,12 @@
 'use client';
 
 import Image from 'next/image';
-import { CriminalCase, User } from "@/lib/types";
+import { CriminalCase } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { Badge } from "../ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
-import { FileText, User as UserIcon, Calendar, ShieldQuestion, FileInput, Fingerprint, Gavel, Scale } from "lucide-react";
+import { FileText, User as UserIcon, Calendar, ShieldQuestion, FileInput, Fingerprint, Gavel, Scale, Info, Users, Briefcase } from "lucide-react";
 import { useMemo } from "react";
-import { users } from '@/lib/data';
 import { cn } from '@/lib/utils';
 import { ScrollArea } from '../ui/scroll-area';
 
@@ -38,7 +37,7 @@ const StatsCard = ({ label, value }: { label: string, value: string }) => (
     </Card>
 );
 
-const SubmitterInfo = ({ submitter }: { submitter: User | undefined }) => {
+const SubmitterInfo = ({ submitter }: { submitter: CriminalCase['reportedBy'] | undefined }) => {
     if (!submitter) {
         return null;
     }
@@ -50,7 +49,7 @@ const SubmitterInfo = ({ submitter }: { submitter: User | undefined }) => {
             <CardContent className="p-3 pt-0">
                 <div className="flex items-center space-x-3">
                     <Avatar className="h-9 w-9">
-                        <AvatarImage src={submitter.avatar} alt={submitter.name} />
+                        {/* <AvatarImage src={submitter.avatar} alt={submitter.name} /> */}
                         <AvatarFallback>{submitter.name.charAt(0)}</AvatarFallback>
                     </Avatar>
                     <div>
@@ -66,20 +65,15 @@ const SubmitterInfo = ({ submitter }: { submitter: User | undefined }) => {
 export function LaporanPolisiDetail({ caseData, data }: DetailProps) {
   const stats = useMemo(() => {
     const totalCases = data.length;
-    const activeCases = data.filter(c => c.status === 'Lidik' || c.status === 'Sidik').length;
+    const activeCases = data.filter(c => c.status_perkara === 'Lidik' || c.status_perkara === 'Sidik').length;
     const statusCounts = data.reduce((acc, c) => {
-        acc[c.status] = (acc[c.status] || 0) + 1;
+        acc[c.status_perkara] = (acc[c.status_perkara] || 0) + 1;
         return acc;
     }, {} as Record<string, number>);
     const mostCommonStatus = Object.entries(statusCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || 'N/A';
 
     return { totalCases, activeCases, mostCommonStatus };
   }, [data]);
-
-  const submitter = useMemo(() => {
-    if (!caseData) return undefined;
-    return users.find(u => u.email === caseData.submittedBy);
-  }, [caseData]);
 
 
   if (caseData) {
@@ -88,7 +82,7 @@ export function LaporanPolisiDetail({ caseData, data }: DetailProps) {
             <CardContent className="p-4 flex-1 space-y-4 overflow-y-auto">
                 {caseData.evidencePhotoUrl && (
                     <div className="relative aspect-video w-full rounded-lg overflow-hidden border">
-                         <Image src={caseData.evidencePhotoUrl} alt={`Bukti untuk ${caseData.caseNumber}`} layout="fill" objectFit="cover" data-ai-hint="evidence crime" />
+                         <Image src={caseData.evidencePhotoUrl} alt={`Bukti untuk ${caseData.nomor_laporan}`} layout="fill" objectFit="cover" data-ai-hint="evidence crime" />
                     </div>
                 )}
                 
@@ -97,12 +91,23 @@ export function LaporanPolisiDetail({ caseData, data }: DetailProps) {
                         <CardTitle className="text-base flex items-center"><FileInput className="mr-2 h-4 w-4"/> Detail Laporan</CardTitle>
                     </CardHeader>
                     <CardContent className="p-4 pt-2 space-y-3">
-                         <DetailRow icon={Fingerprint} label="Nomor LP" value={caseData.caseNumber} valueClassName="font-semibold" />
-                         <DetailRow icon={Calendar} label="Tanggal" value={new Date(caseData.date).toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric' })} />
-                         <DetailRow icon={UserIcon} label="Pelapor" value={caseData.reporter} />
-                         <DetailRow icon={ShieldQuestion} label="Terlapor" value={caseData.suspect} />
-                         <DetailRow icon={Gavel} label="Status" value={<Badge variant={caseData.status === 'P21' ? 'default' : caseData.status === 'Lidik' || caseData.status === 'Sidik' ? 'outline' : 'destructive'} className={caseData.status === 'P21' ? 'bg-green-500' : ''}>{caseData.status}</Badge>} />
-                         <DetailRow icon={Scale} label="Pasal" value={caseData.articles} />
+                         <DetailRow icon={Fingerprint} label="Nomor LP" value={caseData.nomor_laporan} valueClassName="font-semibold" />
+                         <DetailRow icon={Info} label="Jenis Laporan" value={caseData.jenis_laporan} />
+                         <DetailRow icon={Calendar} label="Tanggal Laporan" value={new Date(caseData.tanggal_laporan).toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric' })} />
+                         <DetailRow icon={Gavel} label="Perkara" value={caseData.perkara} />
+                         <DetailRow icon={Scale} label="Pasal" value={caseData.pasal || "-"} />
+                         <DetailRow icon={Briefcase} label="Status" value={<Badge variant={caseData.status_perkara === 'P21' ? 'default' : caseData.status_perkara === 'Lidik' || caseData.status_perkara === 'Sidik' ? 'outline' : 'destructive'} className={caseData.status_perkara === 'P21' ? 'bg-green-500' : ''}>{caseData.status_perkara}</Badge>} />
+                    </CardContent>
+                </Card>
+
+                <Card className="bg-muted/30">
+                     <CardHeader className="p-4 pb-2">
+                        <CardTitle className="text-base flex items-center"><Users className="mr-2 h-4 w-4"/> Pihak Terlibat</CardTitle>
+                    </CardHeader>
+                    <CardContent className="p-4 pt-2 space-y-3">
+                         <DetailRow icon={UserIcon} label="Pelapor" value={caseData.pelapor.nama} />
+                         <DetailRow icon={Info} label="Status Pelapor" value={caseData.pelapor.status} />
+                         <DetailRow icon={ShieldQuestion} label="Terlapor" value={caseData.terlapor.nama} />
                     </CardContent>
                 </Card>
 
@@ -112,13 +117,27 @@ export function LaporanPolisiDetail({ caseData, data }: DetailProps) {
                     </CardHeader>
                     <CardContent className="p-4 pt-2 flex-1 overflow-hidden">
                         <ScrollArea className="h-full">
-                            <p className="text-sm text-muted-foreground pr-4">{caseData.chronology}</p>
+                            <p className="text-sm text-muted-foreground pr-4">{caseData.kronologi}</p>
                         </ScrollArea>
                     </CardContent>
                 </Card>
+
+                {caseData.keterangan_penyidik && (
+                    <Card className="bg-muted/30 flex flex-col h-44">
+                        <CardHeader className="p-4 pb-2">
+                            <CardTitle className="text-base flex items-center"><FileText className="mr-2 h-4 w-4"/> Keterangan Penyidik</CardTitle>
+                        </CardHeader>
+                        <CardContent className="p-4 pt-2 flex-1 overflow-hidden">
+                            <ScrollArea className="h-full">
+                                <p className="text-sm text-muted-foreground pr-4">{caseData.keterangan_penyidik}</p>
+                            </ScrollArea>
+                        </CardContent>
+                    </Card>
+                )}
+
             </CardContent>
             <div className="p-4 pt-0">
-                <SubmitterInfo submitter={submitter} />
+                <SubmitterInfo submitter={caseData.reportedBy} />
             </div>
         </div>
     );
@@ -141,3 +160,5 @@ export function LaporanPolisiDetail({ caseData, data }: DetailProps) {
     </div>
   );
 }
+
+    

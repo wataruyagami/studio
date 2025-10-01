@@ -18,7 +18,7 @@ import { useUser } from '@/hooks/use-user';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 
-const StatusBadge = ({ status }: { status: CriminalCase['status'] }) => {
+const StatusBadge = ({ status }: { status: CriminalCase['status_perkara'] }) => {
   const variant: 'default' | 'secondary' | 'destructive' | 'outline' =
     status === 'P21'
       ? 'default'
@@ -70,29 +70,29 @@ const RowActions = ({ row }: { row: any }) => {
 
 export const columns: ColumnDef<CriminalCase>[] = [
   {
-    accessorKey: 'caseNumber',
+    accessorKey: 'nomor_laporan',
     header: 'Nomor LP',
   },
   {
-    accessorKey: 'date',
+    accessorKey: 'tanggal_laporan',
     header: 'Tanggal',
-    cell: ({ row }) => new Date(row.getValue('date')).toLocaleDateString('id-ID'),
+    cell: ({ row }) => new Date(row.getValue('tanggal_laporan')).toLocaleDateString('id-ID'),
   },
   {
-    accessorKey: 'reporter',
+    accessorKey: 'pelapor.nama',
     header: 'Pelapor',
   },
   {
-    accessorKey: 'suspect',
+    accessorKey: 'terlapor.nama',
     header: 'Terlapor',
   },
   {
-    accessorKey: 'status',
+    accessorKey: 'status_perkara',
     header: 'Status',
-    cell: ({ row }) => <StatusBadge status={row.getValue('status')} />,
+    cell: ({ row }) => <StatusBadge status={row.getValue('status_perkara')} />,
   },
   {
-    accessorKey: 'unit',
+    accessorKey: 'reportedBy.unit',
     header: 'Unit',
   },
   {
@@ -100,3 +100,5 @@ export const columns: ColumnDef<CriminalCase>[] = [
     cell: ({ row }) => <RowActions row={row} />,
   },
 ];
+
+    

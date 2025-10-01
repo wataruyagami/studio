@@ -1,3 +1,4 @@
+
 export type User = {
   name: string;
   email: string;
@@ -28,14 +29,30 @@ export type SectorObject = {
 
 export type CriminalCase = {
   id: string;
-  caseNumber: string;
-  date: string;
-  reporter: string;
-  suspect: string;
-  chronology: string;
-  articles: string;
-  status: 'Lidik' | 'Sidik' | 'Henti Lidik' | 'Henti Sidik' | 'HAP 1' | 'HAP 2' | 'P21' | 'Lainnya';
+  createdAt: Date;
+  tanggal_laporan: Date;
+  jenis_laporan: 'LP' | 'LAPDU' | 'Lainnya';
+  nomor_laporan: string;
+  pelapor: {
+      nama: string;
+      status: 'Saksi' | 'Korban' | 'Saksi Korban' | 'Terlapor' | 'Lainnya';
+  };
+  terlapor: {
+      nama: string;
+  };
+  perkara: string;
+  pasal?: string;
+  kronologi: string;
+  status_perkara: 'Lidik' | 'Sidik' | 'Henti Lidik' | 'Henti Sidik' | 'HAP 1' | 'HAP 2' | 'P21' | 'Lainnya';
+  keterangan_penyidik?: string;
+  reportedBy: {
+      uid: string;
+      name: string;
+      nrp: string;
+      pangkat: string;
+      unit: string;
+  };
   evidencePhotoUrl?: string;
-  unit: 'Unit 1' | 'Unit 2' | 'Unit 3' | 'Unit 4';
-  submittedBy: string; // User's email
 };
+
+    

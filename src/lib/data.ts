@@ -30,53 +30,110 @@ export const sectorObjects: SectorObject[] = [
 export const criminalCases: CriminalCase[] = [
     {
       id: "LP001",
-      caseNumber: "LP/B/01/I/2024/SPKT/POLRES KUKAR",
-      date: "2024-01-10",
-      reporter: "Siti Aminah",
-      suspect: "Joko Susilo",
-      chronology: "Pada hari Senin tanggal 8 Januari 2024, sekitar pukul 15.00 WITA, pelapor melihat terlapor melakukan penambangan batubara tanpa izin di lahan milik pelapor di Desa Sumber Sari, Kecamatan Loa Kulu.",
-      articles: "Pasal 158 UU No. 3 Tahun 2020 tentang Pertambangan Mineral dan Batubara.",
-      status: "Lidik",
-      unit: "Unit 2",
-      submittedBy: "user@polreskukar.id",
+      createdAt: new Date("2024-01-10T10:00:00Z"),
+      tanggal_laporan: new Date("2024-01-08T00:00:00Z"),
+      jenis_laporan: 'LP',
+      nomor_laporan: "LP/B/01/I/2024/SPKT/POLRES KUKAR",
+      pelapor: {
+          nama: "Siti Aminah",
+          status: 'Korban'
+      },
+      terlapor: {
+          nama: "Joko Susilo"
+      },
+      perkara: "Penambangan Batubara Ilegal",
+      pasal: "Pasal 158 UU No. 3 Tahun 2020 tentang Pertambangan Mineral dan Batubara.",
+      kronologi: "Pada hari Senin tanggal 8 Januari 2024, sekitar pukul 15.00 WITA, pelapor melihat terlapor melakukan penambangan batubara tanpa izin di lahan milik pelapor di Desa Sumber Sari, Kecamatan Loa Kulu.",
+      status_perkara: "Lidik",
+      keterangan_penyidik: "Saksi-saksi telah diperiksa, menunggu gelar perkara.",
+      reportedBy: {
+          uid: 'user-xyz-123',
+          name: 'User Satreskrim',
+          nrp: '54321',
+          pangkat: 'Bripda',
+          unit: 'Pidum'
+      },
       evidencePhotoUrl: "https://picsum.photos/seed/evidence1/600/400"
     },
     {
-      id: "LP002",
-      caseNumber: "LP/A/05/II/2024/SPKT/POLRES KUKAR",
-      date: "2024-02-22",
-      reporter: "Aipda Budi Santoso",
-      suspect: "PT. Sawit Makmur",
-      chronology: "Tim patroli menemukan adanya kegiatan pembukaan lahan dengan cara membakar di area konsesi PT. Sawit Makmur yang diduga melanggar peraturan perundang-undangan.",
-      articles: "Pasal 108 UU No. 32 Tahun 2009 tentang Perlindungan dan Pengelolaan Lingkungan Hidup.",
-      status: "Sidik",
-      unit: "Unit 4",
-      submittedBy: "admin@polreskukar.id",
-      evidencePhotoUrl: "https://picsum.photos/seed/evidence2/600/400"
-    },
-    {
-      id: "LP003",
-      caseNumber: "LP/B/12/III/2024/SPKT/POLRES KUKAR",
-      date: "2024-03-15",
-      reporter: "Rahmat Hidayat",
-      suspect: "Tidak Diketahui",
-      chronology: "Pelapor melaporkan kehilangan 2 ekor sapi di area perkebunan miliknya. Diduga dicuri dan diangkut menggunakan truk pada malam hari.",
-      articles: "Pasal 363 KUHP tentang Pencurian dengan Pemberatan.",
-      status: "P21",
-      unit: "Unit 1",
-      submittedBy: "user@polreskukar.id"
-    },
-    {
-      id: "LP004",
-      caseNumber: "LP/B/25/IV/2024/SPKT/POLRES KUKAR",
-      date: "2024-04-05",
-      reporter: "Warga Desa Muara Kaman",
-      suspect: "CV. Berkah Alam",
-      chronology: "Adanya laporan dari masyarakat terkait dugaan penggunaan jetty non-resmi (NR) untuk pengangkutan hasil tambang yang menyebabkan kerusakan jalan desa.",
-      articles: "Pasal 161 UU No. 3 Tahun 2020 tentang Pertambangan Mineral dan Batubara.",
-      status: "Henti Sidik",
-      unit: "Unit 2",
-      submittedBy: "user@polreskukar.id",
-      evidencePhotoUrl: "https://picsum.photos/seed/evidence3/600/400"
-    }
+        id: "LP002",
+        createdAt: new Date("2024-02-22T11:00:00Z"),
+        tanggal_laporan: new Date("2024-02-20T00:00:00Z"),
+        jenis_laporan: 'LAPDU',
+        nomor_laporan: "LP/A/05/II/2024/SPKT/POLRES KUKAR",
+        pelapor: {
+            nama: "Aipda Budi Santoso",
+            status: 'Saksi'
+        },
+        terlapor: {
+            nama: "PT. Sawit Makmur"
+        },
+        perkara: "Pembakaran Lahan Ilegal",
+        pasal: "Pasal 108 UU No. 32 Tahun 2009 tentang Perlindungan dan Pengelolaan Lingkungan Hidup.",
+        kronologi: "Tim patroli menemukan adanya kegiatan pembukaan lahan dengan cara membakar di area konsesi PT. Sawit Makmur yang diduga melanggar peraturan perundang-undangan.",
+        status_perkara: "Sidik",
+        keterangan_penyidik: "Direktur PT. Sawit Makmur telah ditetapkan sebagai tersangka.",
+        reportedBy: {
+            uid: 'admin-abc-456',
+            name: 'Admin Satreskrim',
+            nrp: '12345',
+            pangkat: 'Inspektur',
+            unit: 'Tipidter'
+        },
+        evidencePhotoUrl: "https://picsum.photos/seed/evidence2/600/400"
+      },
+      {
+        id: "LP003",
+        createdAt: new Date("2024-03-15T09:30:00Z"),
+        tanggal_laporan: new Date("2024-03-14T00:00:00Z"),
+        jenis_laporan: 'LP',
+        nomor_laporan: "LP/B/12/III/2024/SPKT/POLRES KUKAR",
+        pelapor: {
+            nama: "Rahmat Hidayat",
+            status: 'Korban'
+        },
+        terlapor: {
+            nama: "Tidak Diketahui"
+        },
+        perkara: "Pencurian Ternak",
+        pasal: "Pasal 363 KUHP tentang Pencurian dengan Pemberatan.",
+        kronologi: "Pelapor melaporkan kehilangan 2 ekor sapi di area perkebunan miliknya. Diduga dicuri dan diangkut menggunakan truk pada malam hari.",
+        status_perkara: "P21",
+        reportedBy: {
+            uid: 'user-xyz-123',
+            name: 'User Satreskrim',
+            nrp: '54321',
+            pangkat: 'Bripda',
+            unit: 'Pidum'
+        }
+      },
+      {
+        id: "LP004",
+        createdAt: new Date("2024-04-05T14:00:00Z"),
+        tanggal_laporan: new Date("2024-04-04T00:00:00Z"),
+        jenis_laporan: 'Lainnya',
+        nomor_laporan: "LI/B/25/IV/2024/INTEL/POLRES KUKAR",
+        pelapor: {
+            nama: "Warga Desa Muara Kaman",
+            status: 'Saksi'
+        },
+        terlapor: {
+            nama: "CV. Berkah Alam"
+        },
+        perkara: "Penggunaan Jetty Non-Resmi",
+        pasal: "Pasal 161 UU No. 3 Tahun 2020 tentang Pertambangan Mineral dan Batubara.",
+        kronologi: "Adanya laporan dari masyarakat terkait dugaan penggunaan jetty non-resmi (NR) untuk pengangkutan hasil tambang yang menyebabkan kerusakan jalan desa.",
+        status_perkara: "Henti Sidik",
+        keterangan_penyidik: "Tidak ditemukan cukup bukti untuk melanjutkan perkara ke tahap penuntutan.",
+        reportedBy: {
+            uid: 'user-xyz-123',
+            name: 'User Satreskrim',
+            nrp: '54321',
+            pangkat: 'Bripda',
+            unit: 'Pidum'
+        },
+        evidencePhotoUrl: "https://picsum.photos/seed/evidence3/600/400"
+      }
   ];
+
+    

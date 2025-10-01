@@ -35,30 +35,25 @@ const laporanSchema = z.object({
   tanggal_laporan: z.date({
     required_error: 'Tanggal laporan harus diisi.',
   }),
-  jenis_laporan: z.enum(['LP', 'LAPDU', 'Lainnya']),
+  jenis_laporan: z.enum(['LP', 'LAPDU', 'Lainnya'], { required_error: 'Jenis laporan harus dipilih' }),
   nomor_laporan: z.string().min(1, 'Nomor laporan harus diisi'),
-  pelapor_nama: z.string().min(1, 'Nama pelapor harus diisi'),
-  pelapor_status: z.enum([
-    'Saksi',
-    'Korban',
-    'Saksi Korban',
-    'Terlapor',
-    'Lainnya',
-  ]),
-  terlapor_nama: z.string().min(1, 'Nama terlapor harus diisi'),
+  pelapor: z.object({
+    nama: z.string().min(1, 'Nama pelapor harus diisi'),
+    status: z.enum(
+        ['Saksi', 'Korban', 'Saksi Korban', 'Terlapor', 'Lainnya'], 
+        { required_error: 'Status pelapor harus dipilih' }
+    ),
+  }),
+  terlapor: z.object({
+    nama: z.string().min(1, 'Nama terlapor harus diisi'),
+  }),
   perkara: z.string().min(1, 'Judul perkara harus diisi'),
   pasal: z.string().optional(),
   kronologi: z.string().min(1, 'Kronologi harus diisi'),
-  status_perkara: z.enum([
-    'Lidik',
-    'Sidik',
-    'Henti Lidik',
-    'Henti Sidik',
-    'HAP 1',
-    'HAP 2',
-    'P21',
-    'Lainnya',
-  ]),
+  status_perkara: z.enum(
+    ['Lidik', 'Sidik', 'Henti Lidik', 'Henti Sidik', 'HAP 1', 'HAP 2', 'P21', 'Lainnya'],
+    { required_error: 'Status perkara harus dipilih' }
+  ),
   keterangan_penyidik: z.string().optional(),
 });
 
@@ -69,6 +64,14 @@ export default function NewLaporanPolisiPage() {
     const { toast } = useToast();
     const form = useForm<LaporanFormValues>({
       resolver: zodResolver(laporanSchema),
+      defaultValues: {
+        pelapor: {
+            nama: '',
+        },
+        terlapor: {
+            nama: ''
+        }
+      }
     });
   
     function onSubmit(data: LaporanFormValues) {
@@ -195,7 +198,7 @@ export default function NewLaporanPolisiPage() {
                     <CardContent className="space-y-4">
                         <FormField
                             control={form.control}
-                            name="pelapor_nama"
+                            name="pelapor.nama"
                             render={({ field }) => (
                                 <FormItem>
                                 <FormLabel>Nama Pelapor</FormLabel>
@@ -208,7 +211,7 @@ export default function NewLaporanPolisiPage() {
                         />
                          <FormField
                             control={form.control}
-                            name="pelapor_status"
+                            name="pelapor.status"
                             render={({ field }) => (
                                 <FormItem>
                                 <FormLabel>Status Pelapor</FormLabel>
@@ -230,7 +233,7 @@ export default function NewLaporanPolisiPage() {
                         />
                         <FormField
                             control={form.control}
-                            name="terlapor_nama"
+                            name="terlapor.nama"
                             render={({ field }) => (
                                 <FormItem>
                                 <FormLabel>Nama Terlapor</FormLabel>
@@ -348,3 +351,5 @@ export default function NewLaporanPolisiPage() {
     </div>
   );
 }
+
+    
