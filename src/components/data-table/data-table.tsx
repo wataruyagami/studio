@@ -37,12 +37,14 @@ interface DataTableProps<TData, TValue> {
     addHref: string;
     addLabel: string;
   }
+  showPagination?: boolean;
 }
 
 export function DataTable<TData, TValue>({
   columns,
   data,
   toolbarProps,
+  showPagination = true,
 }: DataTableProps<TData, TValue>) {
   const [rowSelection, setRowSelection] = React.useState({});
   const [columnVisibility, setColumnVisibility] =
@@ -128,7 +130,7 @@ export function DataTable<TData, TValue>({
           </Table>
         </ScrollArea>
       </div>
-      <DataTablePagination table={table} />
+      {showPagination && <DataTablePagination table={table} />}
     </div>
   );
 }

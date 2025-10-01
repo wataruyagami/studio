@@ -24,6 +24,7 @@ export default function PertambanganPage() {
               addHref: "/pertambangan/new",
               addLabel: "Tambah Objek",
             }}
+            showPagination={false}
           />
         </div>
       </div>
