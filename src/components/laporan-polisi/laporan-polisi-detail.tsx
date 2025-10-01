@@ -80,12 +80,6 @@ export function LaporanPolisiDetail({ caseData, data }: DetailProps) {
     return (
         <div className="flex flex-col h-full">
             <CardContent className="p-4 flex-1 space-y-4 overflow-y-auto">
-                {caseData.evidencePhotoUrl && (
-                    <div className="relative aspect-video w-full rounded-lg overflow-hidden border">
-                         <Image src={caseData.evidencePhotoUrl} alt={`Bukti untuk ${caseData.nomor_laporan}`} layout="fill" objectFit="cover" data-ai-hint="evidence crime" />
-                    </div>
-                )}
-                
                 <Card className="bg-muted/30">
                      <CardHeader className="p-4 pb-2">
                         <CardTitle className="text-base flex items-center"><FileInput className="mr-2 h-4 w-4"/> Detail Laporan</CardTitle>
@@ -160,5 +154,3 @@ export function LaporanPolisiDetail({ caseData, data }: DetailProps) {
     </div>
   );
 }
-
-    

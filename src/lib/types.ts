@@ -52,7 +52,4 @@ export type CriminalCase = {
       pangkat: string;
       unit: string;
   };
-  evidencePhotoUrl?: string;
 };
-
-    

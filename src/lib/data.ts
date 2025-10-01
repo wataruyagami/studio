@@ -52,8 +52,7 @@ export const criminalCases: CriminalCase[] = [
           nrp: '54321',
           pangkat: 'Bripda',
           unit: 'Pidum'
-      },
-      evidencePhotoUrl: "https://picsum.photos/seed/evidence1/600/400"
+      }
     },
     {
         id: "LP002",
@@ -79,8 +78,7 @@ export const criminalCases: CriminalCase[] = [
             nrp: '12345',
             pangkat: 'Inspektur',
             unit: 'Tipidter'
-        },
-        evidencePhotoUrl: "https://picsum.photos/seed/evidence2/600/400"
+        }
       },
       {
         id: "LP003",
@@ -131,9 +129,6 @@ export const criminalCases: CriminalCase[] = [
             nrp: '54321',
             pangkat: 'Bripda',
             unit: 'Pidum'
-        },
-        evidencePhotoUrl: "https://picsum.photos/seed/evidence3/600/400"
+        }
       }
   ];
-
-    
