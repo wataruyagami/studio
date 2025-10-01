@@ -1,8 +1,59 @@
-import { UserForm } from '@/components/users/new-form';
+
+'use client';
+
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
+import * as z from 'zod';
+import { Button } from '@/components/ui/button';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Card, CardContent } from '@/components/ui/card';
+import { Send } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
+
+const userSchema = z.object({
+  email: z.string().email('Email tidak valid'),
+  name: z.string().min(1, 'Nama harus diisi'),
+  nrp: z.string().min(1, 'NRP harus diisi'),
+  pangkat: z.string().min(1, 'Pangkat harus diisi'),
+  role: z.enum(['Admin', 'Pimpinan', 'Kanit', 'Staf', 'Lapangan']),
+  unit: z.enum(['Pidum', 'PPA', 'Eksus', 'Tipidter', 'Tipidkor']),
+  satuan: z.string().min(1, 'Satuan harus diisi'),
+});
+
+type UserFormValues = z.infer<typeof userSchema>;
+
 
 export default function NewUserPage() {
+    const { toast } = useToast();
+    const form = useForm<UserFormValues>({
+      resolver: zodResolver(userSchema),
+    });
+  
+    function onSubmit(data: UserFormValues) {
+      console.log(data);
+      toast({
+        title: 'Formulir Terkirim (Mode Demo)',
+        description: 'Data pengguna baru telah dicatat di konsol.',
+      });
+    }
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 p-4 md:p-6">
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold tracking-tight font-headline">
@@ -13,7 +64,134 @@ export default function NewUserPage() {
           </p>
         </div>
       </div>
-      <UserForm />
+      <Card>
+      <CardContent className="pt-6">
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="space-y-4">
+                <FormField
+                  control={form.control}
+                  name="name"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Nama Lengkap</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Nama lengkap pengguna" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="email"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Email</FormLabel>
+                      <FormControl>
+                        <Input type="email" placeholder="email@contoh.com" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="nrp"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>NRP</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Nomor Registrasi Pokok" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                 <FormField
+                  control={form.control}
+                  name="pangkat"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Pangkat</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Pangkat pengguna" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+              <div className="space-y-4">
+                <FormField
+                  control={form.control}
+                  name="role"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Role</FormLabel>
+                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Pilih role pengguna" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {['Admin', 'Pimpinan', 'Kanit', 'Staf', 'Lapangan'].map(r => (
+                            <SelectItem key={r} value={r}>{r}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="unit"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Unit</FormLabel>
+                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Pilih unit pengguna" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {['Pidum', 'PPA', 'Eksus', 'Tipidter', 'Tipidkor'].map(u => (
+                            <SelectItem key={u} value={u}>{u}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                 <FormField
+                  control={form.control}
+                  name="satuan"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Satuan</FormLabel>
+                      <FormControl>
+                        <Input placeholder="cth: Satreskrim Polres Kukar" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+            </div>
+            <div className="flex justify-end">
+              <Button type="submit">
+                <Send className="mr-2 h-4 w-4" /> Tambah Pengguna
+              </Button>
+            </div>
+          </form>
+        </Form>
+      </CardContent>
+    </Card>
     </div>
   );
 }
