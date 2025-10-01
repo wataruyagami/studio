@@ -12,6 +12,7 @@ import { useMemo } from "react";
 import { users } from '@/lib/data';
 import { cn } from '@/lib/utils';
 import { ScrollArea } from '../ui/scroll-area';
+import { RadarChartComponent } from './radar-chart';
 
 type ObjectDetailProps = {
   object: SectorObject | null;
@@ -161,6 +162,14 @@ export function ObjectDetail({ object, data }: ObjectDetailProps) {
                 <StatsCard label="Kategori Objek Terbanyak" value={stats.mostCommonSubType} />
                 <StatsCard label="Kecamatan Terbanyak" value={stats.mostCommonLocation} />
             </div>
+            <Card className="h-[250px] bg-muted/30">
+                <CardHeader>
+                    <CardTitle className="text-base">Distribusi Tipe Objek</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <RadarChartComponent />
+                </CardContent>
+            </Card>
         </CardContent>
         <div className="p-4 pt-0">
             <div className="flex flex-col items-center justify-center text-center p-8 mt-auto rounded-lg bg-muted/30">
