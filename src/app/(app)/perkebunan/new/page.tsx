@@ -24,10 +24,11 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Camera, MapPin, Send } from 'lucide-react';
+import { ArrowLeft, Camera, MapPin, Send } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import React from 'react';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { useRouter } from 'next/navigation';
 
 const perkebunanSchema = z.object({
   nama_perusahaan: z.string().min(1, 'Nama perusahaan harus diisi'),
@@ -44,6 +45,7 @@ type PerkebunanFormValues = z.infer<typeof perkebunanSchema>;
 
 export default function NewPerkebunanPage() {
   const { toast } = useToast();
+  const router = useRouter();
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const photoRef = React.useRef<HTMLCanvasElement>(null);
   const [hasCameraPermission, setHasCameraPermission] = React.useState(false);
@@ -368,7 +370,10 @@ export default function NewPerkebunanPage() {
               />
             </div>
           </ScrollArea>
-          <div className="flex justify-end pt-4 border-t">
+          <div className="flex justify-between items-center pt-4 border-t">
+            <Button type="button" variant="outline" onClick={() => router.back()}>
+              <ArrowLeft className="mr-2 h-4 w-4" /> Kembali
+            </Button>
             <Button type="submit">
               <Send className="mr-2 h-4 w-4" /> Kirim Laporan
             </Button>
@@ -378,3 +383,5 @@ export default function NewPerkebunanPage() {
     </div>
   );
 }
+
+    

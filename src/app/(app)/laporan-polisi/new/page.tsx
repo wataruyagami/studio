@@ -24,13 +24,14 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { CalendarIcon, Send } from 'lucide-react';
+import { ArrowLeft, CalendarIcon, Send } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { useRouter } from 'next/navigation';
 
 const laporanSchema = z.object({
   tanggal_laporan: z.date({
@@ -63,6 +64,7 @@ type LaporanFormValues = z.infer<typeof laporanSchema>;
 
 export default function NewLaporanPolisiPage() {
     const { toast } = useToast();
+    const router = useRouter();
     const form = useForm<LaporanFormValues>({
       resolver: zodResolver(laporanSchema),
       defaultValues: {
@@ -340,7 +342,10 @@ export default function NewLaporanPolisiPage() {
               />
             </div>
           </ScrollArea>
-          <div className="flex justify-end pt-4 border-t">
+          <div className="flex justify-between items-center pt-4 border-t">
+            <Button type="button" variant="outline" onClick={() => router.back()}>
+              <ArrowLeft className="mr-2 h-4 w-4" /> Kembali
+            </Button>
             <Button type="submit">
               <Send className="mr-2 h-4 w-4" /> Kirim Laporan
             </Button>
@@ -350,5 +355,7 @@ export default function NewLaporanPolisiPage() {
     </div>
   );
 }
+
+    
 
     
