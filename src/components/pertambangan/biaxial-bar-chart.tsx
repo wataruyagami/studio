@@ -43,11 +43,7 @@ const chartConfig = {
 export function BiaxialBarChart() {
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Statistik Objek Pertambangan</CardTitle>
-        <CardDescription>Jumlah objek berdasarkan jenis dan status</CardDescription>
-      </CardHeader>
-      <CardContent>
+      <CardContent className="pt-6">
         <ChartContainer config={chartConfig} className="h-[300px] w-full">
           <BarChart accessibilityLayer data={chartData} margin={{ top: 20, right: 20, bottom: 20, left: 20 }}>
             <CartesianGrid vertical={false} />
