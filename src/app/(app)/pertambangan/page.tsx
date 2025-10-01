@@ -16,16 +16,20 @@ export default function PertambanganPage() {
         </ScrollArea>
       </Card>
 
-      {/* Kolom 2 */}
-      <Card className="md:col-span-4 flex flex-col">
-        <ScrollArea className="flex-1">
-          <CardContent className="p-6">
-            <div className="flex items-center justify-center h-full">
-              <p className="text-muted-foreground">Kolom 2</p>
-            </div>
+      {/* Kolom 2 (Dibagi menjadi 2 baris) */}
+      <div className="md:col-span-4 grid grid-rows-4 gap-4">
+        <Card className="row-span-1">
+          <CardContent className="p-6 h-full flex items-center justify-center">
+            <p className="text-muted-foreground">Kolom 2, Baris 1</p>
           </CardContent>
-        </ScrollArea>
-      </Card>
+        </Card>
+        <Card className="row-span-3">
+          <CardContent className="p-6 h-full flex items-center justify-center">
+             <p className="text-muted-foreground">Kolom 2, Baris 2</p>
+          </CardContent>
+        </Card>
+      </div>
+
 
       {/* Kolom 3 */}
       <Card className="md:col-span-3 flex flex-col">
