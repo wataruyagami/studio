@@ -8,7 +8,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex flex-col h-screen">
       <Header />
-      <main className="flex-1 overflow-hidden p-4 md:p-6">
+      <main className="flex-1 overflow-hidden">
         <div className="h-full">
           {children}
         </div>
