@@ -3,11 +3,16 @@ import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { MapPlaceholder } from "@/components/dashboard/map-placeholder";
 import { BiaxialBarChart } from "@/components/pertambangan/biaxial-bar-chart";
+import { DataTable } from "@/components/data-table/data-table";
+import { columns } from "@/components/pertambangan/columns";
+import { sectorObjects } from "@/lib/data";
 
 export default function PertambanganPage() {
+  const data = sectorObjects.filter(obj => obj.type === 'Pertambangan');
+
   return (
-    <div className="h-page p-4 md:p-6">
-      <div className="h-full grid grid-cols-1 md:grid-cols-10 gap-4">
+    <div className="h-page p-4 md:p-6 flex flex-col">
+      <div className="flex-1 grid grid-cols-1 md:grid-cols-10 gap-4 overflow-hidden">
         {/* Kolom 1 */}
         <div className="md:col-span-3 flex flex-col h-full overflow-hidden">
           <MapPlaceholder />
@@ -20,9 +25,17 @@ export default function PertambanganPage() {
               <BiaxialBarChart />
             </CardContent>
           </Card>
-          <Card className="row-span-3">
-            <CardContent className="p-6 h-full flex items-center justify-center overflow-hidden">
-              <p className="text-muted-foreground">Kolom 2, Baris 2</p>
+          <Card className="row-span-3 flex flex-col">
+            <CardContent className="p-2 h-full flex items-center justify-center overflow-hidden">
+              <DataTable
+                columns={columns}
+                data={data}
+                toolbarProps={{
+                  filterColumnId: "name",
+                  addHref: "/pertambangan/new",
+                  addLabel: "Tambah Objek",
+                }}
+              />
             </CardContent>
           </Card>
         </div>
