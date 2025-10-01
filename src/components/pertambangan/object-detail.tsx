@@ -162,7 +162,7 @@ export function ObjectDetail({ object, data }: ObjectDetailProps) {
             </div>
         </CardContent>
         <div className="p-4 pt-0">
-            <div className="flex flex-col items-center justify-center text-center p-8 mt-4 rounded-lg bg-muted/30">
+            <div className="flex flex-col items-center justify-center text-center p-8 mt-auto rounded-lg bg-muted/30">
                 <p className="text-sm text-muted-foreground">Pilih item dari tabel untuk melihat detail lengkapnya di sini.</p>
             </div>
         </div>
