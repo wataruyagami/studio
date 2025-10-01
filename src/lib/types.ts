@@ -2,7 +2,11 @@ export type User = {
   name: string;
   email: string;
   avatar: string;
-  role: 'administrator' | 'user';
+  role: 'administrator' | 'user' | 'pimpinan' | 'kanit' | 'staf' | 'lapangan';
+  nrp?: string;
+  pangkat?: string;
+  unit?: 'Pidum' | 'PPA' | 'Eksus' | 'Tipidter' | 'Tipidkor';
+  satuan?: string;
 };
 
 export type SectorObject = {

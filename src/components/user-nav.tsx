@@ -12,10 +12,12 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useUser } from '@/hooks/use-user';
-import { LogOut, User as UserIcon } from 'lucide-react';
+import { LogOut, User as UserIcon, Users } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 
 export function UserNav() {
   const user = useUser();
+  const router = useRouter();
 
   return (
     <DropdownMenu>
@@ -39,13 +41,19 @@ export function UserNav() {
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
           <DropdownMenuItem>
-            <UserIcon />
+            <UserIcon className="mr-2" />
             Profile
           </DropdownMenuItem>
+          {user.role === 'administrator' && (
+            <DropdownMenuItem onClick={() => router.push('/users')}>
+              <Users className="mr-2" />
+              User Management
+            </DropdownMenuItem>
+          )}
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem>
-          <LogOut />
+          <LogOut className="mr-2" />
           Log out
         </DropdownMenuItem>
       </DropdownMenuContent>

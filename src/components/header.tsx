@@ -8,6 +8,7 @@ import {
   Bell,
   PlusCircle,
   FilePlus,
+  Users,
 } from 'lucide-react';
 import { AppLogo } from '@/components/icons';
 import { UserNav } from '@/components/user-nav';
@@ -23,6 +24,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from './ui/dropdown-menu';
+import { useUser } from '@/hooks/use-user';
 
 const navItems = [
   { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
@@ -34,6 +36,7 @@ const navItems = [
 export function Header() {
   const pathname = usePathname();
   const router = useRouter();
+  const user = useUser();
 
   return (
     <header className="sticky top-0 z-10 flex h-16 items-center gap-4 border-b bg-background/80 px-4 backdrop-blur-sm md:px-6">
@@ -60,6 +63,19 @@ export function Header() {
               {item.label}
             </Link>
           ))}
+           {user.role === 'administrator' && (
+             <Link
+                href="/users"
+                className={cn(
+                  'text-sm font-medium transition-colors hover:text-primary',
+                  pathname.startsWith('/users')
+                    ? 'text-primary'
+                    : 'text-muted-foreground'
+                )}
+              >
+                Pengguna
+              </Link>
+           )}
         </div>
       </nav>
 
