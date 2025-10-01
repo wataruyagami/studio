@@ -13,16 +13,18 @@ export default function PertambanganPage() {
       <div className="md:col-span-4 h-full">
         <MapPlaceholder />
       </div>
-      <div className="md:col-span-4 flex flex-col gap-4 h-full min-h-0">
+      <div className="md:col-span-4 flex flex-col gap-4 h-full">
         <BiaxialBarChart />
-        <DataTable
-          columns={columns}
-          data={data}
-          toolbarProps={{
-            filterColumnId: "name",
-          }}
-          showPagination={false}
-        />
+        <div className="flex-1 min-h-0">
+          <DataTable
+            columns={columns}
+            data={data}
+            toolbarProps={{
+              filterColumnId: "name",
+            }}
+            showPagination={false}
+          />
+        </div>
       </div>
       <div className="md:col-span-2 flex flex-col gap-4 h-full">
         <Card>
