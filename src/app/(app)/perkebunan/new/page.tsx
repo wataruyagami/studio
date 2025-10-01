@@ -23,7 +23,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Camera, MapPin, Send } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import React from 'react';
@@ -256,14 +256,19 @@ export default function NewPerkebunanPage() {
 
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-base">Informasi Lokasi</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="flex justify-end">
-                    <Button type="button" variant="outline" size="sm" onClick={getCurrentLocation}>
-                      <MapPin className="mr-2 h-4 w-4" /> Dapatkan Lokasi Saat Ini
+                  <div className='flex items-center justify-between'>
+                    <div>
+                      <CardTitle className="text-base">Informasi Lokasi</CardTitle>
+                      <CardDescription>
+                        Isi manual atau dapatkan lokasi saat ini.
+                      </CardDescription>
+                    </div>
+                     <Button type="button" variant="outline" size="sm" onClick={getCurrentLocation}>
+                      <MapPin className="mr-2 h-4 w-4" /> Ambil Lokasi
                     </Button>
                   </div>
+                </CardHeader>
+                <CardContent>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <FormField
                       control={form.control}
@@ -292,22 +297,24 @@ export default function NewPerkebunanPage() {
                       )}
                     />
                   </div>
-                  <FormField
-                    control={form.control}
-                    name="alamat"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Alamat (Otomatis)</FormLabel>
-                        <FormControl>
-                          <Textarea placeholder="Alamat akan terisi setelah koordinat didapatkan..." {...field} readOnly/>
-                        </FormControl>
-                        <FormDescription>
-                          Alamat diekstrak secara otomatis dari data geopoint.
-                        </FormDescription>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                  <div className="mt-4">
+                    <FormField
+                      control={form.control}
+                      name="alamat"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Alamat (Otomatis)</FormLabel>
+                          <FormControl>
+                            <Textarea placeholder="Alamat akan terisi setelah koordinat didapatkan..." {...field} readOnly/>
+                          </FormControl>
+                          <FormDescription>
+                            Alamat diekstrak secara otomatis dari data geopoint.
+                          </FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
                 </CardContent>
               </Card>
 
