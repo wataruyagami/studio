@@ -9,6 +9,9 @@ export default {
   ],
   theme: {
     extend: {
+      height: {
+        page: 'calc(100vh - 8rem)', // Full height minus header and footer
+      },
       fontFamily: {
         body: ['Inter', 'sans-serif'],
         headline: ['Montserrat', 'sans-serif'],
