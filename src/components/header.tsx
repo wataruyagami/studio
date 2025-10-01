@@ -1,12 +1,28 @@
 'use client';
 
-import { LayoutDashboard, Landmark, ShieldHalf, GanttChartSquare, Bell, PlusCircle } from 'lucide-react';
+import {
+  LayoutDashboard,
+  Landmark,
+  ShieldHalf,
+  GanttChartSquare,
+  Bell,
+  PlusCircle,
+  FilePlus,
+} from 'lucide-react';
 import { AppLogo } from '@/components/icons';
 import { UserNav } from '@/components/user-nav';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { Button } from './ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from './ui/dropdown-menu';
 
 const navItems = [
   { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
@@ -17,6 +33,7 @@ const navItems = [
 
 export function Header() {
   const pathname = usePathname();
+  const router = useRouter();
 
   return (
     <header className="sticky top-0 z-10 flex h-16 items-center gap-4 border-b bg-background/80 px-4 backdrop-blur-sm md:px-6">
@@ -26,7 +43,7 @@ export function Header() {
           Mastermind Report
         </h1>
       </Link>
-      
+
       <nav className="flex-1 justify-center hidden md:flex">
         <div className="flex items-center space-x-4 lg:space-x-6">
           {navItems.map((item) => (
@@ -35,7 +52,9 @@ export function Header() {
               href={item.href}
               className={cn(
                 'text-sm font-medium transition-colors hover:text-primary',
-                pathname.startsWith(item.href) ? 'text-primary' : 'text-muted-foreground'
+                pathname.startsWith(item.href)
+                  ? 'text-primary'
+                  : 'text-muted-foreground'
               )}
             >
               {item.label}
@@ -46,13 +65,35 @@ export function Header() {
 
       <div className="flex flex-1 items-center justify-end gap-2">
         <Button variant="ghost" size="icon">
-            <Bell />
-            <span className="sr-only">Notifications</span>
+          <Bell />
+          <span className="sr-only">Notifications</span>
         </Button>
-        <Button variant="ghost" size="icon">
-            <PlusCircle />
-            <span className="sr-only">New Entry</span>
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon">
+              <PlusCircle />
+              <span className="sr-only">New Entry</span>
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuLabel>Buat Entri Baru</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => router.push('/pertambangan/new')}>
+              <Landmark className="mr-2" />
+              <span>Objek Pertambangan</span>
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => router.push('/perkebunan/new')}>
+              <GanttChartSquare className="mr-2" />
+              <span>Objek Perkebunan</span>
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => router.push('/laporan-polisi/new')}
+            >
+              <ShieldHalf className="mr-2" />
+              <span>Laporan Perkara</span>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <UserNav />
       </div>
     </header>
