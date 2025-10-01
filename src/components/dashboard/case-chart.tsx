@@ -35,7 +35,7 @@ export function CaseChart() {
   }, [] as { status: string; count: number }[]);
 
   return (
-    <Card>
+    <Card className="w-[55%] self-end ml-auto">
       <CardHeader>
         <CardTitle>Statistik Laporan Polisi</CardTitle>
         <CardDescription>Berdasarkan status penanganan</CardDescription>
