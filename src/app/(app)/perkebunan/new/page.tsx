@@ -49,6 +49,8 @@ export default function NewPerkebunanPage() {
   const [hasCameraPermission, setHasCameraPermission] = React.useState(false);
   const [isCameraOpen, setIsCameraOpen] = React.useState(false);
   const [capturedImage, setCapturedImage] = React.useState<string | null>(null);
+  const [previewImage, setPreviewImage] = React.useState<string | null>(null);
+
 
   const form = useForm<PerkebunanFormValues>({
     resolver: zodResolver(perkebunanSchema),
@@ -86,10 +88,20 @@ export default function NewPerkebunanPage() {
     }
   };
 
-  const handleOpenCamera = () => {
+  const openCamera = () => {
+    setCapturedImage(null);
+    setPreviewImage(null);
     setIsCameraOpen(true);
     getCameraPermission();
   };
+
+  const closeCamera = () => {
+    setIsCameraOpen(false);
+    if (videoRef.current && videoRef.current.srcObject) {
+      const stream = videoRef.current.srcObject as MediaStream;
+      stream.getTracks().forEach(track => track.stop());
+    }
+  }
 
   const handleCapture = () => {
     const video = videoRef.current;
@@ -100,16 +112,26 @@ export default function NewPerkebunanPage() {
         photo.width = video.videoWidth;
         photo.height = video.videoHeight;
         context.drawImage(video, 0, 0, video.videoWidth, video.videoHeight);
-        setCapturedImage(photo.toDataURL('image/jpeg'));
-        setIsCameraOpen(false);
-        const stream = video.srcObject as MediaStream;
-        stream.getTracks().forEach(track => track.stop());
+        setPreviewImage(photo.toDataURL('image/jpeg'));
+        closeCamera();
       }
     }
   };
 
+  const handleSaveImage = () => {
+    if (previewImage) {
+        setCapturedImage(previewImage);
+        setPreviewImage(null);
+    }
+  }
+
+  const handleRetake = () => {
+    setPreviewImage(null);
+    openCamera();
+  }
+
   const onSubmit = (data: PerkebunanFormValues) => {
-    console.log(data);
+    console.log({ ...data, image: capturedImage });
     toast({
       title: 'Formulir Terkirim (Mode Demo)',
       description: 'Data telah dicatat di konsol.',
@@ -223,22 +245,35 @@ export default function NewPerkebunanPage() {
                       <CardTitle className="text-base">Foto Objek</CardTitle>
                     </CardHeader>
                     <CardContent>
-                      {isCameraOpen ? (
+                    {isCameraOpen ? (
                         <div>
-                          <video ref={videoRef} className="w-full aspect-video rounded-md" autoPlay muted />
-                          <Button onClick={handleCapture} className="mt-2 w-full">Ambil Gambar</Button>
+                          <video ref={videoRef} className="w-full aspect-video rounded-md bg-muted" autoPlay muted />
+                          <div className="mt-2 flex gap-2">
+                            <Button onClick={handleCapture} className="w-full">Ambil Gambar</Button>
+                            <Button variant="outline" onClick={closeCamera} className="w-full">Batal</Button>
+                          </div>
+                        </div>
+                      ) : previewImage ? (
+                        <div>
+                           <div className="relative aspect-video w-full rounded-md overflow-hidden border">
+                              <img src={previewImage} alt="Preview" className="object-cover w-full h-full" />
+                           </div>
+                           <div className="mt-2 flex gap-2">
+                            <Button onClick={handleSaveImage} className="w-full">Simpan</Button>
+                            <Button variant="outline" onClick={handleRetake} className="w-full">Ulangi</Button>
+                          </div>
                         </div>
                       ) : capturedImage ? (
-                          <div className="relative">
-                              <img src={capturedImage} alt="Captured" className="rounded-md w-full" />
-                              <Button variant="outline" size="sm" onClick={() => setCapturedImage(null)} className="absolute top-2 right-2">Ulangi</Button>
+                          <div className="relative aspect-video w-full rounded-md overflow-hidden border">
+                              <img src={capturedImage} alt="Captured" className="object-cover w-full h-full" />
+                              <Button variant="outline" size="sm" onClick={openCamera} className="absolute top-2 right-2">Ulangi</Button>
                           </div>
                       ) : (
-                        <div className="flex flex-col items-center justify-center space-y-2 p-4 bg-muted/50 rounded-md">
+                        <div className="flex flex-col items-center justify-center space-y-2 p-4 bg-muted/50 rounded-md aspect-video">
                           <Button
                             type="button"
                             variant="outline"
-                            onClick={handleOpenCamera}
+                            onClick={openCamera}
                           >
                             <Camera className="mr-2 h-4 w-4" /> Buka Kamera
                           </Button>
@@ -344,3 +379,5 @@ export default function NewPerkebunanPage() {
     </div>
   );
 }
+
+    
