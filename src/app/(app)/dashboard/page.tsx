@@ -64,8 +64,16 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
       </div>
-      <div className="flex-[5] rounded-lg bg-card p-4">
-        <p className="text-sm text-muted-foreground">Baris Bawah (5/6)</p>
+      <div className="grid grid-cols-5 gap-4 flex-[5]">
+        <div className="col-span-1 rounded-lg bg-card p-4">
+            <p className="text-sm text-muted-foreground">Kolom Kiri</p>
+        </div>
+        <div className="col-span-3 rounded-lg bg-card p-4">
+            <p className="text-sm text-muted-foreground">Kolom Tengah</p>
+        </div>
+        <div className="col-span-1 rounded-lg bg-card p-4">
+            <p className="text-sm text-muted-foreground">Kolom Kanan</p>
+        </div>
       </div>
     </div>
   );
