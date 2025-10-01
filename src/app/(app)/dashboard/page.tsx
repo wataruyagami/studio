@@ -1,11 +1,11 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Landmark } from "lucide-react";
+import { Landmark, List, FileText } from "lucide-react";
 import { MapPlaceholder } from "@/components/dashboard/map-placeholder";
 
 export default function DashboardPage() {
   return (
     <div className="flex flex-col h-full space-y-4">
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 flex-[1]">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">
@@ -52,15 +52,31 @@ export default function DashboardPage() {
         </Card>
       </div>
       <div className="grid grid-cols-5 gap-4 flex-[5]">
-        <div className="col-span-1 rounded-lg bg-card p-4">
-            <p className="text-sm text-muted-foreground">Kolom Kiri</p>
-        </div>
+        <Card className="col-span-1 flex flex-col">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base flex items-center gap-2">
+              <List className="h-4 w-4" />
+              Daftar Objek
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="flex-1 text-sm text-muted-foreground">
+            <p>Daftar data objek akan ditampilkan di sini. Pengguna dapat memilih item untuk melihat detailnya.</p>
+          </CardContent>
+        </Card>
         <div className="col-span-3">
             <MapPlaceholder />
         </div>
-        <div className="col-span-1 rounded-lg bg-card p-4">
-            <p className="text-sm text-muted-foreground">Kolom Kanan</p>
-        </div>
+        <Card className="col-span-1 flex flex-col">
+            <CardHeader className="pb-2">
+                <CardTitle className="text-base flex items-center gap-2">
+                    <FileText className="h-4 w-4" />
+                    Detail Objek
+                </CardTitle>
+            </CardHeader>
+            <CardContent className="flex-1 text-sm text-muted-foreground">
+                <p>Pilih salah satu item dari daftar di sebelah kiri untuk melihat detail lengkapnya di sini.</p>
+            </CardContent>
+        </Card>
       </div>
     </div>
   );
