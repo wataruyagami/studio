@@ -25,7 +25,7 @@ const chartData = [
 const chartConfig = {
   resmi: {
     label: "Resmi",
-    color: "hsl(var(--chart-1))",
+    color: "hsl(170, 50%, 70%)", // Pastel Tosca
   },
   nonResmi: {
     label: "Non Resmi (NR)",
@@ -42,7 +42,7 @@ export function BiaxialBarChart() {
     <Card className="h-full w-full">
       <CardContent className="pt-6 h-full">
         <ChartContainer config={chartConfig} className="h-full w-full">
-          <BarChart accessibilityLayer data={chartData} margin={{ top: 20, right: 20, bottom: 5, left: 0 }}>
+          <BarChart accessibilityLayer data={chartData} margin={{ top: 10, right: 0, bottom: -5, left: -25 }}>
             <CartesianGrid vertical={false} />
             <XAxis
               dataKey="objectType"
@@ -56,24 +56,24 @@ export function BiaxialBarChart() {
               cursor={false}
               content={<ChartTooltipContent indicator="line" />}
             />
-            <Legend wrapperStyle={{ fontSize: '12px' }} />
+            <Legend wrapperStyle={{ fontSize: '10px' }} />
             <Bar
               dataKey="resmi"
               fill="var(--color-resmi)"
               radius={[4, 4, 0, 0]}
-              barSize={15}
+              barSize={20}
             />
             <Bar
               dataKey="nonResmi"
               fill="var(--color-nonResmi)"
               radius={[4, 4, 0, 0]}
-              barSize={15}
+              barSize={20}
             />
              <Bar
               dataKey="lain"
               fill="var(--color-lain)"
               radius={4}
-              barSize={15}
+              barSize={20}
             />
           </BarChart>
         </ChartContainer>
