@@ -6,8 +6,8 @@ import { BiaxialBarChart } from "@/components/pertambangan/biaxial-bar-chart";
 
 export default function PertambanganPage() {
   return (
-    <div className="p-4 md:p-6">
-      <div className="h-page grid grid-cols-1 md:grid-cols-10 gap-4">
+    <div className="h-page p-4 md:p-6">
+      <div className="h-full grid grid-cols-1 md:grid-cols-10 gap-4">
         {/* Kolom 1 */}
         <div className="md:col-span-3 flex flex-col h-full overflow-hidden">
           <MapPlaceholder />
