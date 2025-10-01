@@ -40,7 +40,7 @@ export default function LaporanPolisiPage() {
             <CardTitle className="text-sm font-medium">
               Total Perkara
             </CardTitle>
-            <FileStack className="h-4 w-4 text-muted-foreground" />
+            <FileStack className="h-4 w-4 text-chart-1" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{stats.total}</div>
@@ -52,7 +52,7 @@ export default function LaporanPolisiPage() {
             <CardTitle className="text-sm font-medium">
               Tahap Penyelidikan (Lidik)
             </CardTitle>
-            <FolderOpen className="h-4 w-4 text-muted-foreground" />
+            <FolderOpen className="h-4 w-4 text-chart-2" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{stats.lidik}</div>
@@ -64,7 +64,7 @@ export default function LaporanPolisiPage() {
             <CardTitle className="text-sm font-medium">
               Tahap Penyidikan (Sidik)
             </CardTitle>
-            <BookCopy className="h-4 w-4 text-muted-foreground" />
+            <BookCopy className="h-4 w-4 text-chart-4" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{stats.sidik}</div>
@@ -76,7 +76,7 @@ export default function LaporanPolisiPage() {
             <CardTitle className="text-sm font-medium">
                 Selesai (P21)
             </CardTitle>
-            <CheckCircle className="h-4 w-4 text-muted-foreground" />
+            <CheckCircle className="h-4 w-4 text-green-500" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{stats.p21}</div>
