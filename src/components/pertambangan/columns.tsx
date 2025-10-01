@@ -85,25 +85,19 @@ export const columns: ColumnDef<SectorObject>[] = [
   },
   {
     accessorKey: 'name',
-    header: 'Nama Objek',
+    header: 'Perusahaan',
+  },
+    {
+    accessorKey: 'subType',
+    header: 'Kategori',
   },
   {
     accessorKey: 'location',
-    header: 'Lokasi',
-  },
-  {
-    accessorKey: 'area',
-    header: 'Luas (Ha)',
-    cell: ({ row }) => `${row.getValue('area')} Ha`,
+    header: 'Alamat',
   },
   {
     accessorKey: 'owner',
     header: 'Pemilik',
-  },
-  {
-    accessorKey: 'status',
-    header: 'Status',
-    cell: ({ row }) => <StatusBadge status={row.getValue('status')} />,
   },
   {
     id: 'actions',
