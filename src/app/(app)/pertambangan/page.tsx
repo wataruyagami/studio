@@ -1,3 +1,4 @@
+
 import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
@@ -13,7 +14,7 @@ export default function PertambanganPage() {
           </CardContent>
         </ScrollArea>
       </Card>
-      <Card className="md:col-span-5 flex flex-col">
+      <Card className="md:col-span-4 flex flex-col">
         <ScrollArea className="flex-1">
           <CardContent className="p-6">
             <div className="flex items-center justify-center h-full">
@@ -22,7 +23,7 @@ export default function PertambanganPage() {
           </CardContent>
         </ScrollArea>
       </Card>
-      <Card className="md:col-span-2 flex flex-col">
+      <Card className="md:col-span-3 flex flex-col">
         <ScrollArea className="flex-1">
           <CardContent className="p-6">
             <div className="flex items-center justify-center h-full">
