@@ -13,9 +13,10 @@ export default function PertambanganPage() {
       <div className="md:col-span-4 h-full row-span-2">
         <MapPlaceholder />
       </div>
-      <div className="md:col-span-4 space-y-4">
+      <div className="md:col-span-4 flex flex-col gap-4">
         <BiaxialBarChart />
-        <DataTable
+        <div className="flex-1 overflow-hidden">
+          <DataTable
             columns={columns}
             data={data}
             toolbarProps={{
@@ -24,6 +25,7 @@ export default function PertambanganPage() {
               addLabel: "Tambah Objek",
             }}
           />
+        </div>
       </div>
       <div className="md:col-span-2 space-y-4">
         <Card>
