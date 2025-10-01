@@ -134,7 +134,7 @@ export function ObjectDetail({ object, data }: ObjectDetailProps) {
                 </Card>
                 
                 {object.description && (
-                    <Card className="bg-muted/30 flex flex-col h-40">
+                    <Card className="bg-muted/30 flex flex-col h-44">
                         <CardHeader className="p-4 pb-2">
                             <CardTitle className="text-base flex items-center"><FileText className="mr-2 h-4 w-4"/> Keterangan</CardTitle>
                         </CardHeader>
