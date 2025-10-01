@@ -156,7 +156,7 @@ export function ObjectDetail({ object, data }: ObjectDetailProps) {
 
   return (
      <div className="flex flex-col h-full">
-        <CardContent className="p-4 space-y-4 flex-1">
+        <div className="p-4 space-y-4 flex-1">
             <h3 className="text-lg font-semibold leading-none mb-4">Statistik Objek Pertambangan</h3>
             <div className="grid grid-cols-1 gap-4">
                 <StatsCard label="Kategori Objek Terbanyak" value={stats.mostCommonSubType} />
@@ -170,9 +170,9 @@ export function ObjectDetail({ object, data }: ObjectDetailProps) {
                     <RadarChartComponent />
                 </CardContent>
             </Card>
-        </CardContent>
-        <div className="p-4 pt-0">
-            <div className="flex flex-col items-center justify-center text-center p-8 mt-auto rounded-lg bg-muted/30">
+        </div>
+        <div className="p-4 pt-0 mt-auto">
+            <div className="flex flex-col items-center justify-center text-center p-8 rounded-lg bg-muted/30">
                 <p className="text-sm text-muted-foreground">Pilih item dari tabel untuk melihat detail lengkapnya di sini.</p>
             </div>
         </div>
