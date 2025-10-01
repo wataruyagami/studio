@@ -30,8 +30,11 @@ export function DataTableToolbar<TData>({
 }: DataTableToolbarProps<TData>) {
   const router = useRouter();
 
-  const objectTypes = Array.from(table.getColumn('subType')?.getFacetedUniqueValues()?.keys() ?? []).sort();
-  const locations = Array.from(table.getColumn('location')?.getFacetedUniqueValues()?.keys() ?? []).sort();
+  const subTypeColumn = table.getColumn('subType');
+  const locationColumn = table.getColumn('location');
+
+  const objectTypes = subTypeColumn ? Array.from(subTypeColumn.getFacetedUniqueValues()?.keys() ?? []).sort() : [];
+  const locations = locationColumn ? Array.from(locationColumn.getFacetedUniqueValues()?.keys() ?? []).sort() : [];
 
   return (
     <div className="flex items-center justify-between">
@@ -44,55 +47,65 @@ export function DataTableToolbar<TData>({
           }
           className="h-8 w-[150px] lg:w-[200px] bg-card"
         />
-        <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="h-8">
-                    <ListFilter className="mr-2 h-4 w-4" />
-                    Filter
-                </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-                <DropdownMenuLabel>Filter by Object Type</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                {objectTypes.map((type) => (
-                <DropdownMenuCheckboxItem
-                    key={type}
-                    className="capitalize"
-                    checked={table.getColumn('subType')?.getFilterValue() === type}
-                    onCheckedChange={(value) => {
-                        const currentFilter = table.getColumn('subType')?.getFilterValue();
-                        if (currentFilter === type && !value) {
-                            table.getColumn('subType')?.setFilterValue(undefined);
-                        } else {
-                            table.getColumn('subType')?.setFilterValue(value ? type : undefined);
-                        }
-                    }}
-                >
-                    {type}
-                </DropdownMenuCheckboxItem>
-                ))}
-                 <DropdownMenuSeparator />
-                 <DropdownMenuLabel>Filter by Kecamatan</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                 {locations.map((loc) => (
-                <DropdownMenuCheckboxItem
-                    key={loc}
-                    className="capitalize"
-                    checked={table.getColumn('location')?.getFilterValue() === loc}
-                    onCheckedChange={(value) => {
-                         const currentFilter = table.getColumn('location')?.getFilterValue();
-                        if (currentFilter === loc && !value) {
-                            table.getColumn('location')?.setFilterValue(undefined);
-                        } else {
-                            table.getColumn('location')?.setFilterValue(value ? loc : undefined);
-                        }
-                    }}
-                >
-                    {loc}
-                </DropdownMenuCheckboxItem>
-                ))}
-            </DropdownMenuContent>
-        </DropdownMenu>
+        {(objectTypes.length > 0 || locations.length > 0) && (
+          <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="sm" className="h-8">
+                      <ListFilter className="mr-2 h-4 w-4" />
+                      Filter
+                  </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                  {objectTypes.length > 0 && (
+                    <>
+                      <DropdownMenuLabel>Filter by Object Type</DropdownMenuLabel>
+                      <DropdownMenuSeparator />
+                      {objectTypes.map((type) => (
+                      <DropdownMenuCheckboxItem
+                          key={type}
+                          className="capitalize"
+                          checked={subTypeColumn?.getFilterValue() === type}
+                          onCheckedChange={(value) => {
+                              const currentFilter = subTypeColumn?.getFilterValue();
+                              if (currentFilter === type && !value) {
+                                subTypeColumn?.setFilterValue(undefined);
+                              } else {
+                                subTypeColumn?.setFilterValue(value ? type : undefined);
+                              }
+                          }}
+                      >
+                          {type}
+                      </DropdownMenuCheckboxItem>
+                      ))}
+                    </>
+                  )}
+                  {locations.length > 0 && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuLabel>Filter by Kecamatan</DropdownMenuLabel>
+                      <DropdownMenuSeparator />
+                      {locations.map((loc) => (
+                      <DropdownMenuCheckboxItem
+                          key={loc}
+                          className="capitalize"
+                          checked={locationColumn?.getFilterValue() === loc}
+                          onCheckedChange={(value) => {
+                              const currentFilter = locationColumn?.getFilterValue();
+                              if (currentFilter === loc && !value) {
+                                locationColumn?.setFilterValue(undefined);
+                              } else {
+                                locationColumn?.setFilterValue(value ? loc : undefined);
+                              }
+                          }}
+                      >
+                          {loc}
+                      </DropdownMenuCheckboxItem>
+                      ))}
+                    </>
+                  )}
+              </DropdownMenuContent>
+          </DropdownMenu>
+        )}
         <Button variant="outline" size="icon" className="h-8 w-8">
             <ArrowUpDown className="h-4 w-4" />
             <span className="sr-only">Sort</span>
