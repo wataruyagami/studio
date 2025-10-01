@@ -245,7 +245,7 @@ export default function NewPerkebunanPage() {
                         Isi manual atau dapatkan lokasi saat ini.
                       </CardDescription>
                     </CardHeader>
-                    <CardContent>
+                    <CardContent className="space-y-4">
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <FormField
                           control={form.control}
@@ -287,7 +287,7 @@ export default function NewPerkebunanPage() {
                             <FormItem>
                               <FormLabel>Alamat (Otomatis)</FormLabel>
                               <FormControl>
-                                <Textarea placeholder="Alamat akan terisi setelah koordinat didapatkan..." {...field} readOnly/>
+                                <Textarea placeholder="Alamat akan terisi setelah koordinat didapatkan..." {...field} readOnly className="h-16"/>
                               </FormControl>
                               <FormDescription>
                                 Alamat diekstrak secara otomatis dari data geopoint.
