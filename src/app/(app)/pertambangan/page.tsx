@@ -10,12 +10,12 @@ export default function PertambanganPage() {
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-10 gap-4 h-full">
-      <div className="md:col-span-4 h-full">
+      <div className="md:col-span-4 h-full flex flex-col">
         <MapPlaceholder />
       </div>
       <div className="md:col-span-4 flex flex-col gap-4 h-full">
         <BiaxialBarChart />
-        <div className="flex-1 overflow-hidden">
+        <div className="flex-1 flex flex-col min-h-0">
           <DataTable
             columns={columns}
             data={data}
