@@ -11,6 +11,7 @@ import { Building, MapPin, Tag, User as UserIcon, Hash, Globe, FileText, BarChar
 import { useMemo } from "react";
 import { users } from '@/lib/data';
 import { cn } from '@/lib/utils';
+import { ScrollArea } from '../ui/scroll-area';
 
 type ObjectDetailProps = {
   object: SectorObject | null;
@@ -27,7 +28,7 @@ const StatusBadge = ({ status }: { status: SectorObject['status'] }) => {
     
     const statusColor = status === 'active' ? 'bg-green-500 hover:bg-green-600' : '';
   
-    return <Badge variant={variant} className={statusColor}>{status}</Badge>;
+    return <Badge variant={variant} className={cn(statusColor)}>{status}</Badge>;
 };
 
 const DetailRow = ({ icon: Icon, label, value, valueClassName }: { icon: React.ElementType, label: string, value: React.ReactNode, valueClassName?: string }) => (
@@ -133,12 +134,14 @@ export function ObjectDetail({ object, data }: ObjectDetailProps) {
                 </Card>
                 
                 {object.description && (
-                    <Card className="bg-muted/30">
+                    <Card className="bg-muted/30 flex flex-col h-40">
                         <CardHeader className="p-4 pb-2">
                             <CardTitle className="text-base flex items-center"><FileText className="mr-2 h-4 w-4"/> Keterangan</CardTitle>
                         </CardHeader>
-                        <CardContent className="p-4 pt-2">
-                            <p className="text-sm text-muted-foreground">{object.description}</p>
+                        <CardContent className="p-4 pt-2 flex-1 overflow-hidden">
+                            <ScrollArea className="h-full">
+                                <p className="text-sm text-muted-foreground pr-4">{object.description}</p>
+                            </ScrollArea>
                         </CardContent>
                     </Card>
                 )}
