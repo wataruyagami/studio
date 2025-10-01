@@ -8,7 +8,7 @@ export default function PertambanganPage() {
       <div className="md:col-span-4 h-full">
         <MapPlaceholder />
       </div>
-      <div className="md:col-span-3 space-y-4">
+      <div className="md:col-span-4 space-y-4">
         <BiaxialBarChart />
         <Card>
           <CardHeader>
@@ -19,7 +19,7 @@ export default function PertambanganPage() {
           </CardContent>
         </Card>
       </div>
-      <div className="md:col-span-3 space-y-4">
+      <div className="md:col-span-2 space-y-4">
         <Card>
           <CardHeader>
             <CardTitle>Kolom 3, Baris 1</CardTitle>
