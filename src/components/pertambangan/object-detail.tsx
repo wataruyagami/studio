@@ -10,6 +10,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 import { Building, MapPin, Tag, User as UserIcon, Hash, Globe, FileText, BarChart2 } from "lucide-react";
 import { useMemo } from "react";
 import { users } from '@/lib/data';
+import { cn } from '@/lib/utils';
 
 type ObjectDetailProps = {
   object: SectorObject | null;
