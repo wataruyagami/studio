@@ -1,7 +1,6 @@
 import { DataTable } from '@/components/data-table/data-table';
 import { columns } from '@/components/pertambangan/columns';
 import { sectorObjects } from '@/lib/data';
-import { DataTableToolbar } from '@/components/data-table/data-table-toolbar';
 
 export default function PertambanganPage() {
   const data = sectorObjects.filter(obj => obj.type === 'Pertambangan');
@@ -19,17 +18,11 @@ export default function PertambanganPage() {
       <DataTable
         columns={columns}
         data={data}
-        toolbar={
-          // @ts-ignore
-          (table) => (
-            <DataTableToolbar
-              table={table}
-              filterColumnId="name"
-              addHref="/pertambangan/new"
-              addLabel="Tambah Objek"
-            />
-          )
-        }
+        toolbarProps={{
+            filterColumnId: "name",
+            addHref: "/pertambangan/new",
+            addLabel: "Tambah Objek"
+        }}
       />
     </div>
   );

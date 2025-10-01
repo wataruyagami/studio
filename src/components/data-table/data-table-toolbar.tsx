@@ -4,6 +4,7 @@ import { Table } from '@tanstack/react-table';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { PlusCircle, FileDown } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 
 interface DataTableToolbarProps<TData> {
   table: Table<TData>;
@@ -15,8 +16,10 @@ interface DataTableToolbarProps<TData> {
 export function DataTableToolbar<TData>({
   table,
   filterColumnId,
+  addHref,
   addLabel
 }: DataTableToolbarProps<TData>) {
+  const router = useRouter();
   return (
     <div className="flex items-center justify-between">
       <div className="flex flex-1 items-center space-x-2">
@@ -31,10 +34,10 @@ export function DataTableToolbar<TData>({
       </div>
       <div className="flex items-center space-x-2">
         <Button variant="outline" size="sm" className="h-8">
-          <FileDown />
+          <FileDown className="mr-2 h-4 w-4" />
           Export PDF
         </Button>
-        <Button size="sm" className="h-8">
+        <Button size="sm" className="h-8" onClick={() => router.push(addHref)}>
           <PlusCircle className="mr-2 h-4 w-4" />
           {addLabel}
         </Button>

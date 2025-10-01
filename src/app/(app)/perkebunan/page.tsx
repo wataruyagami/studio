@@ -1,7 +1,6 @@
 import { DataTable } from '@/components/data-table/data-table';
 import { columns } from '@/components/perkebunan/columns';
 import { sectorObjects } from '@/lib/data';
-import { DataTableToolbar } from '@/components/data-table/data-table-toolbar';
 
 export default function PerkebunanPage() {
   const data = sectorObjects.filter(obj => obj.type === 'Perkebunan');
@@ -19,17 +18,11 @@ export default function PerkebunanPage() {
       <DataTable
         columns={columns}
         data={data}
-        toolbar={
-          // @ts-ignore
-          (table) => (
-            <DataTableToolbar
-              table={table}
-              filterColumnId="name"
-              addHref="/perkebunan/new"
-              addLabel="Tambah Objek"
-            />
-          )
-        }
+        toolbarProps={{
+          filterColumnId: "name",
+          addHref: "/perkebunan/new",
+          addLabel: "Tambah Objek",
+        }}
       />
     </div>
   );

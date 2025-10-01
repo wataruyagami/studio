@@ -26,17 +26,22 @@ import {
 } from '@/components/ui/table';
 
 import { DataTablePagination } from './data-table-pagination';
+import { DataTableToolbar } from './data-table-toolbar';
 
 interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[];
   data: TData[];
-  toolbar?: React.ReactNode;
+  toolbarProps: {
+    filterColumnId: string;
+    addHref: string;
+    addLabel: string;
+  }
 }
 
 export function DataTable<TData, TValue>({
   columns,
   data,
-  toolbar,
+  toolbarProps,
 }: DataTableProps<TData, TValue>) {
   const [rowSelection, setRowSelection] = React.useState({});
   const [columnVisibility, setColumnVisibility] =
@@ -69,7 +74,7 @@ export function DataTable<TData, TValue>({
 
   return (
     <div className="space-y-4">
-      {toolbar}
+      <DataTableToolbar table={table} {...toolbarProps} />
       <div className="rounded-md border bg-card">
         <Table>
           <TableHeader>
