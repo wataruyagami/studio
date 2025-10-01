@@ -15,6 +15,8 @@ import { Button } from '@/components/ui/button';
 import { MoreHorizontal } from 'lucide-react';
 import { useUser } from '@/hooks/use-user';
 import { useToast } from '@/hooks/use-toast';
+import { format } from 'date-fns';
+import { id } from 'date-fns/locale';
 
 const RoleBadge = ({ role }: { role: User['role'] }) => {
   const variant: 'default' | 'secondary' | 'destructive' | 'outline' =
@@ -84,6 +86,15 @@ export const columns: ColumnDef<User>[] = [
   {
     accessorKey: 'unit',
     header: 'Unit',
+  },
+  {
+    accessorKey: 'lastLogin',
+    header: 'Last Login',
+    cell: ({ row }) => {
+        const lastLogin = row.getValue('lastLogin') as Date | undefined;
+        if (!lastLogin) return <span className="text-muted-foreground">-</span>;
+        return format(new Date(lastLogin), 'dd MMM yyyy, HH:mm', { locale: id });
+    }
   },
   {
     id: 'actions',

@@ -8,6 +8,7 @@ export type User = {
   pangkat?: string;
   unit?: 'Pidum' | 'PPA' | 'Eksus' | 'Tipidter' | 'Tipidkor';
   satuan?: string;
+  lastLogin?: Date;
 };
 
 export type SectorObject = {
