@@ -10,10 +10,10 @@ export default function PertambanganPage() {
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-10 gap-4 h-full">
-      <div className="md:col-span-4 h-full row-span-2">
+      <div className="md:col-span-4 h-full">
         <MapPlaceholder />
       </div>
-      <div className="md:col-span-4 flex flex-col gap-4">
+      <div className="md:col-span-4 flex flex-col gap-4 h-full">
         <BiaxialBarChart />
         <div className="flex-1 overflow-hidden">
           <DataTable
@@ -26,7 +26,7 @@ export default function PertambanganPage() {
           />
         </div>
       </div>
-      <div className="md:col-span-2 space-y-4">
+      <div className="md:col-span-2 flex flex-col gap-4 h-full">
         <Card>
           <CardHeader>
             <CardTitle>Kolom 3, Baris 1</CardTitle>
