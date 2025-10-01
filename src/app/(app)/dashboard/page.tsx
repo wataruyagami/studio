@@ -15,7 +15,7 @@ export default function DashboardPage() {
         <div className="lg:col-span-3">
            <MapPlaceholder />
         </div>
-        <div className="lg:col-span-1 grid grid-rows-2 gap-4 auto-rows-min">
+        <div className="lg:col-span-1 grid grid-rows-2 gap-4">
           <CaseChart />
           <SectorChart />
         </div>
