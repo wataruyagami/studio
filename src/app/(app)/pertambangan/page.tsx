@@ -25,8 +25,8 @@ export default function PertambanganPage() {
               <BiaxialBarChart />
             </CardContent>
           </Card>
-          <Card className="row-span-3 flex flex-col">
-            <CardContent className="p-2 h-full flex flex-col overflow-hidden">
+          <Card className="row-span-3 flex flex-col overflow-hidden">
+            <CardContent className="p-2 h-full flex flex-col">
               <DataTable
                 columns={columns}
                 data={data}
@@ -55,5 +55,3 @@ export default function PertambanganPage() {
     </div>
   );
 }
-
-
