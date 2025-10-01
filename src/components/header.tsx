@@ -49,8 +49,7 @@ export function Header() {
         </Link>
       </div>
 
-      <nav className="flex w-1/3 justify-center">
-        <div className="hidden items-center space-x-2 rounded-full border bg-card p-1 md:flex">
+      <nav className="flex w-1/3 justify-center items-center space-x-2">
           {navItems.map((item) => (
             <Link
               key={item.href}
@@ -78,7 +77,6 @@ export function Header() {
                 Pengguna
               </Link>
            )}
-        </div>
       </nav>
 
       <div className="flex w-1/3 items-center justify-end gap-2">
