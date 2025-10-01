@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Table } from '@tanstack/react-table';
@@ -41,7 +42,7 @@ export function DataTableToolbar<TData>({
           onChange={(event) =>
             table.getColumn(filterColumnId)?.setFilterValue(event.target.value)
           }
-          className="h-8 w-[150px] lg:w-[250px] bg-card"
+          className="h-8 w-[150px] lg:w-[200px] bg-card"
         />
         <DropdownMenu>
             <DropdownMenuTrigger asChild>

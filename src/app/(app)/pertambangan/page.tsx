@@ -11,8 +11,8 @@ export default function PertambanganPage() {
   const data = sectorObjects.filter(obj => obj.type === 'Pertambangan');
 
   return (
-    <div className="h-page p-4 md:p-6 flex flex-col">
-      <div className="flex-1 grid grid-cols-1 md:grid-cols-10 gap-4 overflow-hidden">
+    <div className="h-page flex flex-col p-4 md:p-6">
+        <div className="flex-1 grid grid-cols-1 md:grid-cols-10 gap-4 overflow-hidden">
         {/* Kolom 1 */}
         <div className="md:col-span-3 flex flex-col h-full overflow-hidden">
           <MapPlaceholder />
@@ -26,7 +26,7 @@ export default function PertambanganPage() {
             </CardContent>
           </Card>
           <Card className="row-span-3 flex flex-col">
-            <CardContent className="p-2 h-full flex items-center justify-center overflow-hidden">
+            <CardContent className="p-2 h-full flex flex-col overflow-hidden">
               <DataTable
                 columns={columns}
                 data={data}
@@ -55,3 +55,4 @@ export default function PertambanganPage() {
     </div>
   );
 }
+
