@@ -49,6 +49,10 @@ export default function PerkebunanPage() {
                   filterColumnId: "name",
                   addHref: "/perkebunan/new",
                   addLabel: "Tambah Objek",
+                  filterColumns: [
+                    { columnId: "subType", title: "Filter by Kategori" },
+                    { columnId: "location", title: "Filter by Lokasi" }
+                  ]
                 }}
                 onRowClick={handleRowClick}
                 selectedRowId={selectedObject?.id}

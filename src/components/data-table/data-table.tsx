@@ -31,6 +31,11 @@ import { DataTableToolbar } from './data-table-toolbar';
 import { ScrollArea } from '../ui/scroll-area';
 import { cn } from '@/lib/utils';
 
+interface FilterColumn {
+    columnId: string;
+    title: string;
+}
+
 interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[];
   data: TData[];
@@ -38,6 +43,7 @@ interface DataTableProps<TData, TValue> {
     filterColumnId: string;
     addHref?: string;
     addLabel?: string;
+    filterColumns?: FilterColumn[];
   }
   showPagination?: boolean;
   onRowClick?: (row: any) => void;

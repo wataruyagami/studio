@@ -15,26 +15,28 @@ import {
     DropdownMenuTrigger,
   } from '@/components/ui/dropdown-menu';
 
+interface FilterColumn {
+    columnId: string;
+    title: string;
+}
 interface DataTableToolbarProps<TData> {
   table: Table<TData>;
   filterColumnId: string;
   addHref?: string;
   addLabel?: string;
+  filterColumns?: FilterColumn[];
 }
 
 export function DataTableToolbar<TData>({
   table,
   filterColumnId,
   addHref,
-  addLabel
+  addLabel,
+  filterColumns = [],
 }: DataTableToolbarProps<TData>) {
   const router = useRouter();
 
-  const subTypeColumn = table.getColumn('subType');
-  const locationColumn = table.getColumn('location');
-
-  const objectTypes = subTypeColumn ? Array.from(subTypeColumn.getFacetedUniqueValues()?.keys() ?? []).sort() : [];
-  const locations = locationColumn ? Array.from(locationColumn.getFacetedUniqueValues()?.keys() ?? []).sort() : [];
+  const hasFilterableColumns = filterColumns.some(fc => table.getColumn(fc.columnId));
 
   return (
     <div className="flex items-center justify-between">
@@ -47,7 +49,7 @@ export function DataTableToolbar<TData>({
           }
           className="h-8 w-[150px] lg:w-[200px] bg-card"
         />
-        {(objectTypes.length > 0 || locations.length > 0) && (
+        {hasFilterableColumns && (
           <DropdownMenu>
               <DropdownMenuTrigger asChild>
                   <Button variant="outline" size="sm" className="h-8">
@@ -56,53 +58,38 @@ export function DataTableToolbar<TData>({
                   </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start">
-                  {objectTypes.length > 0 && (
-                    <>
-                      <DropdownMenuLabel>Filter by Object Type</DropdownMenuLabel>
-                      <DropdownMenuSeparator />
-                      {objectTypes.map((type) => (
-                      <DropdownMenuCheckboxItem
-                          key={type}
-                          className="capitalize"
-                          checked={subTypeColumn?.getFilterValue() === type}
-                          onCheckedChange={(value) => {
-                              const currentFilter = subTypeColumn?.getFilterValue();
-                              if (currentFilter === type && !value) {
-                                subTypeColumn?.setFilterValue(undefined);
-                              } else {
-                                subTypeColumn?.setFilterValue(value ? type : undefined);
-                              }
-                          }}
-                      >
-                          {type}
-                      </DropdownMenuCheckboxItem>
-                      ))}
-                    </>
-                  )}
-                  {locations.length > 0 && (
-                    <>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuLabel>Filter by Kecamatan</DropdownMenuLabel>
-                      <DropdownMenuSeparator />
-                      {locations.map((loc) => (
-                      <DropdownMenuCheckboxItem
-                          key={loc}
-                          className="capitalize"
-                          checked={locationColumn?.getFilterValue() === loc}
-                          onCheckedChange={(value) => {
-                              const currentFilter = locationColumn?.getFilterValue();
-                              if (currentFilter === loc && !value) {
-                                locationColumn?.setFilterValue(undefined);
-                              } else {
-                                locationColumn?.setFilterValue(value ? loc : undefined);
-                              }
-                          }}
-                      >
-                          {loc}
-                      </DropdownMenuCheckboxItem>
-                      ))}
-                    </>
-                  )}
+                  {filterColumns.map((filterColumn, index) => {
+                      const column = table.getColumn(filterColumn.columnId);
+                      if (!column) return null;
+
+                      const facetedValues = Array.from(column.getFacetedUniqueValues()?.keys() ?? []).sort();
+                      if (facetedValues.length === 0) return null;
+
+                      return (
+                        <React.Fragment key={filterColumn.columnId}>
+                            {index > 0 && <DropdownMenuSeparator />}
+                            <DropdownMenuLabel>{filterColumn.title}</DropdownMenuLabel>
+                            <DropdownMenuSeparator />
+                            {facetedValues.map((value) => (
+                            <DropdownMenuCheckboxItem
+                                key={value}
+                                className="capitalize"
+                                checked={column.getFilterValue() === value}
+                                onCheckedChange={(isChecked) => {
+                                    const currentFilter = column.getFilterValue();
+                                    if (currentFilter === value && !isChecked) {
+                                        column.setFilterValue(undefined);
+                                    } else {
+                                        column.setFilterValue(isChecked ? value : undefined);
+                                    }
+                                }}
+                            >
+                                {value}
+                            </DropdownMenuCheckboxItem>
+                            ))}
+                        </React.Fragment>
+                      )
+                  })}
               </DropdownMenuContent>
           </DropdownMenu>
         )}

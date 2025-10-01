@@ -47,6 +47,10 @@ export default function PertambanganPage() {
                 data={data}
                 toolbarProps={{
                   filterColumnId: "name",
+                  filterColumns: [
+                    { columnId: "subType", title: "Filter by Kategori" },
+                    { columnId: "location", title: "Filter by Lokasi" }
+                  ]
                 }}
                 onRowClick={handleRowClick}
                 selectedRowId={selectedObject?.id}

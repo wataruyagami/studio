@@ -99,6 +99,10 @@ export default function LaporanPolisiPage() {
             data={data}
             toolbarProps={{
               filterColumnId: "nomor_laporan",
+              filterColumns: [
+                { columnId: "status_perkara", title: "Filter by Status" },
+                { columnId: "reportedBy.unit", title: "Filter by Unit" }
+              ]
             }}
             onRowClick={handleRowClick}
             selectedRowId={selectedCase?.id}
