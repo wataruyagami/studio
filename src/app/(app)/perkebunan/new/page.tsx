@@ -27,6 +27,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Camera, MapPin, Send } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import React from 'react';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 const perkebunanSchema = z.object({
   nama_perusahaan: z.string().min(1, 'Nama perusahaan harus diisi'),
@@ -145,198 +146,196 @@ export default function NewPerkebunanPage() {
   };
 
   return (
-    <div className="space-y-4 p-4 md:p-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight font-headline">
-            Tambah Objek Perkebunan
-          </h2>
-          <p className="text-muted-foreground">
-            Isi formulir di bawah ini untuk menambahkan data objek perkebunan
-            baru.
-          </p>
-        </div>
+    <div className="h-page flex flex-col p-4 md:p-6 space-y-4">
+      <div>
+        <h2 className="text-2xl font-bold tracking-tight font-headline">
+          Tambah Objek Perkebunan
+        </h2>
+        <p className="text-muted-foreground">
+          Isi formulir di bawah ini untuk menambahkan data objek perkebunan
+          baru.
+        </p>
       </div>
-      <Card>
-      <CardContent className="pt-6">
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-              <div className="space-y-4">
-                <FormField
-                  control={form.control}
-                  name="nama_perusahaan"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Nama Perusahaan/Entitas</FormLabel>
-                      <FormControl>
-                        <Input placeholder="cth: PT. Sawit Jaya" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="nama_pemilik"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Nama Pemilik</FormLabel>
-                      <FormControl>
-                        <Input placeholder="cth: Budi Santoso" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="kategori"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Kategori Objek</FormLabel>
-                      <Select
-                        onValueChange={field.onChange}
-                        defaultValue={field.value}
-                      >
+      
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="flex-1 flex flex-col overflow-hidden">
+          <ScrollArea className="flex-1 -mr-4 pr-4">
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="space-y-4">
+                  <FormField
+                    control={form.control}
+                    name="nama_perusahaan"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Nama Perusahaan/Entitas</FormLabel>
                         <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Pilih kategori objek perkebunan" />
-                          </SelectTrigger>
+                          <Input placeholder="cth: PT. Sawit Jaya" {...field} />
                         </FormControl>
-                        <SelectContent>
-                          {['PKS', 'Lahan', 'Workshop', 'Lainnya'].map((cat) => (
-                            <SelectItem key={cat} value={cat}>
-                              {cat}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-              <div className="space-y-4">
-                <Card>
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-base">Foto Objek</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    {isCameraOpen ? (
-                      <div>
-                        <video ref={videoRef} className="w-full aspect-video rounded-md" autoPlay muted />
-                        <Button onClick={handleCapture} className="mt-2 w-full">Ambil Gambar</Button>
-                      </div>
-                    ) : capturedImage ? (
-                        <div className="relative">
-                            <img src={capturedImage} alt="Captured" className="rounded-md w-full" />
-                            <Button variant="outline" size="sm" onClick={() => setCapturedImage(null)} className="absolute top-2 right-2">Ulangi</Button>
-                        </div>
-                    ) : (
-                      <div className="flex flex-col items-center justify-center space-y-2 p-4 bg-muted/50 rounded-md">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={handleOpenCamera}
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="nama_pemilik"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Nama Pemilik</FormLabel>
+                        <FormControl>
+                          <Input placeholder="cth: Budi Santoso" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="kategori"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Kategori Objek</FormLabel>
+                        <Select
+                          onValueChange={field.onChange}
+                          defaultValue={field.value}
                         >
-                          <Camera className="mr-2 h-4 w-4" /> Buka Kamera
-                        </Button>
-                        <span className="text-xs text-muted-foreground">atau</span>
-                        <Button type="button" variant="outline">
-                          Unggah File
-                        </Button>
-                      </div>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Pilih kategori objek perkebunan" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {['PKS', 'Lahan', 'Workshop', 'Lainnya'].map((cat) => (
+                              <SelectItem key={cat} value={cat}>
+                                {cat}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
                     )}
-                     <canvas ref={photoRef} style={{ display: 'none' }} />
-                  </CardContent>
-                </Card>
+                  />
+                </div>
+                <div className="space-y-4">
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-base">Foto Objek</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      {isCameraOpen ? (
+                        <div>
+                          <video ref={videoRef} className="w-full aspect-video rounded-md" autoPlay muted />
+                          <Button onClick={handleCapture} className="mt-2 w-full">Ambil Gambar</Button>
+                        </div>
+                      ) : capturedImage ? (
+                          <div className="relative">
+                              <img src={capturedImage} alt="Captured" className="rounded-md w-full" />
+                              <Button variant="outline" size="sm" onClick={() => setCapturedImage(null)} className="absolute top-2 right-2">Ulangi</Button>
+                          </div>
+                      ) : (
+                        <div className="flex flex-col items-center justify-center space-y-2 p-4 bg-muted/50 rounded-md">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={handleOpenCamera}
+                          >
+                            <Camera className="mr-2 h-4 w-4" /> Buka Kamera
+                          </Button>
+                          <span className="text-xs text-muted-foreground">atau</span>
+                          <Button type="button" variant="outline">
+                            Unggah File
+                          </Button>
+                        </div>
+                      )}
+                      <canvas ref={photoRef} style={{ display: 'none' }} />
+                    </CardContent>
+                  </Card>
+                </div>
               </div>
-            </div>
 
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Informasi Lokasi</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                 <div className="flex justify-end">
-                  <Button type="button" variant="outline" size="sm" onClick={getCurrentLocation}>
-                    <MapPin className="mr-2 h-4 w-4" /> Dapatkan Lokasi Saat Ini
-                  </Button>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <FormField
-                    control={form.control}
-                    name="latitude"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Latitude</FormLabel>
-                        <FormControl>
-                          <Input placeholder="-0.5021" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="longitude"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Longitude</FormLabel>
-                        <FormControl>
-                          <Input placeholder="117.1534" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
-                 <FormField
-                  control={form.control}
-                  name="alamat"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Alamat (Otomatis)</FormLabel>
-                      <FormControl>
-                        <Textarea placeholder="Alamat akan terisi setelah koordinat didapatkan..." {...field} readOnly/>
-                      </FormControl>
-                      <FormDescription>
-                        Alamat diekstrak secara otomatis dari data geopoint.
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </CardContent>
-            </Card>
-
-            <FormField
-              control={form.control}
-              name="keterangan"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Keterangan Tambahan</FormLabel>
-                  <FormControl>
-                    <Textarea
-                      placeholder="Masukkan detail atau catatan lain yang relevan..."
-                      {...field}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base">Informasi Lokasi</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="flex justify-end">
+                    <Button type="button" variant="outline" size="sm" onClick={getCurrentLocation}>
+                      <MapPin className="mr-2 h-4 w-4" /> Dapatkan Lokasi Saat Ini
+                    </Button>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <FormField
+                      control={form.control}
+                      name="latitude"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Latitude</FormLabel>
+                          <FormControl>
+                            <Input placeholder="-0.5021" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
                     />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+                    <FormField
+                      control={form.control}
+                      name="longitude"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Longitude</FormLabel>
+                          <FormControl>
+                            <Input placeholder="117.1534" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                  <FormField
+                    control={form.control}
+                    name="alamat"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Alamat (Otomatis)</FormLabel>
+                        <FormControl>
+                          <Textarea placeholder="Alamat akan terisi setelah koordinat didapatkan..." {...field} readOnly/>
+                        </FormControl>
+                        <FormDescription>
+                          Alamat diekstrak secara otomatis dari data geopoint.
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </CardContent>
+              </Card>
 
-            <div className="flex justify-end">
-              <Button type="submit">
-                <Send className="mr-2 h-4 w-4" /> Kirim Laporan
-              </Button>
+              <FormField
+                control={form.control}
+                name="keterangan"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Keterangan Tambahan</FormLabel>
+                    <FormControl>
+                      <Textarea
+                        placeholder="Masukkan detail atau catatan lain yang relevan..."
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
             </div>
-          </form>
-        </Form>
-      </CardContent>
-    </Card>
+          </ScrollArea>
+          <div className="flex justify-end pt-4 border-t">
+            <Button type="submit">
+              <Send className="mr-2 h-4 w-4" /> Kirim Laporan
+            </Button>
+          </div>
+        </form>
+      </Form>
     </div>
   );
 }
