@@ -40,7 +40,7 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-10 flex h-16 items-center border-b bg-background/80 px-4 backdrop-blur-sm md:px-6">
-      <div className="flex w-1/3 items-center">
+      <div className="flex w-1/4 items-center">
         <Link href="/dashboard" className="flex items-center gap-2">
           <AppLogo className="h-6 w-6 text-primary" />
           <h1 className="hidden md:block text-lg font-semibold font-headline text-foreground">
@@ -49,7 +49,7 @@ export function Header() {
         </Link>
       </div>
 
-      <nav className="flex w-1/3 justify-center items-center space-x-2">
+      <nav className="flex w-1/2 justify-center items-center space-x-2">
           {navItems.map((item) => (
             <Link
               key={item.href}
@@ -66,7 +66,7 @@ export function Header() {
           ))}
       </nav>
 
-      <div className="flex w-1/3 items-center justify-end gap-2">
+      <div className="flex w-1/4 items-center justify-end gap-2">
         <Button variant="ghost" size="icon">
           <Bell />
           <span className="sr-only">Notifications</span>
