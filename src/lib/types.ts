@@ -15,10 +15,15 @@ export type SectorObject = {
   type: 'Pertambangan' | 'Perkebunan';
   subType: string;
   location: string;
+  latitude?: number;
+  longitude?: number;
   area: number; // in hectares
   status: 'active' | 'inactive' | 'disputed';
   owner: string;
   lastActivity: string;
+  description?: string;
+  imageUrl?: string;
+  submittedBy: string; // User's email
 };
 
 export type CriminalCase = {

@@ -1,11 +1,15 @@
 
 'use client';
 
-import { SectorObject } from "@/lib/types";
-import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
+import Image from 'next/image';
+import { SectorObject, User } from "@/lib/types";
+import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "../ui/card";
 import { Badge } from "../ui/badge";
-import { Building, MapPin, Tag, User, Hash, Calendar, Layers } from "lucide-react";
+import { Separator } from "../ui/separator";
+import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
+import { Building, MapPin, Tag, User as UserIcon, Hash, Globe, FileText, BarChart2 } from "lucide-react";
 import { useMemo } from "react";
+import { users } from '@/lib/data';
 
 type ObjectDetailProps = {
   object: SectorObject | null;
@@ -25,38 +29,65 @@ const StatusBadge = ({ status }: { status: SectorObject['status'] }) => {
     return <Badge variant={variant} className={statusColor}>{status}</Badge>;
 };
 
-const DetailRow = ({ icon, label, value }: { icon: React.ElementType, label: string, value: React.ReactNode }) => (
+const DetailRow = ({ icon, label, value, valueClassName }: { icon: React.ElementType, label: string, value: React.ReactNode, valueClassName?: string }) => (
     <div className="flex items-start text-sm">
-        <div className="flex items-center w-1/3 text-muted-foreground">
+        <div className="flex items-center w-2/5 text-muted-foreground">
             <icon className="h-4 w-4 mr-2 flex-shrink-0" />
             <span className="font-medium">{label}</span>
         </div>
-        <div className="w-2/3 text-foreground break-words">
+        <div className={cn("w-3/5 text-foreground break-words", valueClassName)}>
             {value}
         </div>
     </div>
 );
 
 const StatsCard = ({ label, value }: { label: string, value: string }) => (
-    <Card className="bg-card/50">
-        <CardHeader className="p-4">
-            <CardTitle className="text-sm font-medium text-muted-foreground">{label}</CardTitle>
-        </CardHeader>
-        <CardContent className="p-4 pt-0">
-            <p className="text-xl font-bold">{value}</p>
+    <Card className="bg-muted/30">
+        <CardContent className="p-4">
+             <p className="text-sm text-muted-foreground">{label}</p>
+             <p className="text-xl font-bold">{value}</p>
         </CardContent>
     </Card>
 );
 
+const SubmitterInfo = ({ submitter }: { submitter: User | undefined }) => {
+    if (!submitter) {
+        return null;
+    }
+    return (
+        <Card className="bg-card/50 mt-auto">
+            <CardHeader className="p-3">
+                <CardTitle className="text-sm font-medium">Informasi Pengirim</CardTitle>
+            </CardHeader>
+            <CardContent className="p-3 pt-0">
+                <div className="flex items-center space-x-3">
+                    <Avatar className="h-9 w-9">
+                        <AvatarImage src={submitter.avatar} alt={submitter.name} />
+                        <AvatarFallback>{submitter.name.charAt(0)}</AvatarFallback>
+                    </Avatar>
+                    <div>
+                        <p className="text-sm font-semibold">{submitter.name}</p>
+                        <p className="text-xs text-muted-foreground">{submitter.pangkat} | {submitter.unit}</p>
+                    </div>
+                </div>
+            </CardContent>
+        </Card>
+    );
+};
+
 export function ObjectDetail({ object, data }: ObjectDetailProps) {
   const stats = useMemo(() => {
     const subTypeCounts = data.reduce((acc, obj) => {
-        acc[obj.subType] = (acc[obj.subType] || 0) + 1;
+        if(obj.type === 'Pertambangan') {
+            acc[obj.subType] = (acc[obj.subType] || 0) + 1;
+        }
         return acc;
     }, {} as Record<string, number>);
 
     const locationCounts = data.reduce((acc, obj) => {
-        acc[obj.location] = (acc[obj.location] || 0) + 1;
+        if(obj.type === 'Pertambangan') {
+            acc[obj.location] = (acc[obj.location] || 0) + 1;
+        }
         return acc;
     }, {} as Record<string, number>);
 
@@ -66,37 +97,74 @@ export function ObjectDetail({ object, data }: ObjectDetailProps) {
     return { mostCommonSubType, mostCommonLocation };
   }, [data]);
 
+  const submitter = useMemo(() => {
+    if (!object) return undefined;
+    return users.find(u => u.email === object.submittedBy);
+  }, [object]);
+
 
   if (object) {
     return (
-      <CardContent className="p-4 space-y-4">
-        <div className="space-y-1">
-            <h3 className="text-lg font-semibold leading-none">{object.name}</h3>
-            <p className="text-sm text-muted-foreground">{object.subType}</p>
+        <div className="flex flex-col h-full">
+            <CardContent className="p-4 flex-1 space-y-4 overflow-y-auto">
+                {object.imageUrl && (
+                    <div className="relative aspect-video w-full rounded-lg overflow-hidden border">
+                         <Image src={object.imageUrl} alt={object.name} layout="fill" objectFit="cover" data-ai-hint="mining site" />
+                    </div>
+                )}
+                
+                <Card className="bg-muted/30">
+                    <CardContent className="p-4 space-y-3">
+                         <DetailRow icon={Building} label="Nama Entitas" value={object.name} valueClassName="font-semibold" />
+                         <DetailRow icon={UserIcon} label="Pemilik" value={object.owner} />
+                         <DetailRow icon={BarChart2} label="Jenis Objek" value={object.subType} />
+                         <DetailRow icon={Tag} label="Status" value={<StatusBadge status={object.status} />} />
+                    </CardContent>
+                </Card>
+
+                <Card className="bg-muted/30">
+                     <CardHeader className="p-4 pb-2">
+                        <CardTitle className="text-base flex items-center"><MapPin className="mr-2 h-4 w-4"/> Lokasi</CardTitle>
+                    </CardHeader>
+                    <CardContent className="p-4 pt-2 space-y-3">
+                         <DetailRow icon={MapPin} label="Alamat" value={object.location} />
+                         <DetailRow icon={Globe} label="Koordinat" value={`${object.latitude}, ${object.longitude}`} />
+                    </CardContent>
+                </Card>
+                
+                {object.description && (
+                    <Card className="bg-muted/30">
+                        <CardHeader className="p-4 pb-2">
+                            <CardTitle className="text-base flex items-center"><FileText className="mr-2 h-4 w-4"/> Keterangan</CardTitle>
+                        </CardHeader>
+                        <CardContent className="p-4 pt-2">
+                            <p className="text-sm text-muted-foreground">{object.description}</p>
+                        </CardContent>
+                    </Card>
+                )}
+                 <DetailRow icon={Hash} label="ID Objek" value={object.id} />
+            </CardContent>
+            <div className="p-4 pt-0">
+                <SubmitterInfo submitter={submitter} />
+            </div>
         </div>
-        <div className="space-y-3">
-            <DetailRow icon={MapPin} label="Lokasi" value={object.location} />
-            <DetailRow icon={User} label="Pemilik" value={object.owner} />
-            <DetailRow icon={Tag} label="Status" value={<StatusBadge status={object.status} />} />
-            <DetailRow icon={Building} label="Tipe Sektor" value={object.type} />
-            <DetailRow icon={Layers} label="Luas" value={`${object.area} Ha`} />
-            <DetailRow icon={Calendar} label="Aktivitas Terakhir" value={new Date(object.lastActivity).toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric'})} />
-            <DetailRow icon={Hash} label="ID Objek" value={object.id} />
-        </div>
-      </CardContent>
     );
   }
 
   return (
-     <CardContent className="p-4 space-y-4">
-        <h3 className="text-lg font-semibold leading-none mb-4">Statistik Objek</h3>
-        <div className="grid grid-cols-1 gap-4">
-            <StatsCard label="Kategori Objek Terbanyak" value={stats.mostCommonSubType} />
-            <StatsCard label="Kecamatan Terbanyak" value={stats.mostCommonLocation} />
+     <div className="flex flex-col h-full">
+        <CardContent className="p-4 space-y-4 flex-1">
+            <h3 className="text-lg font-semibold leading-none mb-4">Statistik Objek Pertambangan</h3>
+            <div className="grid grid-cols-1 gap-4">
+                <StatsCard label="Kategori Objek Terbanyak" value={stats.mostCommonSubType} />
+                <StatsCard label="Kecamatan Terbanyak" value={stats.mostCommonLocation} />
+            </div>
+        </CardContent>
+        <div className="p-4 pt-0">
+            <div className="flex flex-col items-center justify-center text-center p-8 mt-4 rounded-lg bg-muted/30">
+                <p className="text-sm text-muted-foreground">Pilih item dari tabel untuk melihat detail lengkapnya di sini.</p>
+            </div>
         </div>
-        <div className="flex flex-col items-center justify-center text-center p-8 mt-4 rounded-lg bg-muted/30">
-            <p className="text-sm text-muted-foreground">Pilih item dari tabel atau peta untuk melihat detail lengkapnya di sini.</p>
-        </div>
-     </CardContent>
+     </div>
   );
 }
