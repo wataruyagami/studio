@@ -21,7 +21,7 @@ import { useToast } from '@/hooks/use-toast';
 import { LogIn } from 'lucide-react';
 
 const loginSchema = z.object({
-  email: z.string().email('Email tidak valid').min(1, 'Email harus diisi'),
+  nrp: z.string().min(1, 'NRP harus diisi'),
   password: z.string().min(1, 'Password harus diisi'),
 });
 
@@ -34,7 +34,7 @@ export default function LoginPage() {
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
-      email: '',
+      nrp: '',
       password: '',
     }
   });
@@ -67,12 +67,12 @@ export default function LoginPage() {
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
               <FormField
                 control={form.control}
-                name="email"
+                name="nrp"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Email</FormLabel>
+                    <FormLabel>NRP</FormLabel>
                     <FormControl>
-                      <Input type="email" placeholder="email@polreskukar.id" {...field} />
+                      <Input type="text" placeholder="Masukkan NRP Anda" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
