@@ -19,6 +19,11 @@ export function UserNav() {
   const user = useUser();
   const router = useRouter();
 
+  const handleLogout = () => {
+    // In a real app, you'd clear the session/token here
+    router.push('/login');
+  };
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -52,7 +57,7 @@ export function UserNav() {
           )}
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem>
+        <DropdownMenuItem onClick={handleLogout}>
           <LogOut className="mr-2" />
           Log out
         </DropdownMenuItem>
