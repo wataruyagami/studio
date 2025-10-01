@@ -4,7 +4,7 @@ import { MapPlaceholder } from "@/components/dashboard/map-placeholder";
 
 export default function DashboardPage() {
   return (
-    <div className="flex flex-col h-full space-y-4">
+    <div className="flex flex-col h-full space-y-4 p-4 md:p-6">
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 flex-[1]">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
