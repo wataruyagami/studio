@@ -30,10 +30,10 @@ const StatusBadge = ({ status }: { status: SectorObject['status'] }) => {
     return <Badge variant={variant} className={statusColor}>{status}</Badge>;
 };
 
-const DetailRow = ({ icon, label, value, valueClassName }: { icon: React.ElementType, label: string, value: React.ReactNode, valueClassName?: string }) => (
+const DetailRow = ({ icon: Icon, label, value, valueClassName }: { icon: React.ElementType, label: string, value: React.ReactNode, valueClassName?: string }) => (
     <div className="flex items-start text-sm">
         <div className="flex items-center w-2/5 text-muted-foreground">
-            <icon className="h-4 w-4 mr-2 flex-shrink-0" />
+            <Icon className="h-4 w-4 mr-2 flex-shrink-0" />
             <span className="font-medium">{label}</span>
         </div>
         <div className={cn("w-3/5 text-foreground break-words", valueClassName)}>
