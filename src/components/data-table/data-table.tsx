@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -28,6 +29,7 @@ import {
 import { DataTablePagination } from './data-table-pagination';
 import { DataTableToolbar } from './data-table-toolbar';
 import { ScrollArea } from '../ui/scroll-area';
+import { cn } from '@/lib/utils';
 
 interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[];
@@ -38,6 +40,8 @@ interface DataTableProps<TData, TValue> {
     addLabel?: string;
   }
   showPagination?: boolean;
+  onRowClick?: (row: any) => void;
+  selectedRowId?: string;
 }
 
 export function DataTable<TData, TValue>({
@@ -45,6 +49,8 @@ export function DataTable<TData, TValue>({
   data,
   toolbarProps,
   showPagination = true,
+  onRowClick,
+  selectedRowId,
 }: DataTableProps<TData, TValue>) {
   const [rowSelection, setRowSelection] = React.useState({});
   const [columnVisibility, setColumnVisibility] =
@@ -105,6 +111,11 @@ export function DataTable<TData, TValue>({
                   <TableRow
                     key={row.id}
                     data-state={row.getIsSelected() && 'selected'}
+                    onClick={() => onRowClick && onRowClick(row)}
+                    className={cn(
+                      onRowClick ? 'cursor-pointer' : '',
+                      selectedRowId === (row.original as any).id ? 'bg-muted/80' : ''
+                    )}
                   >
                     {row.getVisibleCells().map((cell) => (
                       <TableCell key={cell.id}>

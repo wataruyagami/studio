@@ -1,4 +1,6 @@
 
+'use client';
+
 import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { MapPlaceholder } from "@/components/dashboard/map-placeholder";
@@ -6,9 +8,22 @@ import { BiaxialBarChart } from "@/components/pertambangan/biaxial-bar-chart";
 import { DataTable } from "@/components/data-table/data-table";
 import { columns } from "@/components/pertambangan/columns";
 import { sectorObjects } from "@/lib/data";
+import React from 'react';
+import { SectorObject } from '@/lib/types';
+import { ObjectDetail } from '@/components/pertambangan/object-detail';
 
 export default function PertambanganPage() {
   const data = sectorObjects.filter(obj => obj.type === 'Pertambangan');
+  const [selectedObject, setSelectedObject] = React.useState<SectorObject | null>(null);
+
+  const handleRowClick = (row: any) => {
+    const clickedObject = row.original as SectorObject;
+    if (selectedObject && selectedObject.id === clickedObject.id) {
+        setSelectedObject(null); // Deselect if the same row is clicked again
+    } else {
+        setSelectedObject(clickedObject);
+    }
+  };
 
   return (
     <div className="h-page flex flex-col p-4 md:p-6">
@@ -33,6 +48,8 @@ export default function PertambanganPage() {
                 toolbarProps={{
                   filterColumnId: "name",
                 }}
+                onRowClick={handleRowClick}
+                selectedRowId={selectedObject?.id}
               />
             </CardContent>
           </Card>
@@ -42,11 +59,7 @@ export default function PertambanganPage() {
         {/* Kolom 3 */}
         <Card className="md:col-span-3 flex flex-col h-full overflow-hidden">
           <ScrollArea className="flex-1">
-            <CardContent className="p-6">
-              <div className="flex items-center justify-center h-full">
-                <p className="text-muted-foreground">Kolom 3</p>
-              </div>
-            </CardContent>
+            <ObjectDetail object={selectedObject} data={data} />
           </ScrollArea>
         </Card>
       </div>
