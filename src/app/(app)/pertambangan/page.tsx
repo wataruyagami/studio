@@ -2,6 +2,7 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { MapPlaceholder } from "@/components/dashboard/map-placeholder";
+import { BiaxialBarChart } from "@/components/pertambangan/biaxial-bar-chart";
 
 export default function PertambanganPage() {
   return (
@@ -17,11 +18,7 @@ export default function PertambanganPage() {
       <div className="md:col-span-4 grid grid-rows-4 gap-4">
         <Card className="row-span-1">
           <CardContent className="p-0.5 h-full">
-            <Card className="h-full">
-                <CardContent className="p-6 h-full flex items-center justify-center">
-                    <p className="text-muted-foreground">Kolom 2, Baris 1</p>
-                </CardContent>
-            </Card>
+            <BiaxialBarChart />
           </CardContent>
         </Card>
         <Card className="row-span-3">

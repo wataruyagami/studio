@@ -6,9 +6,6 @@ import { Bar, BarChart, CartesianGrid, Legend, Tooltip, XAxis, YAxis } from "rec
 import {
   Card,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
 } from "@/components/ui/card"
 import {
   ChartContainer,
@@ -42,38 +39,41 @@ const chartConfig = {
 
 export function BiaxialBarChart() {
   return (
-    <Card>
-      <CardContent className="pt-6">
-        <ChartContainer config={chartConfig} className="h-[300px] w-full">
-          <BarChart accessibilityLayer data={chartData} margin={{ top: 20, right: 20, bottom: 20, left: 20 }}>
+    <Card className="h-full w-full">
+      <CardContent className="pt-6 h-full">
+        <ChartContainer config={chartConfig} className="h-full w-full">
+          <BarChart accessibilityLayer data={chartData} margin={{ top: 20, right: 20, bottom: 5, left: 0 }}>
             <CartesianGrid vertical={false} />
             <XAxis
               dataKey="objectType"
               tickLine={false}
               tickMargin={10}
               axisLine={false}
-              tick={{ fontSize: 12 }}
+              tick={{ fontSize: 10 }}
             />
-            <YAxis />
+            <YAxis tick={{ fontSize: 10 }} />
             <Tooltip
               cursor={false}
               content={<ChartTooltipContent indicator="line" />}
             />
-            <Legend />
+            <Legend wrapperStyle={{ fontSize: '12px' }} />
             <Bar
               dataKey="resmi"
               fill="var(--color-resmi)"
               radius={[4, 4, 0, 0]}
+              barSize={15}
             />
             <Bar
               dataKey="nonResmi"
               fill="var(--color-nonResmi)"
               radius={[4, 4, 0, 0]}
+              barSize={15}
             />
              <Bar
               dataKey="lain"
               fill="var(--color-lain)"
               radius={4}
+              barSize={15}
             />
           </BarChart>
         </ChartContainer>
