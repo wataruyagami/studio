@@ -50,7 +50,7 @@ export function UserNav() {
             <UserIcon className="mr-2" />
             Profile
           </DropdownMenuItem>
-          {user.role === 'administrator' && (
+          {user.role === 'Admin' && (
             <DropdownMenuItem onClick={() => router.push('/users')}>
               <Users className="mr-2" />
               User Management

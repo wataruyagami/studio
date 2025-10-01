@@ -3,7 +3,7 @@ export type User = {
   name: string;
   email: string;
   avatar: string;
-  role: 'administrator' | 'user' | 'pimpinan' | 'kanit' | 'staf' | 'lapangan';
+  role: 'Admin' | 'Pimpinan' | 'Kanit' | 'Staf' | 'Lapangan';
   subRole?: 'Kapolres' | 'Wakapolres' | 'Kasat';
   nrp?: string;
   pangkat?: string;

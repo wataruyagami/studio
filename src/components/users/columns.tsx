@@ -21,20 +21,20 @@ import { id } from 'date-fns/locale';
 
 const RoleBadge = ({ role, subRole }: { role: User['role'], subRole?: User['subRole'] }) => {
   const variant: 'default' | 'secondary' | 'destructive' | 'outline' =
-    role === 'administrator'
+    role === 'Admin'
       ? 'default'
-      : role === 'pimpinan'
+      : role === 'Pimpinan'
       ? 'destructive'
       : 'secondary';
   
-  const displayRole = role === 'pimpinan' && subRole ? subRole : role;
+  const displayRole = role === 'Pimpinan' && subRole ? subRole : role;
 
-  return <Badge variant={variant}>{displayRole}</Badge>;
+  return <Badge variant={variant} className="capitalize">{displayRole}</Badge>;
 };
 
 const RowActions = ({ row }: { row: any }) => {
   const item = row.original as User;
-  const { role } = useUser();
+  const currentUser = useUser();
   const { toast } = useToast();
 
   return (
@@ -54,7 +54,7 @@ const RowActions = ({ row }: { row: any }) => {
         <DropdownMenuItem>Edit</DropdownMenuItem>
         <DropdownMenuItem
           className="text-destructive"
-          disabled={role !== 'administrator'}
+          disabled={currentUser.role !== 'Admin'}
           onClick={() => toast({ title: "Action Disabled", description: "Delete action is for administrators only."})}
         >
           Delete

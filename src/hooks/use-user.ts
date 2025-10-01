@@ -8,6 +8,6 @@ import { users } from '@/lib/data';
 // from an authentication context or an API endpoint.
 export const useUser = (): User => {
   // To test different roles, change the index
-  // 0: Admin, 1: User, 2: Pimpinan
+  // 0: Admin, 1: Staf, 2: Pimpinan
   return users[0];
 };
