@@ -26,6 +26,7 @@ interface DataTableToolbarProps<TData> {
   addHref?: string;
   addLabel?: string;
   filterColumns?: FilterColumn[];
+  showExport?: boolean;
 }
 
 export function DataTableToolbar<TData>({
@@ -34,6 +35,7 @@ export function DataTableToolbar<TData>({
   addHref,
   addLabel,
   filterColumns = [],
+  showExport = true,
 }: DataTableToolbarProps<TData>) {
   const router = useRouter();
 
@@ -100,10 +102,12 @@ export function DataTableToolbar<TData>({
         </Button>
       </div>
       <div className="flex items-center space-x-2">
-        <Button variant="outline" size="sm" className="h-8">
-          <FileDown className="mr-2 h-4 w-4" />
-          Export PDF
-        </Button>
+        {showExport && (
+          <Button variant="outline" size="sm" className="h-8">
+            <FileDown className="mr-2 h-4 w-4" />
+            Export PDF
+          </Button>
+        )}
         {addHref && addLabel && (
           <Button size="sm" className="h-8" onClick={() => router.push(addHref)}>
             <PlusCircle className="mr-2 h-4 w-4" />

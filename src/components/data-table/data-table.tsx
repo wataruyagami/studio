@@ -44,6 +44,7 @@ interface DataTableProps<TData, TValue> {
     addHref?: string;
     addLabel?: string;
     filterColumns?: FilterColumn[];
+    showExport?: boolean;
   }
   showPagination?: boolean;
   onRowClick?: (row: any) => void;

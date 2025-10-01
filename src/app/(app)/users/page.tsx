@@ -23,6 +23,7 @@ export default function UsersPage() {
           filterColumnId: "name",
           addHref: "/users/new",
           addLabel: "Tambah Pengguna",
+          showExport: false,
         }}
       />
     </div>
