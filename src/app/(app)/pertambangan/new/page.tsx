@@ -271,17 +271,10 @@ export default function NewPertambanganPage() {
 
               <Card>
                 <CardHeader>
-                  <div className='flex items-center justify-between'>
-                    <div>
-                      <CardTitle className="text-base">Informasi Lokasi</CardTitle>
-                      <CardDescription>
-                        Isi manual atau dapatkan lokasi saat ini.
-                      </CardDescription>
-                    </div>
-                     <Button type="button" variant="outline" size="sm" onClick={getCurrentLocation}>
-                      <MapPin className="mr-2 h-4 w-4" /> Ambil Lokasi
-                    </Button>
-                  </div>
+                  <CardTitle className="text-base">Informasi Lokasi</CardTitle>
+                  <CardDescription>
+                    Isi manual atau dapatkan lokasi saat ini.
+                  </CardDescription>
                 </CardHeader>
                 <CardContent>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -298,19 +291,24 @@ export default function NewPertambanganPage() {
                         </FormItem>
                       )}
                     />
-                    <FormField
-                      control={form.control}
-                      name="longitude"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Longitude</FormLabel>
-                          <FormControl>
-                            <Input placeholder="117.1534" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
+                    <div className="flex items-end gap-2">
+                      <FormField
+                          control={form.control}
+                          name="longitude"
+                          render={({ field }) => (
+                              <FormItem className="flex-1">
+                              <FormLabel>Longitude</FormLabel>
+                              <FormControl>
+                                  <Input placeholder="117.1534" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                              </FormItem>
+                          )}
+                      />
+                      <Button type="button" variant="outline" size="sm" onClick={getCurrentLocation} className="h-10">
+                          <MapPin className="mr-2 h-4 w-4" /> Ambil
+                      </Button>
+                    </div>
                   </div>
                   <div className="mt-4">
                     <FormField
@@ -361,3 +359,5 @@ export default function NewPertambanganPage() {
     </div>
   );
 }
+
+    
