@@ -1,4 +1,3 @@
-
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -24,10 +23,11 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Camera, MapPin, Send } from 'lucide-react';
+import { ArrowLeft, Camera, MapPin, Send } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import React from 'react';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { useRouter } from 'next/navigation';
 
 const pertambanganSchema = z.object({
   nama_perusahaan: z.string().min(1, 'Nama perusahaan harus diisi'),
@@ -55,6 +55,7 @@ type PertambanganFormValues = z.infer<typeof pertambanganSchema>;
 
 export default function NewPertambanganPage() {
     const { toast } = useToast();
+    const router = useRouter();
     const videoRef = React.useRef<HTMLVideoElement>(null);
     const photoRef = React.useRef<HTMLCanvasElement>(null);
     const [hasCameraPermission, setHasCameraPermission] = React.useState(false);
@@ -191,7 +192,7 @@ export default function NewPertambanganPage() {
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="flex-1 flex flex-col overflow-hidden">
-          <ScrollArea className="flex-1 -mr-4 pr-4">
+          <ScrollArea className="flex-1 pr-4">
             <div className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-4">
@@ -382,7 +383,10 @@ export default function NewPertambanganPage() {
               />
             </div>
           </ScrollArea>
-          <div className="flex justify-end pt-4 border-t">
+          <div className="flex justify-between items-center pt-4 border-t">
+            <Button type="button" variant="outline" onClick={() => router.back()}>
+              <ArrowLeft className="mr-2 h-4 w-4" /> Kembali
+            </Button>
             <Button type="submit">
               <Send className="mr-2 h-4 w-4" /> Kirim Laporan
             </Button>
@@ -392,5 +396,3 @@ export default function NewPertambanganPage() {
     </div>
   );
 }
-
-    
