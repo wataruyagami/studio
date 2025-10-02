@@ -18,7 +18,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { AppLogo } from '@/components/icons';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
-import { LogIn } from 'lucide-react';
+import { LogIn, UserPlus } from 'lucide-react';
 
 const loginSchema = z.object({
   nrp: z.string().min(1, 'NRP harus diisi'),
@@ -93,10 +93,16 @@ export default function LoginPage() {
                   </FormItem>
                 )}
               />
-              <Button type="submit" className="w-full mt-2">
-                <LogIn className="mr-2" />
-                Login
-              </Button>
+              <div className="flex flex-col gap-2 pt-2">
+                <Button type="submit" className="w-full">
+                  <LogIn className="mr-2" />
+                  Login
+                </Button>
+                <Button type="button" variant="outline" className="w-full" onClick={() => toast({ title: 'Fitur Dalam Pengembangan', description: 'Halaman registrasi sedang disiapkan.' })}>
+                  <UserPlus className="mr-2" />
+                  Registrasi Anggota
+                </Button>
+              </div>
             </form>
           </Form>
         </CardContent>
