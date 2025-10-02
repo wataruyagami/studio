@@ -93,6 +93,8 @@ export default function LaporanPolisiPage() {
             data={data}
             toolbarProps={{
               filterColumnId: "nomor_laporan",
+              addHref: "/laporan-polisi/new",
+              addLabel: "Tambah Laporan",
               filterColumns: [
                 { columnId: "status_perkara", title: "Filter by Status" },
                 { columnId: "reportedBy.unit", title: "Filter by Unit" }
