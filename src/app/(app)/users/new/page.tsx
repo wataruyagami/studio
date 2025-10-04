@@ -34,7 +34,7 @@ const userSchema = z.object({
   subRole: z.enum(['Kapolres', 'Wakapolres', 'Kasat']).optional(),
   unit: z.enum(['Pidum', 'PPA', 'Eksus', 'Tipidter', 'Tipidkor']),
   satuan: z.string().min(1, 'Satuan harus diisi'),
-  password: z.string().min(8, 'Password minimal 8 karakter'),
+  password: z.string().min(8, 'Password minimal 8 karakter').regex(/^(?=.*[A-Za-z])(?=.*\d)/, 'Password harus terdiri dari huruf dan angka'),
   confirmPassword: z.string(),
 }).refine(data => data.password === data.confirmPassword, {
   message: 'Konfirmasi password tidak cocok',
@@ -154,7 +154,7 @@ export default function NewUserPage() {
                         <FormItem>
                         <FormLabel>Password</FormLabel>
                         <FormControl>
-                            <Input type="password" placeholder="Minimal 8 karakter" {...field} />
+                            <Input type="password" placeholder="Minimal 8 karakter, kombinasi huruf & angka" {...field} />
                         </FormControl>
                         <FormMessage />
                         </FormItem>

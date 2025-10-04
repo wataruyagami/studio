@@ -34,7 +34,7 @@ type ProfileFormValues = z.infer<typeof profileSchema>;
 
 const passwordSchema = z.object({
     currentPassword: z.string().min(1, 'Password saat ini harus diisi'),
-    newPassword: z.string().min(8, 'Password baru minimal 8 karakter'),
+    newPassword: z.string().min(8, 'Password baru minimal 8 karakter').regex(/^(?=.*[A-Za-z])(?=.*\d)/, 'Password harus terdiri dari huruf dan angka'),
     confirmPassword: z.string(),
 }).refine(data => data.newPassword === data.confirmPassword, {
     message: 'Konfirmasi password tidak cocok',
@@ -102,7 +102,7 @@ export default function ProfilePage() {
                                 <Skeleton className="h-10 w-full" />
                                 <Skeleton className="h-10 w-full" />
                                 <Skeleton className="h-10 w-full" />
-                                <Skeleton className="h-10 w-full md:col-span-2" />
+                                <Skeleton className="h-10 w-full" />
                            </div>
                         </CardContent>
                     </Card>
@@ -267,7 +267,7 @@ export default function ProfilePage() {
                                 <FormItem>
                                 <FormLabel>Password Baru</FormLabel>
                                 <FormControl>
-                                    <Input type="password" {...field} />
+                                    <Input type="password" placeholder="Min 8 karakter, huruf & angka" {...field} />
                                 </FormControl>
                                 <FormMessage />
                                 </FormItem>
