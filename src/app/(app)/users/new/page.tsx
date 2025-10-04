@@ -24,6 +24,11 @@ import {
 import { Card, CardContent } from '@/components/ui/card';
 import { Send } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { useFirebase } from '@/firebase';
+import { createUserWithEmailAndPassword } from 'firebase/auth';
+import { doc, setDoc } from 'firebase/firestore';
+import { FirebaseError } from 'firebase/app';
+import React from 'react';
 
 const userSchema = z.object({
   email: z.string().email('Email tidak valid'),
@@ -137,6 +142,9 @@ const ConditionalFields = ({ control }: { control: any }) => {
 
 export default function NewUserPage() {
     const { toast } = useToast();
+    const { auth, firestore } = useFirebase();
+    const [isSubmitting, setIsSubmitting] = React.useState(false);
+
     const form = useForm<UserFormValues>({
       resolver: zodResolver(userSchema),
       defaultValues: {
@@ -149,12 +157,56 @@ export default function NewUserPage() {
       }
     });
   
-    function onSubmit(data: UserFormValues) {
-      console.log(data);
-      toast({
-        title: 'Formulir Terkirim (Mode Demo)',
-        description: 'Data pengguna baru telah dicatat di konsol.',
-      });
+    async function onSubmit(data: UserFormValues) {
+      setIsSubmitting(true);
+      try {
+        // Create user in Firebase Auth
+        const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
+        const user = userCredential.user;
+
+        // Prepare user profile data for Firestore
+        const userProfile = {
+          uid: user.uid,
+          name: data.name,
+          email: data.email,
+          nrp: data.nrp,
+          pangkat: data.pangkat,
+          role: data.role,
+          subRole: data.subRole || null,
+          unit: data.unit || null,
+          satuan: data.satuan || null,
+          avatar: '',
+          lastLogin: new Date(),
+        };
+
+        // Save user profile to Firestore
+        await setDoc(doc(firestore, "users", user.uid), userProfile);
+        
+        toast({
+          title: 'Pengguna Berhasil Dibuat',
+          description: `Akun untuk ${data.name} telah berhasil ditambahkan.`,
+        });
+
+        form.reset();
+
+      } catch (error) {
+        console.error("Error creating user:", error);
+        let description = 'Terjadi kesalahan yang tidak diketahui.';
+        if (error instanceof FirebaseError) {
+            if (error.code === 'auth/email-already-in-use') {
+                description = 'Alamat email ini sudah digunakan oleh akun lain.';
+            } else if (error.code === 'auth/weak-password') {
+                description = 'Password terlalu lemah. Gunakan password yang lebih kuat.';
+            }
+        }
+        toast({
+          variant: 'destructive',
+          title: 'Gagal Membuat Pengguna',
+          description: description,
+        });
+      } finally {
+        setIsSubmitting(false);
+      }
     }
 
   return (
@@ -281,8 +333,9 @@ export default function NewUserPage() {
               </div>
             </div>
             <div className="flex justify-end">
-              <Button type="submit">
-                <Send className="mr-2 h-4 w-4" /> Tambah Pengguna
+              <Button type="submit" disabled={isSubmitting}>
+                <Send className="mr-2 h-4 w-4" /> 
+                {isSubmitting ? 'Menambahkan...' : 'Tambah Pengguna'}
               </Button>
             </div>
           </form>
@@ -292,3 +345,5 @@ export default function NewUserPage() {
     </div>
   );
 }
+
+    
