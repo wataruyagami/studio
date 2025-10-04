@@ -21,6 +21,8 @@ type MapComponentProps = {
     markers?: MarkerData[];
     selectedMarkerId?: string | null;
     onMarkerClick?: (id: string) => void;
+    center?: { lat: number; lng: number };
+    zoom?: number;
 }
 
 const KUTAI_KARTANEGARA_CENTER = {lat: -0.444, lng: 116.992};
@@ -76,7 +78,7 @@ function GoToCurrentLocationButton() {
     )
 }
 
-export function MapComponent({ markers = [], selectedMarkerId, onMarkerClick }: MapComponentProps) {
+export function MapComponent({ markers = [], selectedMarkerId, onMarkerClick, center, zoom }: MapComponentProps) {
     const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
 
     const validMarkers = useMemo(() => markers.filter(m => m.lat != null && m.lng != null), [markers]);
@@ -101,8 +103,8 @@ export function MapComponent({ markers = [], selectedMarkerId, onMarkerClick }: 
         <Card className="h-full relative">
             <APIProvider apiKey={apiKey}>
                 <Map
-                    defaultCenter={KUTAI_KARTANEGARA_CENTER}
-                    defaultZoom={8}
+                    center={center || KUTAI_KARTANEGARA_CENTER}
+                    zoom={zoom || 8}
                     gestureHandling={'greedy'}
                     disableDefaultUI={false}
                     mapId={'9fb983ff186ad4fab6235a86'}

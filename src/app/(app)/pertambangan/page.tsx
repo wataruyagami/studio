@@ -1,6 +1,7 @@
 
 'use client';
 
+import React from 'react';
 import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { MapComponent } from "@/components/map";
@@ -8,19 +9,31 @@ import { BiaxialBarChart } from "@/components/pertambangan/biaxial-bar-chart";
 import { DataTable } from "@/components/data-table/data-table";
 import { columns } from "@/components/pertambangan/columns";
 import { sectorObjects } from "@/lib/data";
-import React from 'react';
-import { SectorObject } from '@/lib/types';
+import type { SectorObject } from '@/lib/types';
 import { ObjectDetail } from '@/components/pertambangan/object-detail';
+
+const KUTAI_KARTANEGARA_CENTER = {lat: -0.444, lng: 116.992};
 
 export default function PertambanganPage() {
   const data = sectorObjects.filter(obj => obj.type === 'Pertambangan');
   const [selectedObject, setSelectedObject] = React.useState<SectorObject | null>(null);
   const [hoveredObject, setHoveredObject] = React.useState<SectorObject | null>(null);
+  const [mapCenter, setMapCenter] = React.useState(KUTAI_KARTANEGARA_CENTER);
+  const [mapZoom, setMapZoom] = React.useState(8);
+
+  React.useEffect(() => {
+    if (selectedObject && selectedObject.latitude && selectedObject.longitude) {
+      setMapCenter({ lat: selectedObject.latitude, lng: selectedObject.longitude });
+      setMapZoom(14);
+    }
+  }, [selectedObject]);
 
   const handleRowClick = (row: any) => {
     const clickedObject = row.original as SectorObject;
     if (selectedObject && selectedObject.id === clickedObject.id) {
         setSelectedObject(null);
+        setMapCenter(KUTAI_KARTANEGARA_CENTER);
+        setMapZoom(8);
     } else {
         setSelectedObject(clickedObject);
     }
@@ -31,6 +44,8 @@ export default function PertambanganPage() {
     if (clickedObject) {
       if (selectedObject && selectedObject.id === clickedObject.id) {
         setSelectedObject(null);
+        setMapCenter(KUTAI_KARTANEGARA_CENTER);
+        setMapZoom(8);
       } else {
         setSelectedObject(clickedObject);
       }
@@ -52,7 +67,13 @@ export default function PertambanganPage() {
         <div className="flex-1 grid grid-cols-1 md:grid-cols-10 gap-4 overflow-hidden">
         {/* Kolom 1 */}
         <div className="md:col-span-3 flex flex-col h-full overflow-hidden">
-          <MapComponent markers={markers} selectedMarkerId={displayId} onMarkerClick={handleMarkerClick} />
+          <MapComponent 
+            markers={markers} 
+            selectedMarkerId={displayId} 
+            onMarkerClick={handleMarkerClick}
+            center={mapCenter}
+            zoom={mapZoom}
+          />
         </div>
 
         {/* Kolom 2 (Dibagi menjadi 2 baris) */}
