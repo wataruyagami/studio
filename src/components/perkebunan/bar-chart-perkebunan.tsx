@@ -13,11 +13,11 @@ import {
   ChartTooltipContent,
 } from "@/components/ui/chart"
 
-const chartData = [
-  { objectType: "Lahan", aktif: 5, sengketa: 2 },
-  { objectType: "PKS", aktif: 3, sengketa: 0 },
-  { objectType: "Workshop", aktif: 4, sengketa: 0 },
-  { objectType: "Lainnya", aktif: 8, sengketa: 1 },
+const chartData: any[] = [
+  // { objectType: "Lahan", aktif: 5, sengketa: 2 },
+  // { objectType: "PKS", aktif: 3, sengketa: 0 },
+  // { objectType: "Workshop", aktif: 4, sengketa: 0 },
+  // { objectType: "Lainnya", aktif: 8, sengketa: 1 },
 ]
 
 const chartConfig = {

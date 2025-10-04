@@ -18,13 +18,13 @@ import {
   ChartTooltipContent,
 } from "@/components/ui/chart"
 
-const chartData = [
-  { object: "Jetty", value: 12, fill: "hsl(var(--chart-1))" },
-  { object: "Pit Tambang", value: 15, fill: "hsl(var(--chart-2))" },
-  { object: "Stockpile", value: 10, fill: "hsl(var(--chart-3))" },
-  { object: "Workshop", value: 8, fill: "hsl(var(--chart-4))" },
-  { object: "SPBU", value: 5, fill: "hsl(var(--chart-5))" },
-  { object: "Pangkalan", value: 7, fill: "hsl(var(--chart-1))" },
+const chartData: any[] = [
+  // { object: "Jetty", value: 12, fill: "hsl(var(--chart-1))" },
+  // { object: "Pit Tambang", value: 15, fill: "hsl(var(--chart-2))" },
+  // { object: "Stockpile", value: 10, fill: "hsl(var(--chart-3))" },
+  // { object: "Workshop", value: 8, fill: "hsl(var(--chart-4))" },
+  // { object: "SPBU", value: 5, fill: "hsl(var(--chart-5))" },
+  // { object: "Pangkalan", value: 7, fill: "hsl(var(--chart-1))" },
 ]
 
 const chartConfig = {

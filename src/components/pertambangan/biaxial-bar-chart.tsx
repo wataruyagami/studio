@@ -13,13 +13,13 @@ import {
   ChartTooltipContent,
 } from "@/components/ui/chart"
 
-const chartData = [
-  { objectType: "Jetty", resmi: 18, nonResmi: 25 },
-  { objectType: "Pit", resmi: 45, nonResmi: 60 },
-  { objectType: "Stockpile", resmi: 22, nonResmi: 35 },
-  { objectType: "Workshop", lain: 32 },
-  { objectType: "SPBU", lain: 15 },
-  { objectType: "Pangkalan", lain: 12 },
+const chartData: any[] = [
+  // { objectType: "Jetty", resmi: 18, nonResmi: 25 },
+  // { objectType: "Pit", resmi: 45, nonResmi: 60 },
+  // { objectType: "Stockpile", resmi: 22, nonResmi: 35 },
+  // { objectType: "Workshop", lain: 32 },
+  // { objectType: "SPBU", lain: 15 },
+  // { objectType: "Pangkalan", lain: 12 },
 ]
 
 const chartConfig = {
