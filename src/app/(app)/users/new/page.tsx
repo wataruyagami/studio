@@ -32,52 +32,107 @@ const userSchema = z.object({
   pangkat: z.string().min(1, 'Pangkat harus diisi'),
   role: z.enum(['Pimpinan', 'Kanit', 'Staf', 'Lapangan']),
   subRole: z.enum(['Kapolres', 'Wakapolres', 'Kasat']).optional(),
-  unit: z.enum(['Pidum', 'PPA', 'Eksus', 'Tipidter', 'Tipidkor']),
-  satuan: z.string().min(1, 'Satuan harus diisi'),
+  unit: z.enum(['Pidum', 'PPA', 'Eksus', 'Tipidter', 'Tipidkor']).optional(),
+  satuan: z.string().min(1, 'Satuan harus diisi').optional(),
   password: z.string().min(8, 'Password minimal 8 karakter').regex(/^(?=.*[A-Za-z])(?=.*\d)/, 'Password harus terdiri dari huruf dan angka'),
   confirmPassword: z.string(),
 }).refine(data => data.password === data.confirmPassword, {
   message: 'Konfirmasi password tidak cocok',
   path: ['confirmPassword'],
+}).refine(data => {
+    if ((data.role === 'Kanit' || data.role === 'Staf') && !data.unit) {
+        return false;
+    }
+    return true;
+}, {
+    message: 'Unit harus dipilih untuk role Kanit atau Staf',
+    path: ['unit'],
+}).refine(data => {
+    if (data.role === 'Lapangan' && !data.satuan) {
+        return false;
+    }
+    return true;
+}, {
+    message: 'Satuan harus diisi untuk role Lapangan',
+    path: ['satuan'],
 });
 
 
 type UserFormValues = z.infer<typeof userSchema>;
 
-const ConditionalSubRoleField = ({ control }: { control: any }) => {
+const ConditionalFields = ({ control }: { control: any }) => {
   const role = useWatch({
     control,
     name: 'role',
   });
 
-  if (role === 'Pimpinan') {
-    return (
-      <FormField
-        control={control}
-        name="subRole"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>Sub Role Pimpinan</FormLabel>
-            <Select onValueChange={field.onChange} defaultValue={field.value}>
-              <FormControl>
-                <SelectTrigger>
-                  <SelectValue placeholder="Pilih sub role pimpinan" />
-                </SelectTrigger>
-              </FormControl>
-              <SelectContent>
-                {['Kapolres', 'Wakapolres', 'Kasat'].map(r => (
-                  <SelectItem key={r} value={r}>{r}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <FormMessage />
-          </FormItem>
-        )}
-      />
-    );
-  }
-
-  return null;
+  return (
+    <>
+      {role === 'Pimpinan' && (
+        <FormField
+          control={control}
+          name="subRole"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Sub Role Pimpinan</FormLabel>
+              <Select onValueChange={field.onChange} defaultValue={field.value}>
+                <FormControl>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Pilih sub role pimpinan" />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  {['Kapolres', 'Wakapolres', 'Kasat'].map(r => (
+                    <SelectItem key={r} value={r}>{r}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      )}
+      {(role === 'Kanit' || role === 'Staf') && (
+         <FormField
+            control={control}
+            name="unit"
+            render={({ field }) => (
+            <FormItem>
+                <FormLabel>Unit</FormLabel>
+                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                <FormControl>
+                    <SelectTrigger>
+                    <SelectValue placeholder="Pilih unit pengguna" />
+                    </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                    {['Pidum', 'PPA', 'Eksus', 'Tipidter', 'Tipidkor'].map(u => (
+                    <SelectItem key={u} value={u}>{u}</SelectItem>
+                    ))}
+                </SelectContent>
+                </Select>
+                <FormMessage />
+            </FormItem>
+            )}
+        />
+      )}
+      {role === 'Lapangan' && (
+         <FormField
+            control={control}
+            name="satuan"
+            render={({ field }) => (
+            <FormItem>
+                <FormLabel>Satuan</FormLabel>
+                <FormControl>
+                <Input placeholder="cth: Satreskrim Polres Kukar" {...field} />
+                </FormControl>
+                <FormMessage />
+            </FormItem>
+            )}
+        />
+      )}
+    </>
+  );
 }
 
 export default function NewUserPage() {
@@ -89,7 +144,6 @@ export default function NewUserPage() {
         name: '',
         nrp: '',
         pangkat: '',
-        satuan: '',
         password: '',
         confirmPassword: '',
       }
@@ -223,42 +277,7 @@ export default function NewUserPage() {
                     </FormItem>
                   )}
                 />
-                <ConditionalSubRoleField control={form.control} />
-                <FormField
-                  control={form.control}
-                  name="unit"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Unit</FormLabel>
-                      <Select onValueChange={field.onChange} defaultValue={field.value}>
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Pilih unit pengguna" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {['Pidum', 'PPA', 'Eksus', 'Tipidter', 'Tipidkor'].map(u => (
-                            <SelectItem key={u} value={u}>{u}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                 <FormField
-                  control={form.control}
-                  name="satuan"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Satuan</FormLabel>
-                      <FormControl>
-                        <Input placeholder="cth: Satreskrim Polres Kukar" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                <ConditionalFields control={form.control} />
               </div>
             </div>
             <div className="flex justify-end">
@@ -273,5 +292,3 @@ export default function NewUserPage() {
     </div>
   );
 }
-
-    
