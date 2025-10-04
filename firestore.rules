@@ -1,0 +1,85 @@
+/**
+ * @fileOverview Firestore Security Rules for the Mastermind Report application.
+ *
+ * Core Philosophy:
+ * This ruleset allows any authenticated user to read all documents across all collections ('Pertambangan', 'Perkebunan', and 'Kasus').
+ * Write access is completely open for prototyping but should be locked down in later iterations via an admin role check.
+ *
+ * Data Structure:
+ * The database consists of three top-level collections:
+ *   - /pertambangan/{pertambanganId}: Stores mining entities.
+ *   - /perkebunan/{perkebunanId}: Stores plantation entities.
+ *   - /kasus/{kasusId}: Stores criminal case reports.
+ *
+ * Key Security Decisions:
+ * - Read access (get, list) is granted to any authenticated user.
+ * - Write access (create, update, delete) is open to any authenticated user for now BUT should be locked down in production.
+ * - There is no user-specific data or ownership enforced in this prototype.
+ * - There is no validation on the data being written.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * @description Rules for the 'pertambangan' collection. Allows any authenticated user to read and write.
+     * @path /pertambangan/{pertambanganId}
+     * @allow (get, list) - Authenticated user reads a pertambangan document.
+     *   `auth != null`
+     * @allow (create, update, delete) - Authenticated user creates a pertambangan document. (THIS IS INSECURE FOR PRODUCTION)
+     *   `auth != null`
+     * @deny (create, update, delete) - Unauthenticated user tries to create a pertambangan document.
+     *   `auth == null`
+     * @principle Allows any authenticated user to read and write pertambangan documents.
+     */
+    match /pertambangan/{pertambanganId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isSignedIn();
+      allow update: if isSignedIn();
+      allow delete: if isSignedIn();
+    }
+
+    /**
+     * @description Rules for the 'perkebunan' collection. Allows any authenticated user to read and write.
+     * @path /perkebunan/{perkebunanId}
+     * @allow (get, list) - Authenticated user reads a perkebunan document.
+     *   `auth != null`
+     * @allow (create, update, delete) - Authenticated user creates a perkebunan document. (THIS IS INSECURE FOR PRODUCTION)
+     *   `auth != null`
+     * @deny (create, update, delete) - Unauthenticated user tries to create a perkebunan document.
+     *   `auth == null`
+     * @principle Allows any authenticated user to read and write perkebunan documents.
+     */
+    match /perkebunan/{perkebunanId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isSignedIn();
+      allow update: if isSignedIn();
+      allow delete: if isSignedIn();
+    }
+
+    /**
+     * @description Rules for the 'kasus' collection. Allows any authenticated user to read and write.
+     * @path /kasus/{kasusId}
+     * @allow (get, list) - Authenticated user reads a kasus document.
+     *   `auth != null`
+     * @allow (create, update, delete) - Authenticated user creates a kasus document. (THIS IS INSECURE FOR PRODUCTION)
+     *   `auth != null`
+     * @deny (create, update, delete) - Unauthenticated user tries to create a kasus document.
+     *   `auth == null`
+     * @principle Allows any authenticated user to read and write kasus documents.
+     */
+    match /kasus/{kasusId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isSignedIn();
+      allow update: if isSignedIn();
+      allow delete: if isSignedIn();
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+  }
+}

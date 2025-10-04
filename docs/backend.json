@@ -1,0 +1,242 @@
+{
+  "entities": {
+    "Pertambangan": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Pertambangan",
+      "type": "object",
+      "description": "Represents a mining entity with its details and geographical location.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Pertambangan entity."
+        },
+        "namaPerusahaan": {
+          "type": "string",
+          "description": "Name of the mining company."
+        },
+        "jenisTambang": {
+          "type": "string",
+          "description": "Type of mine (e.g., coal, gold)."
+        },
+        "izinTambang": {
+          "type": "string",
+          "description": "Mining permit number."
+        },
+        "luasArea": {
+          "type": "number",
+          "description": "Area size of the mining operation (in hectares)."
+        },
+        "latitude": {
+          "type": "number",
+          "description": "Latitude of the mining location."
+        },
+        "longitude": {
+          "type": "number",
+          "description": "Longitude of the mining location."
+        },
+        "alamat": {
+          "type": "string",
+          "description": "Address of the mining operation."
+        },
+        "kasusId": {
+          "type": "array",
+          "description": "References to Kasus entities. (Relationship: Kasus N:N Pertambangan)",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "namaPerusahaan",
+        "jenisTambang",
+        "izinTambang",
+        "luasArea",
+        "latitude",
+        "longitude",
+        "alamat"
+      ]
+    },
+    "Perkebunan": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Perkebunan",
+      "type": "object",
+      "description": "Represents a plantation entity with its details and geographical location.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Perkebunan entity."
+        },
+        "namaPerusahaan": {
+          "type": "string",
+          "description": "Name of the plantation company."
+        },
+        "jenisTanaman": {
+          "type": "string",
+          "description": "Type of plant cultivated (e.g., palm oil, rubber)."
+        },
+        "izinUsaha": {
+          "type": "string",
+          "description": "Business permit number."
+        },
+        "luasArea": {
+          "type": "number",
+          "description": "Area size of the plantation (in hectares)."
+        },
+        "latitude": {
+          "type": "number",
+          "description": "Latitude of the plantation location."
+        },
+        "longitude": {
+          "type": "number",
+          "description": "Longitude of the plantation location."
+        },
+        "alamat": {
+          "type": "string",
+          "description": "Address of the plantation."
+        },
+        "kasusId": {
+          "type": "array",
+          "description": "References to Kasus entities. (Relationship: Kasus N:N Perkebunan)",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "namaPerusahaan",
+        "jenisTanaman",
+        "izinUsaha",
+        "luasArea",
+        "latitude",
+        "longitude",
+        "alamat"
+      ]
+    },
+    "Kasus": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Kasus",
+      "type": "object",
+      "description": "Represents a criminal case report with relevant details.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Kasus entity."
+        },
+        "reporter": {
+          "type": "string",
+          "description": "Name of the person reporting the case."
+        },
+        "tanggalLaporan": {
+          "type": "string",
+          "description": "Date when the case was reported.",
+          "format": "date-time"
+        },
+        "suspect": {
+          "type": "string",
+          "description": "Name of the suspect in the case."
+        },
+        "kronologi": {
+          "type": "string",
+          "description": "Chronological description of the case events."
+        },
+        "pasal": {
+          "type": "string",
+          "description": "Legal articles violated."
+        },
+        "status": {
+          "type": "string",
+          "description": "Current status of the case (e.g., investigation, trial, closed)."
+        },
+        "fotoBukti": {
+          "type": "string",
+          "description": "URL or path to photo evidence."
+        },
+        "pertambanganIds": {
+          "type": "array",
+          "description": "References to Pertambangan entities. (Relationship: Pertambangan N:N Kasus)",
+          "items": {
+            "type": "string"
+          }
+        },
+        "perkebunanIds": {
+          "type": "array",
+          "description": "References to Perkebunan entities. (Relationship: Perkebunan N:N Kasus)",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "reporter",
+        "tanggalLaporan",
+        "suspect",
+        "kronologi",
+        "pasal",
+        "status",
+        "fotoBukti"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/pertambangan/{pertambanganId}",
+        "definition": {
+          "entityName": "Pertambangan",
+          "schema": {
+            "$ref": "#/backend/entities/Pertambangan"
+          },
+          "description": "Collection to store mining entities ('Pertambangan').",
+          "params": [
+            {
+              "name": "pertambanganId",
+              "description": "Unique identifier for each mining entity."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/perkebunan/{perkebunanId}",
+        "definition": {
+          "entityName": "Perkebunan",
+          "schema": {
+            "$ref": "#/backend/entities/Perkebunan"
+          },
+          "description": "Collection to store plantation entities ('Perkebunan').",
+          "params": [
+            {
+              "name": "perkebunanId",
+              "description": "Unique identifier for each plantation entity."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/kasus/{kasusId}",
+        "definition": {
+          "entityName": "Kasus",
+          "schema": {
+            "$ref": "#/backend/entities/Kasus"
+          },
+          "description": "Collection to store criminal case reports ('Kasus').",
+          "params": [
+            {
+              "name": "kasusId",
+              "description": "Unique identifier for each criminal case report."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to manage data for the Mastermind Report application, focusing on 'Pertambangan' (Mining), 'Perkebunan' (Plantation), and 'Kasus' (Cases). It prioritizes authorization independence and query performance.\n\n1.  **Authorization Independence**: Since there are no specific user roles or ownership defined, I am assuming any authenticated user can `read` all documents. If specific authorization is required, a `members` map should be added to either the Pertambangan, Perkebunan, or Kasus documents to control `read` access. If write access needs to be controlled, consider a `/roles_admin/{uid}` collection and checking for the document's existence in the security rules.\n\n2.  **Structural Segregation**: Each entity type ('Pertambangan', 'Perkebunan', and 'Kasus') resides in its own top-level collection. This segregation simplifies security rules and allows for efficient querying within each entity type.\n\n3.  **QAPs**: Secure list operations are achieved by the structural segregation of data. If further access control is needed, the suggested `members` map or the `/roles_admin/{uid}` existence check can be added to the rules.\n\n4. **N:N Relationships**: N:N Relationships between `Kasus` and both `Pertambangan` and `Perkebunan` are managed via arrays of IDs on each document (`kasusId` on Pertambangan and Perkebunan, and `pertambanganIds`, `perkebunanIds` on Kasus). This approach allows for efficient querying of related entities. This approach avoid subcollections to keep the structure simple."
+  }
+}
