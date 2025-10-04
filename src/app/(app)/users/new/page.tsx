@@ -34,7 +34,13 @@ const userSchema = z.object({
   subRole: z.enum(['Kapolres', 'Wakapolres', 'Kasat']).optional(),
   unit: z.enum(['Pidum', 'PPA', 'Eksus', 'Tipidter', 'Tipidkor']),
   satuan: z.string().min(1, 'Satuan harus diisi'),
+  password: z.string().min(8, 'Password minimal 8 karakter'),
+  confirmPassword: z.string(),
+}).refine(data => data.password === data.confirmPassword, {
+  message: 'Konfirmasi password tidak cocok',
+  path: ['confirmPassword'],
 });
+
 
 type UserFormValues = z.infer<typeof userSchema>;
 
@@ -78,6 +84,15 @@ export default function NewUserPage() {
     const { toast } = useToast();
     const form = useForm<UserFormValues>({
       resolver: zodResolver(userSchema),
+      defaultValues: {
+        email: '',
+        name: '',
+        nrp: '',
+        pangkat: '',
+        satuan: '',
+        password: '',
+        confirmPassword: '',
+      }
     });
   
     function onSubmit(data: UserFormValues) {
@@ -132,6 +147,34 @@ export default function NewUserPage() {
                     </FormItem>
                   )}
                 />
+                 <FormField
+                    control={form.control}
+                    name="password"
+                    render={({ field }) => (
+                        <FormItem>
+                        <FormLabel>Password</FormLabel>
+                        <FormControl>
+                            <Input type="password" placeholder="Minimal 8 karakter" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                        </FormItem>
+                    )}
+                />
+                <FormField
+                    control={form.control}
+                    name="confirmPassword"
+                    render={({ field }) => (
+                        <FormItem>
+                        <FormLabel>Konfirmasi Password</FormLabel>
+                        <FormControl>
+                            <Input type="password" placeholder="Ulangi password" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                        </FormItem>
+                    )}
+                />
+              </div>
+              <div className="space-y-4">
                 <FormField
                   control={form.control}
                   name="nrp"
@@ -158,8 +201,6 @@ export default function NewUserPage() {
                     </FormItem>
                   )}
                 />
-              </div>
-              <div className="space-y-4">
                 <FormField
                   control={form.control}
                   name="role"
