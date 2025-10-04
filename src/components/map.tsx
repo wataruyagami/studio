@@ -10,9 +10,22 @@ import {
   InfoWindow,
 } from '@vis.gl/react-google-maps';
 import {Card, CardContent} from './ui/card';
-import {MapIcon, LocateFixed} from 'lucide-react';
+import {
+  MapIcon,
+  LocateFixed,
+  Truck,
+  Ship,
+  Wrench,
+  Fuel,
+  Warehouse,
+  Building,
+  GanttChartSquare,
+  Factory,
+  TreePine,
+} from 'lucide-react';
 import {Button} from './ui/button';
 import {useToast} from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
 
 type MarkerData = {
   id: string;
@@ -83,7 +96,6 @@ function GoToCurrentLocationButton() {
   );
 }
 
-// New component to handle map movements smoothly
 function MapControl({
   center,
   zoom,
@@ -102,6 +114,34 @@ function MapControl({
 
   return null;
 }
+
+const CustomMarkerIcon = ({ subType, isSelected }: { subType: string, isSelected: boolean }) => {
+    const getIconForSubType = () => {
+      // Pertambangan
+      if (subType.toLowerCase().includes('jetty')) return <Ship className="h-5 w-5" />;
+      if (subType.toLowerCase().includes('pit')) return <Truck className="h-5 w-5" />;
+      if (subType.toLowerCase().includes('workshop')) return <Wrench className="h-5 w-5" />;
+      if (subType.toLowerCase().includes('spbu')) return <Fuel className="h-5 w-5" />;
+      if (subType.toLowerCase().includes('stockpile')) return <Warehouse className="h-5 w-5" />;
+      if (subType.toLowerCase().includes('pangkalan')) return <Building className="h-5 w-5" />;
+      // Perkebunan
+      if (subType.toLowerCase().includes('pks')) return <Factory className="h-5 w-5" />;
+      if (subType.toLowerCase().includes('lahan')) return <TreePine className="h-5 w-5" />;
+      
+      return <GanttChartSquare className="h-5 w-5" />; // Default
+    };
+  
+    return (
+      <div className={cn(
+        "flex items-center justify-center rounded-full border-2 transition-all duration-300",
+        isSelected 
+            ? 'w-10 h-10 bg-accent text-accent-foreground border-accent-foreground' 
+            : 'w-8 h-8 bg-card text-card-foreground border-muted-foreground'
+      )}>
+        {getIconForSubType()}
+      </div>
+    );
+  };
 
 export function MapComponent({
   markers = [],
@@ -160,13 +200,7 @@ export function MapComponent({
               clickable={true}
               onClick={() => onMarkerClick && onMarkerClick(marker.id)}
             >
-              <div
-                className={`w-3 h-3 rounded-full bg-red-600 border-2 border-white transition-all duration-300 ${
-                  selectedMarkerId === marker.id
-                    ? 'scale-[2.5] ring-2 ring-red-600'
-                    : 'scale-100'
-                }`}
-              />
+              <CustomMarkerIcon subType={marker.subType} isSelected={selectedMarkerId === marker.id} />
             </AdvancedMarker>
           ))}
 
@@ -176,7 +210,7 @@ export function MapComponent({
               pixelOffset={[0, -30]}
               onCloseClick={() =>
                 onMarkerClick && onMarkerClick(selectedMarker.id)
-              } // This will toggle selection off
+              }
             >
               <div className="p-2 bg-background rounded-lg shadow-lg">
                 <h4 className="font-semibold text-sm text-foreground">
