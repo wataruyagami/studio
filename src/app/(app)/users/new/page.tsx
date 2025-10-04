@@ -30,7 +30,7 @@ const userSchema = z.object({
   name: z.string().min(1, 'Nama harus diisi'),
   nrp: z.string().min(1, 'NRP harus diisi'),
   pangkat: z.string().min(1, 'Pangkat harus diisi'),
-  role: z.enum(['Admin', 'Pimpinan', 'Kanit', 'Staf', 'Lapangan']),
+  role: z.enum(['Pimpinan', 'Kanit', 'Staf', 'Lapangan']),
   subRole: z.enum(['Kapolres', 'Wakapolres', 'Kasat']).optional(),
   unit: z.enum(['Pidum', 'PPA', 'Eksus', 'Tipidter', 'Tipidkor']),
   satuan: z.string().min(1, 'Satuan harus diisi'),
@@ -214,7 +214,7 @@ export default function NewUserPage() {
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          {['Admin', 'Pimpinan', 'Kanit', 'Staf', 'Lapangan'].map(r => (
+                          {['Pimpinan', 'Kanit', 'Staf', 'Lapangan'].map(r => (
                             <SelectItem key={r} value={r}>{r}</SelectItem>
                           ))}
                         </SelectContent>
