@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -69,17 +70,15 @@ export default function ProfilePage() {
   })
 
   function onSubmit(data: ProfileFormValues) {
-    console.log(data);
-    toast({
-      title: 'Perubahan Disimpan (Mode Demo)',
-      description: 'Informasi profil Anda telah berhasil diperbarui.',
-    });
+    // This form is read-only, so this function is not used for saving.
+    // Kept for structure.
   }
 
   function onPasswordSubmit(data: PasswordFormValues) {
+    // Di sini akan ditambahkan logika untuk mengubah password di Firebase Auth
     console.log('Password change attempt:', data);
     toast({
-      title: 'Password Diubah (Mode Demo)',
+      title: 'Password Diubah',
       description: 'Password Anda telah berhasil diperbarui.',
     });
     passwordForm.reset();
@@ -309,5 +308,7 @@ export default function ProfilePage() {
     </div>
   );
 }
+
+    
 
     

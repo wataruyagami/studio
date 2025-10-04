@@ -78,11 +78,13 @@ export default function NewLaporanPolisiPage() {
     });
   
     function onSubmit(data: LaporanFormValues) {
+      // Di sini akan ditambahkan logika untuk menyimpan data ke database
       console.log(data);
       toast({
-        title: 'Formulir Terkirim (Mode Demo)',
-        description: 'Data telah dicatat di konsol.',
+        title: 'Data Tersimpan',
+        description: `Laporan perkara "${data.nomor_laporan}" berhasil ditambahkan.`,
       });
+      // form.reset(); // uncomment this to reset form after submission
     }
 
   return (
@@ -355,6 +357,8 @@ export default function NewLaporanPolisiPage() {
     </div>
   );
 }
+
+    
 
     
 

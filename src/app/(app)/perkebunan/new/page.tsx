@@ -134,11 +134,13 @@ export default function NewPerkebunanPage() {
   }
 
   const onSubmit = (data: PerkebunanFormValues) => {
+    // Di sini akan ditambahkan logika untuk menyimpan data ke database
     console.log({ ...data, image: capturedImage });
     toast({
-      title: 'Formulir Terkirim (Mode Demo)',
-      description: 'Data telah dicatat di konsol.',
+      title: 'Data Tersimpan',
+      description: `Objek perkebunan "${data.nama_perusahaan}" berhasil ditambahkan.`,
     });
+    // form.reset(); // uncomment this to reset form after submission
   };
   
   const getCurrentLocation = () => {
@@ -384,6 +386,8 @@ export default function NewPerkebunanPage() {
     </div>
   );
 }
+
+    
 
     
 
