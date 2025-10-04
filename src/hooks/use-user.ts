@@ -1,14 +1,48 @@
 
-"use client";
+'use client';
 
+import { useEffect, useState } from 'react';
+import { useFirebase, useDoc, useMemoFirebase } from '@/firebase';
+import type { User as AuthUser } from 'firebase/auth';
 import type { User } from '@/lib/types';
-import { users } from '@/lib/data';
+import { doc, getFirestore } from 'firebase/firestore';
 
-// This is a mock hook. In a real application, you would fetch the current user
-// from an authentication context or an API endpoint.
 export const useUser = (): User | null => {
-  // To test different roles, change the index
-  // 0: Admin, 1: Staf, 2: Pimpinan
-  // return users[0];
-  return users.length > 0 ? users[0] : null;
+  const { user: authUser, isUserLoading, firestore } = useFirebase();
+  const [profile, setProfile] = useState<User | null>(null);
+
+  const userDocRef = useMemoFirebase(() => {
+    if (!firestore || !authUser?.uid) return null;
+    return doc(firestore, 'users', authUser.uid);
+  }, [firestore, authUser?.uid]);
+
+  const { data: userDoc, isLoading: isDocLoading } = useDoc<User>(userDocRef);
+
+  useEffect(() => {
+    if (isUserLoading || isDocLoading) {
+      setProfile(null);
+      return;
+    }
+
+    if (authUser && userDoc) {
+      const combinedUser: User = {
+        uid: authUser.uid,
+        email: authUser.email || userDoc.email, // Prefer auth email, fallback to doc
+        name: userDoc.name || authUser.displayName || 'No Name',
+        avatar: userDoc.avatar || authUser.photoURL || '',
+        role: userDoc.role,
+        subRole: userDoc.subRole,
+        nrp: userDoc.nrp,
+        pangkat: userDoc.pangkat,
+        unit: userDoc.unit,
+        satuan: userDoc.satuan,
+        lastLogin: userDoc.lastLogin
+      };
+      setProfile(combinedUser);
+    } else {
+      setProfile(null);
+    }
+  }, [authUser, userDoc, isUserLoading, isDocLoading]);
+
+  return profile;
 };

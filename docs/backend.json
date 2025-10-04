@@ -178,6 +178,85 @@
         "status",
         "fotoBukti"
       ]
+    },
+    "UserProfile": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "UserProfile",
+      "type": "object",
+      "description": "Represents a user's profile data stored in Firestore.",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "The user's unique ID from Firebase Authentication."
+        },
+        "name": {
+          "type": "string",
+          "description": "The user's full name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "The user's email address."
+        },
+        "avatar": {
+          "type": "string",
+          "description": "URL to the user's avatar image."
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "Admin",
+            "Pimpinan",
+            "Kanit",
+            "Staf",
+            "Lapangan"
+          ],
+          "description": "The user's role in the application."
+        },
+        "subRole": {
+          "type": "string",
+          "enum": [
+            "Kapolres",
+            "Wakapolres",
+            "Kasat"
+          ],
+          "description": "A more specific role for users with the 'Pimpinan' role."
+        },
+        "nrp": {
+          "type": "string",
+          "description": "The user's NRP (Nomor Registrasi Pokok)."
+        },
+        "pangkat": {
+          "type": "string",
+          "description": "The user's rank."
+        },
+        "unit": {
+          "type": "string",
+          "enum": [
+            "Pidum",
+            "PPA",
+            "Eksus",
+            "Tipidter",
+            "Tipidkor"
+          ],
+          "description": "The user's unit."
+        },
+        "satuan": {
+          "type": "string",
+          "description": "The user's 'satuan' or organizational unit."
+        },
+        "lastLogin": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The timestamp of the user's last login."
+        }
+      },
+      "required": [
+        "uid",
+        "name",
+        "email",
+        "role"
+      ]
     }
   },
   "auth": {
@@ -235,8 +314,24 @@
             }
           ]
         }
+      },
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "UserProfile",
+          "schema": {
+            "$ref": "#/backend/entities/UserProfile"
+          },
+          "description": "Stores user profile information, keyed by user ID.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for a user, corresponding to their Firebase Auth UID."
+            }
+          ]
+        }
       }
     ],
-    "reasoning": "The Firestore structure is designed to manage data for the Mastermind Report application, focusing on 'Pertambangan' (Mining), 'Perkebunan' (Plantation), and 'Kasus' (Cases). It prioritizes authorization independence and query performance.\n\n1.  **Authorization Independence**: Since there are no specific user roles or ownership defined, I am assuming any authenticated user can `read` all documents. If specific authorization is required, a `members` map should be added to either the Pertambangan, Perkebunan, or Kasus documents to control `read` access. If write access needs to be controlled, consider a `/roles_admin/{uid}` collection and checking for the document's existence in the security rules.\n\n2.  **Structural Segregation**: Each entity type ('Pertambangan', 'Perkebunan', and 'Kasus') resides in its own top-level collection. This segregation simplifies security rules and allows for efficient querying within each entity type.\n\n3.  **QAPs**: Secure list operations are achieved by the structural segregation of data. If further access control is needed, the suggested `members` map or the `/roles_admin/{uid}` existence check can be added to the rules.\n\n4. **N:N Relationships**: N:N Relationships between `Kasus` and both `Pertambangan` and `Perkebunan` are managed via arrays of IDs on each document (`kasusId` on Pertambangan and Perkebunan, and `pertambanganIds`, `perkebunanIds` on Kasus). This approach allows for efficient querying of related entities. This approach avoid subcollections to keep the structure simple."
+    "reasoning": "The Firestore structure is designed to manage data for the Mastermind Report application, focusing on 'Pertambangan' (Mining), 'Perkebunan' (Plantation), 'Kasus' (Cases), and 'UserProfile'. It prioritizes authorization independence and query performance.\n\n1.  **Authorization Independence**: Since there are no specific user roles or ownership defined, I am assuming any authenticated user can `read` all documents. If specific authorization is required, a `members` map should be added to either the Pertambangan, Perkebunan, or Kasus documents to control `read` access. If write access needs to be controlled, consider a `/roles_admin/{uid}` collection and checking for the document's existence in the security rules.\n\n2.  **Structural Segregation**: Each entity type ('Pertambangan', 'Perkebunan', 'Kasus', 'UserProfile') resides in its own top-level collection. This segregation simplifies security rules and allows for efficient querying within each entity type.\n\n3.  **QAPs**: Secure list operations are achieved by the structural segregation of data. If further access control is needed, the suggested `members` map or the `/roles_admin/{uid}` existence check can be added to the rules.\n\n4. **N:N Relationships**: N:N Relationships between `Kasus` and both `Pertambangan` and `Perkebunan` are managed via arrays of IDs on each document (`kasusId` on Pertambangan and Perkebunan, and `pertambanganIds`, `perkebunanIds` on Kasus). This approach allows for efficient querying of related entities. This approach avoid subcollections to keep the structure simple."
   }
 }

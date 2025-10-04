@@ -19,9 +19,12 @@ import { AppLogo } from '@/components/icons';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { LogIn, UserPlus } from 'lucide-react';
+import { initiateEmailSignIn } from '@/firebase';
+import { useAuth } from '@/firebase';
+import { FirebaseError } from 'firebase/app';
 
 const loginSchema = z.object({
-  nrp: z.string().min(1, 'NRP harus diisi'),
+  email: z.string().email('Email tidak valid'),
   password: z.string().min(1, 'Password harus diisi'),
 });
 
@@ -30,24 +33,42 @@ type LoginFormValues = z.infer<typeof loginSchema>;
 export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
+  const auth = useAuth();
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
-      nrp: '',
+      email: '',
       password: '',
     }
   });
 
-  function onSubmit(data: LoginFormValues) {
-    // Mock login logic
-    console.log('Login attempt with:', data);
-    toast({
-      title: 'Login Berhasil (Mode Demo)',
-      description: 'Anda akan diarahkan ke dashboard.',
-    });
-    // In a real app, you'd verify credentials and set a session
-    router.push('/dashboard');
+  async function onSubmit(data: LoginFormValues) {
+    try {
+        await initiateEmailSignIn(auth, data.email, data.password);
+        toast({
+            title: 'Login Berhasil',
+            description: 'Anda akan diarahkan ke dashboard.',
+        });
+        router.push('/dashboard');
+    } catch (e: unknown) {
+        console.error(e);
+        let title = "Login Gagal";
+        let description = "Terjadi kesalahan. Silakan coba lagi.";
+
+        if (e instanceof FirebaseError) {
+            if (e.code === 'auth/user-not-found' || e.code === 'auth/wrong-password' || e.code === 'auth/invalid-credential') {
+                title = "Kredensial Tidak Valid";
+                description = "Email atau password yang Anda masukkan salah.";
+            }
+        }
+        
+        toast({
+            variant: 'destructive',
+            title: title,
+            description: description,
+        });
+    }
   }
 
   return (
@@ -69,12 +90,12 @@ export default function LoginPage() {
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
               <FormField
                 control={form.control}
-                name="nrp"
+                name="email"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>NRP</FormLabel>
+                    <FormLabel>Email (NRP)</FormLabel>
                     <FormControl>
-                      <Input type="text" placeholder="Masukkan NRP Anda" {...field} />
+                      <Input type="email" placeholder="Masukkan email NRP Anda" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
