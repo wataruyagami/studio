@@ -99,9 +99,11 @@ export function MapComponent({ markers = [], selectedMarkerId }: MapComponentPro
                     defaultCenter={KUTAI_KARTANEGARA_CENTER}
                     defaultZoom={8}
                     gestureHandling={'greedy'}
-                    disableDefaultUI={true}
+                    disableDefaultUI={false}
                     mapId={'9fb983ff186ad4fab6235a86'}
-                    mapTypeControl={false}
+                    mapTypeControl={true}
+                    streetViewControl={false}
+                    fullscreenControl={false}
                 >
                     {validMarkers.map(marker => (
                         <AdvancedMarker 
