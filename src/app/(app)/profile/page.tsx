@@ -25,7 +25,7 @@ const profileSchema = z.object({
   name: z.string().min(1, 'Nama harus diisi'),
   email: z.string().email(),
   role: z.string(),
-  nrp: z.string().min(1, 'NRP harus diisi'),
+  nrp: z.string().regex(/^[0-9]{8}$/, 'NRP wajib berjumlah 8 angka'),
   pangkat: z.string().min(1, 'Pangkat harus diisi'),
   satuan: z.string().min(1, 'Satuan harus diisi'),
 });
@@ -67,6 +67,14 @@ export default function ProfilePage() {
           confirmPassword: '',
       }
   })
+
+  function onSubmit(data: ProfileFormValues) {
+    console.log(data);
+    toast({
+      title: 'Perubahan Disimpan (Mode Demo)',
+      description: 'Informasi profil Anda telah berhasil diperbarui.',
+    });
+  }
 
   function onPasswordSubmit(data: PasswordFormValues) {
     console.log('Password change attempt:', data);
@@ -145,7 +153,7 @@ export default function ProfilePage() {
             </CardHeader>
             <CardContent>
                 <Form {...profileForm}>
-                <form className="space-y-6">
+                <form onSubmit={profileForm.handleSubmit(onSubmit)} className="space-y-6">
                     <div className="flex items-center space-x-6">
                          <Avatar className="h-20 w-20">
                             <AvatarImage src={user.avatar} alt={user.name} />
@@ -301,3 +309,5 @@ export default function ProfilePage() {
     </div>
   );
 }
+
+    

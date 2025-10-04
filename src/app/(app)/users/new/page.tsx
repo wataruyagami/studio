@@ -28,7 +28,7 @@ import { useToast } from '@/hooks/use-toast';
 const userSchema = z.object({
   email: z.string().email('Email tidak valid'),
   name: z.string().min(1, 'Nama harus diisi'),
-  nrp: z.string().min(1, 'NRP harus diisi'),
+  nrp: z.string().regex(/^[0-9]{8}$/, 'NRP wajib berjumlah 8 angka'),
   pangkat: z.string().min(1, 'Pangkat harus diisi'),
   role: z.enum(['Pimpinan', 'Kanit', 'Staf', 'Lapangan']),
   subRole: z.enum(['Kapolres', 'Wakapolres', 'Kasat']).optional(),
@@ -273,3 +273,5 @@ export default function NewUserPage() {
     </div>
   );
 }
+
+    
