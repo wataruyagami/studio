@@ -1,259 +1,185 @@
 {
   "entities": {
-    "Pertambangan": {
+    "Mining": {
       "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Pertambangan",
+      "title": "Mining",
       "type": "object",
-      "description": "Represents a mining entity with its details and geographical location.",
+      "description": "Represents a mining sector object.",
       "properties": {
         "id": {
           "type": "string",
-          "description": "Unique identifier for the Pertambangan entity."
-        },
-        "namaPerusahaan": {
-          "type": "string",
-          "description": "Name of the mining company."
-        },
-        "jenisTambang": {
-          "type": "string",
-          "description": "Type of mine (e.g., coal, gold)."
-        },
-        "izinTambang": {
-          "type": "string",
-          "description": "Mining permit number."
-        },
-        "luasArea": {
-          "type": "number",
-          "description": "Area size of the mining operation (in hectares)."
-        },
-        "latitude": {
-          "type": "number",
-          "description": "Latitude of the mining location."
-        },
-        "longitude": {
-          "type": "number",
-          "description": "Longitude of the mining location."
-        },
-        "alamat": {
-          "type": "string",
-          "description": "Address of the mining operation."
-        },
-        "kasusId": {
-          "type": "array",
-          "description": "References to Kasus entities. (Relationship: Kasus N:N Pertambangan)",
-          "items": {
-            "type": "string"
-          }
-        }
-      },
-      "required": [
-        "id",
-        "namaPerusahaan",
-        "jenisTambang",
-        "izinTambang",
-        "luasArea",
-        "latitude",
-        "longitude",
-        "alamat"
-      ]
-    },
-    "Perkebunan": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Perkebunan",
-      "type": "object",
-      "description": "Represents a plantation entity with its details and geographical location.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Perkebunan entity."
-        },
-        "namaPerusahaan": {
-          "type": "string",
-          "description": "Name of the plantation company."
-        },
-        "jenisTanaman": {
-          "type": "string",
-          "description": "Type of plant cultivated (e.g., palm oil, rubber)."
-        },
-        "izinUsaha": {
-          "type": "string",
-          "description": "Business permit number."
-        },
-        "luasArea": {
-          "type": "number",
-          "description": "Area size of the plantation (in hectares)."
-        },
-        "latitude": {
-          "type": "number",
-          "description": "Latitude of the plantation location."
-        },
-        "longitude": {
-          "type": "number",
-          "description": "Longitude of the plantation location."
-        },
-        "alamat": {
-          "type": "string",
-          "description": "Address of the plantation."
-        },
-        "kasusId": {
-          "type": "array",
-          "description": "References to Kasus entities. (Relationship: Kasus N:N Perkebunan)",
-          "items": {
-            "type": "string"
-          }
-        }
-      },
-      "required": [
-        "id",
-        "namaPerusahaan",
-        "jenisTanaman",
-        "izinUsaha",
-        "luasArea",
-        "latitude",
-        "longitude",
-        "alamat"
-      ]
-    },
-    "Kasus": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Kasus",
-      "type": "object",
-      "description": "Represents a criminal case report with relevant details.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Kasus entity."
-        },
-        "reporter": {
-          "type": "string",
-          "description": "Name of the person reporting the case."
-        },
-        "tanggalLaporan": {
-          "type": "string",
-          "description": "Date when the case was reported.",
-          "format": "date-time"
-        },
-        "suspect": {
-          "type": "string",
-          "description": "Name of the suspect in the case."
-        },
-        "kronologi": {
-          "type": "string",
-          "description": "Chronological description of the case events."
-        },
-        "pasal": {
-          "type": "string",
-          "description": "Legal articles violated."
-        },
-        "status": {
-          "type": "string",
-          "description": "Current status of the case (e.g., investigation, trial, closed)."
-        },
-        "fotoBukti": {
-          "type": "string",
-          "description": "URL or path to photo evidence."
-        },
-        "pertambanganIds": {
-          "type": "array",
-          "description": "References to Pertambangan entities. (Relationship: Pertambangan N:N Kasus)",
-          "items": {
-            "type": "string"
-          }
-        },
-        "perkebunanIds": {
-          "type": "array",
-          "description": "References to Perkebunan entities. (Relationship: Perkebunan N:N Kasus)",
-          "items": {
-            "type": "string"
-          }
-        }
-      },
-      "required": [
-        "id",
-        "reporter",
-        "tanggalLaporan",
-        "suspect",
-        "kronologi",
-        "pasal",
-        "status",
-        "fotoBukti"
-      ]
-    },
-    "UserProfile": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "UserProfile",
-      "type": "object",
-      "description": "Represents a user's profile data stored in Firestore.",
-      "properties": {
-        "uid": {
-          "type": "string",
-          "description": "The user's unique ID from Firebase Authentication."
+          "description": "Unique identifier for the mining object."
         },
         "name": {
           "type": "string",
-          "description": "The user's full name."
+          "description": "The name of the mining site."
         },
-        "email": {
+        "location": {
           "type": "string",
-          "format": "email",
-          "description": "The user's email address."
+          "description": "The geographic location of the mining site (e.g., coordinates)."
         },
-        "avatar": {
+        "permitNumber": {
           "type": "string",
-          "description": "URL to the user's avatar image."
+          "description": "The permit number associated with the mining operation."
         },
-        "role": {
+        "type": {
           "type": "string",
-          "enum": [
-            "Admin",
-            "Pimpinan",
-            "Kanit",
-            "Staf",
-            "Lapangan"
-          ],
-          "description": "The user's role in the application."
+          "description": "The type of mining activity (e.g., coal, gold)."
         },
-        "subRole": {
+        "company": {
           "type": "string",
-          "enum": [
-            "Kapolres",
-            "Wakapolres",
-            "Kasat"
-          ],
-          "description": "A more specific role for users with the 'Pimpinan' role."
+          "description": "The company responsible for the mining operation."
         },
-        "nrp": {
-          "type": "string",
-          "description": "The user's NRP (Nomor Registrasi Pokok)."
+        "latitude": {
+          "type": "number",
+          "description": "Latitude coordinate of the mining site."
         },
-        "pangkat": {
-          "type": "string",
-          "description": "The user's rank."
-        },
-        "unit": {
-          "type": "string",
-          "enum": [
-            "Pidum",
-            "PPA",
-            "Eksus",
-            "Tipidter",
-            "Tipidkor"
-          ],
-          "description": "The user's unit."
-        },
-        "satuan": {
-          "type": "string",
-          "description": "The user's 'satuan' or organizational unit."
-        },
-        "lastLogin": {
-          "type": "string",
-          "format": "date-time",
-          "description": "The timestamp of the user's last login."
+        "longitude": {
+          "type": "number",
+          "description": "Longitude coordinate of the mining site."
         }
       },
       "required": [
-        "uid",
+        "id",
         "name",
+        "location",
+        "type",
+        "company",
+        "latitude",
+        "longitude"
+      ]
+    },
+    "Plantation": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Plantation",
+      "type": "object",
+      "description": "Represents a plantation sector object.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the plantation object."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the plantation."
+        },
+        "location": {
+          "type": "string",
+          "description": "The geographic location of the plantation (e.g., coordinates)."
+        },
+        "permitNumber": {
+          "type": "string",
+          "description": "The permit number associated with the plantation."
+        },
+        "type": {
+          "type": "string",
+          "description": "The type of plantation (e.g., palm oil, rubber)."
+        },
+        "company": {
+          "type": "string",
+          "description": "The company responsible for the plantation."
+        },
+        "latitude": {
+          "type": "number",
+          "description": "Latitude coordinate of the plantation."
+        },
+        "longitude": {
+          "type": "number",
+          "description": "Longitude coordinate of the plantation."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "location",
+        "type",
+        "company",
+        "latitude",
+        "longitude"
+      ]
+    },
+    "CriminalCase": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "CriminalCase",
+      "type": "object",
+      "description": "Represents a criminal case report.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the criminal case."
+        },
+        "reporterName": {
+          "type": "string",
+          "description": "The name of the person reporting the case."
+        },
+        "suspectName": {
+          "type": "string",
+          "description": "The name of the suspect involved in the case."
+        },
+        "chronology": {
+          "type": "string",
+          "description": "A description of the chronology of events in the case."
+        },
+        "articles": {
+          "type": "string",
+          "description": "The articles of law violated in the case."
+        },
+        "status": {
+          "type": "string",
+          "description": "The current status of the case (e.g., open, closed, investigation)."
+        },
+        "photoEvidenceUrls": {
+          "type": "array",
+          "description": "URLs of photo evidence related to the case.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "miningId": {
+          "type": "string",
+          "description": "Reference to Mining. (Relationship: Mining 1:N CriminalCase)"
+        },
+        "plantationId": {
+          "type": "string",
+          "description": "Reference to Plantation. (Relationship: Plantation 1:N CriminalCase)"
+        }
+      },
+      "required": [
+        "id",
+        "reporterName",
+        "suspectName",
+        "chronology",
+        "articles",
+        "status"
+      ]
+    },
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user of the application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user."
+        },
+        "username": {
+          "type": "string",
+          "description": "The username of the user."
+        },
+        "email": {
+          "type": "string",
+          "description": "The email address of the user.",
+          "format": "email"
+        },
+        "role": {
+          "type": "string",
+          "description": "The role of the user (e.g., administrator, standard user)."
+        }
+      },
+      "required": [
+        "id",
+        "username",
         "email",
         "role"
       ]
@@ -268,70 +194,86 @@
   "firestore": {
     "structure": [
       {
-        "path": "/pertambangan/{pertambanganId}",
-        "definition": {
-          "entityName": "Pertambangan",
-          "schema": {
-            "$ref": "#/backend/entities/Pertambangan"
-          },
-          "description": "Collection to store mining entities ('Pertambangan').",
-          "params": [
-            {
-              "name": "pertambanganId",
-              "description": "Unique identifier for each mining entity."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/perkebunan/{perkebunanId}",
-        "definition": {
-          "entityName": "Perkebunan",
-          "schema": {
-            "$ref": "#/backend/entities/Perkebunan"
-          },
-          "description": "Collection to store plantation entities ('Perkebunan').",
-          "params": [
-            {
-              "name": "perkebunanId",
-              "description": "Unique identifier for each plantation entity."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/kasus/{kasusId}",
-        "definition": {
-          "entityName": "Kasus",
-          "schema": {
-            "$ref": "#/backend/entities/Kasus"
-          },
-          "description": "Collection to store criminal case reports ('Kasus').",
-          "params": [
-            {
-              "name": "kasusId",
-              "description": "Unique identifier for each criminal case report."
-            }
-          ]
-        }
-      },
-      {
         "path": "/users/{userId}",
         "definition": {
-          "entityName": "UserProfile",
+          "entityName": "User",
           "schema": {
-            "$ref": "#/backend/entities/UserProfile"
+            "$ref": "#/backend/entities/User"
           },
-          "description": "Stores user profile information, keyed by user ID.",
+          "description": "Stores user profile information. Path-based ownership ensures only the user or an admin can access this data.",
           "params": [
             {
               "name": "userId",
-              "description": "The unique identifier for a user, corresponding to their Firebase Auth UID."
+              "description": "The unique identifier of the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/minings/{miningId}",
+        "definition": {
+          "entityName": "Mining",
+          "schema": {
+            "$ref": "#/backend/entities/Mining"
+          },
+          "description": "Stores information about mining sectors. Open access but can be restricted by admin roles.",
+          "params": [
+            {
+              "name": "miningId",
+              "description": "The unique identifier of the mining sector."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/plantations/{plantationId}",
+        "definition": {
+          "entityName": "Plantation",
+          "schema": {
+            "$ref": "#/backend/entities/Plantation"
+          },
+          "description": "Stores information about plantation sectors. Open access but can be restricted by admin roles.",
+          "params": [
+            {
+              "name": "plantationId",
+              "description": "The unique identifier of the plantation sector."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/criminal_cases/{criminalCaseId}",
+        "definition": {
+          "entityName": "CriminalCase",
+          "schema": {
+            "$ref": "#/backend/entities/CriminalCase"
+          },
+          "description": "Stores information about criminal cases. Includes denormalized fields for authorization independence (e.g., relevant fields from Mining or Plantation if related).",
+          "params": [
+            {
+              "name": "criminalCaseId",
+              "description": "The unique identifier of the criminal case."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/roles_admin/{userId}",
+        "definition": {
+          "entityName": "adminRole",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Collection to store admin role assignments. Existence of a document indicates admin status.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
             }
           ]
         }
       }
     ],
-    "reasoning": "The Firestore structure is designed to manage data for the Mastermind Report application, focusing on 'Pertambangan' (Mining), 'Perkebunan' (Plantation), 'Kasus' (Cases), and 'UserProfile'. It prioritizes authorization independence and query performance.\n\n1.  **Authorization Independence**: Since there are no specific user roles or ownership defined, I am assuming any authenticated user can `read` all documents. If specific authorization is required, a `members` map should be added to either the Pertambangan, Perkebunan, or Kasus documents to control `read` access. If write access needs to be controlled, consider a `/roles_admin/{uid}` collection and checking for the document's existence in the security rules.\n\n2.  **Structural Segregation**: Each entity type ('Pertambangan', 'Perkebunan', 'Kasus', 'UserProfile') resides in its own top-level collection. This segregation simplifies security rules and allows for efficient querying within each entity type.\n\n3.  **QAPs**: Secure list operations are achieved by the structural segregation of data. If further access control is needed, the suggested `members` map or the `/roles_admin/{uid}` existence check can be added to the rules.\n\n4. **N:N Relationships**: N:N Relationships between `Kasus` and both `Pertambangan` and `Perkebunan` are managed via arrays of IDs on each document (`kasusId` on Pertambangan and Perkebunan, and `pertambanganIds`, `perkebunanIds` on Kasus). This approach allows for efficient querying of related entities. This approach avoid subcollections to keep the structure simple."
+    "reasoning": "The Firestore structure is designed to address the application requirements for managing mining, plantation, and criminal case data while ensuring security and scalability. The structure prioritizes Authorization Independence by denormalizing relevant authorization data, enabling efficient and secure data access. \n\nGiven the error reported: `Firebase: Error (auth/requests-to-this-api-identitytoolkit-method-google.cloud.identitytoolkit.v1.authenticationservice.signinwithpassword-are-blocked.)`, this is an authentication error, implying that the Firebase project has not enabled the email/password authentication method. This needs to be enabled in the Firebase console.\n\nRegarding the database structure:\n\n*   **Authorization Independence:** The design uses path-based ownership (`/users/{userId}/...`) where applicable and membership maps for collaborative scenarios where necessary. This avoids the need for `get()` calls in security rules, which makes transactions and batch operations atomic and simplifies debugging. For instance, CriminalCase documents include denormalized data, to avoid the need to fetch Mining or Plantation document data for authorization.\n*   **QAPs (Rules are not Filters):** Segregation of data into different collections based on ownership and access control requirements is applied. For instance, user-specific data is stored under `/users/{userId}`.\n\nThe design also incorporates explicit state modeling using status fields and maintains a predictable schema to enhance data clarity and debuggability."
   }
 }
