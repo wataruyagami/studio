@@ -19,6 +19,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useUser } from '@/hooks/use-user';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { KeyRound, Save } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton';
 
 const profileSchema = z.object({
   name: z.string().min(1, 'Nama harus diisi'),
@@ -47,12 +48,12 @@ export default function ProfilePage() {
 
   const profileForm = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
-    defaultValues: {
-      name: user.name,
-      email: user.email,
-      nrp: user.nrp || '',
-      pangkat: user.pangkat || '',
-      satuan: user.satuan || '',
+    values: {
+      name: user?.name || '',
+      email: user?.email || '',
+      nrp: user?.nrp || '',
+      pangkat: user?.pangkat || '',
+      satuan: user?.satuan || '',
     },
   });
 
@@ -80,6 +81,53 @@ export default function ProfilePage() {
       description: 'Password Anda telah berhasil diperbarui.',
     });
     passwordForm.reset();
+  }
+
+  if (!user) {
+    return (
+        <div className="space-y-6 p-4 md:p-6">
+            <div>
+                <Skeleton className="h-8 w-1/3 mb-2" />
+                <Skeleton className="h-4 w-2/3" />
+            </div>
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div className="lg:col-span-2">
+                    <Card>
+                        <CardHeader>
+                            <Skeleton className="h-6 w-1/4" />
+                            <Skeleton className="h-4 w-1/2" />
+                        </CardHeader>
+                        <CardContent className="space-y-6">
+                           <div className="flex items-center space-x-6">
+                                <Skeleton className="h-20 w-20 rounded-full" />
+                                <Skeleton className="h-10 w-24" />
+                           </div>
+                           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <Skeleton className="h-10 w-full" />
+                                <Skeleton className="h-10 w-full" />
+                                <Skeleton className="h-10 w-full" />
+                                <Skeleton className="h-10 w-full" />
+                                <Skeleton className="h-10 w-full md:col-span-2" />
+                           </div>
+                        </CardContent>
+                    </Card>
+                </div>
+                 <div>
+                    <Card>
+                        <CardHeader>
+                            <Skeleton className="h-6 w-1/3" />
+                            <Skeleton className="h-4 w-2/3" />
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            <Skeleton className="h-10 w-full" />
+                            <Skeleton className="h-10 w-full" />
+                            <Skeleton className="h-10 w-full" />
+                        </CardContent>
+                    </Card>
+                </div>
+            </div>
+        </div>
+    )
   }
 
   return (
