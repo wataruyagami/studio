@@ -4,7 +4,7 @@
 import * as React from 'react';
 import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
-import { FirebaseClientProvider, useUser } from '@/firebase';
+import { useUser } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -64,10 +64,8 @@ function ProtectedLayout({ children }: { children: React.ReactNode }) {
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
-    <FirebaseClientProvider>
       <ProtectedLayout>
         {children}
       </ProtectedLayout>
-    </FirebaseClientProvider>
   );
 }
