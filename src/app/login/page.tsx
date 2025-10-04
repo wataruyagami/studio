@@ -22,6 +22,8 @@ import { LogIn, UserPlus } from 'lucide-react';
 import { initiateEmailSignIn } from '@/firebase';
 import { useAuth } from '@/firebase';
 import { FirebaseError } from 'firebase/app';
+import { useEffect } from 'react';
+import { useUser } from '@/firebase';
 
 const loginSchema = z.object({
   email: z.string().email('Alamat email tidak valid'),
@@ -34,6 +36,13 @@ export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
   const auth = useAuth();
+  const { user, isUserLoading } = useUser();
+
+  useEffect(() => {
+    if (!isUserLoading && user) {
+      router.replace('/dashboard');
+    }
+  }, [user, isUserLoading, router]);
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
@@ -50,7 +59,6 @@ export default function LoginPage() {
             title: 'Login Berhasil',
             description: 'Anda akan diarahkan ke dashboard.',
         });
-        router.push('/dashboard');
     } catch (e: unknown) {
         console.error(e);
         let title = "Login Gagal";
