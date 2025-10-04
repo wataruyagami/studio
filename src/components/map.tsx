@@ -100,7 +100,7 @@ export function MapComponent({ markers = [], selectedMarkerId }: MapComponentPro
                     defaultZoom={8}
                     gestureHandling={'greedy'}
                     disableDefaultUI={true}
-                    mapId={'27c974501114264f'}
+                    mapId={'9fb983ff186ad4fab6235a86'}
                     mapTypeControl={false}
                 >
                     {validMarkers.map(marker => (
