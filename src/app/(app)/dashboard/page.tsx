@@ -1,6 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Landmark, List, FileText } from "lucide-react";
-import { MapPlaceholder } from "@/components/dashboard/map-placeholder";
+import { MapComponent } from "@/components/map";
 
 export default function DashboardPage() {
   return (
@@ -41,7 +41,7 @@ export default function DashboardPage() {
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
+            <CardTitle className="text.sm font-medium">
               Card 4
             </CardTitle>
             <Landmark className="h-4 w-4 text-muted-foreground" />
@@ -64,7 +64,7 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
         <div className="lg:col-span-2">
-            <MapPlaceholder />
+            <MapComponent />
         </div>
         <Card className="lg:col-span-1 flex flex-col">
             <CardHeader className="pb-2">

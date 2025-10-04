@@ -3,7 +3,7 @@
 
 import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { MapPlaceholder } from "@/components/dashboard/map-placeholder";
+import { MapComponent } from "@/components/map";
 import { BarChartPerkebunan } from "@/components/perkebunan/bar-chart-perkebunan";
 import { DataTable } from "@/components/data-table/data-table";
 import { columns } from "@/components/perkebunan/columns";
@@ -24,13 +24,19 @@ export default function PerkebunanPage() {
         setSelectedObject(clickedObject);
     }
   };
+  
+  const markers = data.map(d => ({
+    lat: d.latitude,
+    lng: d.longitude,
+    id: d.id,
+  }));
 
   return (
     <div className="h-page flex flex-col p-4 md:p-6">
         <div className="flex-1 grid grid-cols-1 md:grid-cols-10 gap-4 overflow-hidden">
         {/* Kolom 1 */}
         <div className="md:col-span-3 flex flex-col h-full overflow-hidden">
-          <MapPlaceholder />
+          <MapComponent markers={markers} selectedMarkerId={selectedObject?.id} />
         </div>
 
         {/* Kolom 2 (Dibagi menjadi 2 baris) */}
