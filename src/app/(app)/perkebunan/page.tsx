@@ -15,13 +15,25 @@ import { ObjectDetailPerkebunan } from '@/components/perkebunan/object-detail-pe
 export default function PerkebunanPage() {
   const data = sectorObjects.filter(obj => obj.type === 'Perkebunan');
   const [selectedObject, setSelectedObject] = React.useState<SectorObject | null>(null);
+  const [hoveredObject, setHoveredObject] = React.useState<SectorObject | null>(null);
 
   const handleRowClick = (row: any) => {
     const clickedObject = row.original as SectorObject;
     if (selectedObject && selectedObject.id === clickedObject.id) {
-        setSelectedObject(null); // Deselect if the same row is clicked again
+        setSelectedObject(null);
     } else {
         setSelectedObject(clickedObject);
+    }
+  };
+
+  const handleMarkerClick = (markerId: string) => {
+    const clickedObject = data.find(d => d.id === markerId);
+    if (clickedObject) {
+      if (selectedObject && selectedObject.id === clickedObject.id) {
+        setSelectedObject(null);
+      } else {
+        setSelectedObject(clickedObject);
+      }
     }
   };
   
@@ -29,14 +41,18 @@ export default function PerkebunanPage() {
     lat: d.latitude,
     lng: d.longitude,
     id: d.id,
+    name: d.name,
+    subType: d.subType,
   }));
+
+  const displayId = selectedObject?.id || hoveredObject?.id;
 
   return (
     <div className="h-page flex flex-col p-4 md:p-6">
         <div className="flex-1 grid grid-cols-1 md:grid-cols-10 gap-4 overflow-hidden">
         {/* Kolom 1 */}
         <div className="md:col-span-3 flex flex-col h-full overflow-hidden">
-          <MapComponent markers={markers} selectedMarkerId={selectedObject?.id} />
+          <MapComponent markers={markers} selectedMarkerId={displayId} onMarkerClick={handleMarkerClick} />
         </div>
 
         {/* Kolom 2 (Dibagi menjadi 2 baris) */}
@@ -62,6 +78,7 @@ export default function PerkebunanPage() {
                 }}
                 onRowClick={handleRowClick}
                 selectedRowId={selectedObject?.id}
+                onRowHover={(row) => setHoveredObject(row ? row.original as SectorObject : null)}
               />
             </CardContent>
           </Card>
@@ -71,7 +88,7 @@ export default function PerkebunanPage() {
         {/* Kolom 3 */}
         <Card className="md:col-span-3 flex flex-col h-full overflow-hidden">
           <ScrollArea className="flex-1">
-            <ObjectDetailPerkebunan object={selectedObject} data={data} />
+            <ObjectDetailPerkebunan object={selectedObject} data={data} hoveredObject={hoveredObject} />
           </ScrollArea>
         </Card>
       </div>

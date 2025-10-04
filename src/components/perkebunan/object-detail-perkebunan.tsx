@@ -6,7 +6,7 @@ import { SectorObject, User } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { Badge } from "../ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
-import { Leaf, MapPin, Building, User as UserIcon, Globe, FileText, BarChart2, Ruler } from "lucide-react";
+import { Leaf, MapPin, Building, User as UserIcon, Globe, FileText, BarChart2, Ruler, MousePointerClick } from "lucide-react";
 import { useMemo } from "react";
 import { users } from '@/lib/data';
 import { cn } from '@/lib/utils';
@@ -15,6 +15,7 @@ import { ScrollArea } from '../ui/scroll-area';
 type ObjectDetailProps = {
   object: SectorObject | null;
   data: SectorObject[];
+  hoveredObject: SectorObject | null;
 };
 
 const DetailRow = ({ icon: Icon, label, value, valueClassName }: { icon: React.ElementType, label: string, value: React.ReactNode, valueClassName?: string }) => (
@@ -63,7 +64,9 @@ const SubmitterInfo = ({ submitter }: { submitter: User | undefined }) => {
     );
 };
 
-export function ObjectDetailPerkebunan({ object, data }: ObjectDetailProps) {
+export function ObjectDetailPerkebunan({ object, data, hoveredObject }: ObjectDetailProps) {
+  const displayObject = object || hoveredObject;
+  
   const stats = useMemo(() => {
     const subTypeCounts = data.reduce((acc, obj) => {
         if(obj.type === 'Perkebunan') {
@@ -86,27 +89,27 @@ export function ObjectDetailPerkebunan({ object, data }: ObjectDetailProps) {
   }, [data]);
 
   const submitter = useMemo(() => {
-    if (!object) return undefined;
-    return users.find(u => u.email === object.submittedBy);
-  }, [object]);
+    if (!displayObject) return undefined;
+    return users.find(u => u.email === displayObject.submittedBy);
+  }, [displayObject]);
 
 
-  if (object) {
+  if (displayObject) {
     return (
         <div className="flex flex-col h-full">
             <CardContent className="p-4 flex-1 space-y-4 overflow-y-auto">
-                {object.imageUrl && (
+                {displayObject.imageUrl && (
                     <div className="relative aspect-video w-full rounded-lg overflow-hidden border">
-                         <Image src={object.imageUrl} alt={object.name} layout="fill" objectFit="cover" data-ai-hint="plantation aerial" />
+                         <Image src={displayObject.imageUrl} alt={displayObject.name} layout="fill" objectFit="cover" data-ai-hint="plantation aerial" />
                     </div>
                 )}
                 
                 <Card className="bg-muted/30">
                     <CardContent className="p-4 space-y-3">
-                         <DetailRow icon={Building} label="Nama Entitas" value={object.name} valueClassName="font-semibold" />
-                         <DetailRow icon={UserIcon} label="Pemilik" value={object.owner} />
-                         <DetailRow icon={BarChart2} label="Jenis Objek" value={object.subType} />
-                         <DetailRow icon={Ruler} label="Luas" value={`${object.area} Ha`} />
+                         <DetailRow icon={Building} label="Nama Entitas" value={displayObject.name} valueClassName="font-semibold" />
+                         <DetailRow icon={UserIcon} label="Pemilik" value={displayObject.owner} />
+                         <DetailRow icon={BarChart2} label="Jenis Objek" value={displayObject.subType} />
+                         <DetailRow icon={Ruler} label="Luas" value={`${displayObject.area} Ha`} />
                     </CardContent>
                 </Card>
 
@@ -115,19 +118,19 @@ export function ObjectDetailPerkebunan({ object, data }: ObjectDetailProps) {
                         <CardTitle className="text-base flex items-center"><MapPin className="mr-2 h-4 w-4"/> Lokasi</CardTitle>
                     </CardHeader>
                     <CardContent className="p-4 pt-2 space-y-3">
-                         <DetailRow icon={MapPin} label="Kecamatan" value={object.location} />
-                         <DetailRow icon={Globe} label="Koordinat" value={`${object.latitude}, ${object.longitude}`} />
+                         <DetailRow icon={MapPin} label="Kecamatan" value={displayObject.location} />
+                         <DetailRow icon={Globe} label="Koordinat" value={`${displayObject.latitude}, ${displayObject.longitude}`} />
                     </CardContent>
                 </Card>
                 
-                {object.description && (
+                {displayObject.description && (
                     <Card className="bg-muted/30 flex flex-col h-44">
                         <CardHeader className="p-4 pb-2">
                             <CardTitle className="text-base flex items-center"><FileText className="mr-2 h-4 w-4"/> Keterangan</CardTitle>
                         </CardHeader>
                         <CardContent className="p-4 pt-2 flex-1 overflow-hidden">
                             <ScrollArea className="h-full">
-                                <p className="text-sm text-muted-foreground pr-4">{object.description}</p>
+                                <p className="text-sm text-muted-foreground pr-4">{displayObject.description}</p>
                             </ScrollArea>
                         </CardContent>
                     </Card>
@@ -150,8 +153,9 @@ export function ObjectDetailPerkebunan({ object, data }: ObjectDetailProps) {
         </div>
       </div>
       <div className="flex-1 flex flex-col items-center justify-center text-center p-8 rounded-lg bg-muted/30">
-          <Leaf className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
-          <p className="text-sm text-muted-foreground">Pilih item dari tabel untuk melihat detail lengkapnya di sini.</p>
+          <MousePointerClick className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+          <h3 className="font-semibold">Tidak Ada Objek Terpilih</h3>
+          <p className="text-sm text-muted-foreground">Arahkan kursor atau klik item dari tabel untuk melihat detailnya di sini.</p>
       </div>
     </div>
   );

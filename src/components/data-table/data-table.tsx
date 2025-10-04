@@ -15,6 +15,7 @@ import {
   getPaginationRowModel,
   getSortedRowModel,
   useReactTable,
+  Row,
 } from '@tanstack/react-table';
 
 import {
@@ -47,8 +48,9 @@ interface DataTableProps<TData, TValue> {
     showExport?: boolean;
   }
   showPagination?: boolean;
-  onRowClick?: (row: any) => void;
+  onRowClick?: (row: Row<TData>) => void;
   selectedRowId?: string;
+  onRowHover?: (row: Row<TData> | null) => void;
 }
 
 export function DataTable<TData, TValue>({
@@ -58,6 +60,7 @@ export function DataTable<TData, TValue>({
   showPagination = true,
   onRowClick,
   selectedRowId,
+  onRowHover,
 }: DataTableProps<TData, TValue>) {
   const [rowSelection, setRowSelection] = React.useState({});
   const [columnVisibility, setColumnVisibility] =
@@ -91,7 +94,7 @@ export function DataTable<TData, TValue>({
   return (
     <div className="space-y-4 h-full flex flex-col">
       <DataTableToolbar table={table} {...toolbarProps} />
-      <div className="rounded-md border bg-card flex-1 overflow-hidden">
+      <div className="rounded-md border bg-card flex-1 overflow-hidden" onMouseLeave={() => onRowHover && onRowHover(null)}>
         <ScrollArea className="h-full">
           <Table>
             <TableHeader>
@@ -119,9 +122,10 @@ export function DataTable<TData, TValue>({
                     key={row.id}
                     data-state={row.getIsSelected() && 'selected'}
                     onClick={() => onRowClick && onRowClick(row)}
+                    onMouseEnter={() => onRowHover && onRowHover(row)}
                     className={cn(
                       onRowClick ? 'cursor-pointer' : '',
-                      selectedRowId === (row.original as any).id ? 'bg-muted/80' : ''
+                      selectedRowId === (row.original as any).id ? 'bg-accent text-accent-foreground' : ''
                     )}
                   >
                     {row.getVisibleCells().map((cell) => (

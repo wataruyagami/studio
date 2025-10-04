@@ -2,7 +2,7 @@
 'use client';
 
 import React, {useMemo, useState} from 'react';
-import {APIProvider, Map, AdvancedMarker, useMap} from '@vis.gl/react-google-maps';
+import {APIProvider, Map, AdvancedMarker, useMap, InfoWindow} from '@vis.gl/react-google-maps';
 import { Card, CardContent } from './ui/card';
 import { MapIcon, LocateFixed } from 'lucide-react';
 import { Button } from './ui/button';
@@ -13,11 +13,14 @@ type MarkerData = {
     id: string;
     lat?: number;
     lng?: number;
+    name: string;
+    subType: string;
 }
 
 type MapComponentProps = {
     markers?: MarkerData[];
     selectedMarkerId?: string | null;
+    onMarkerClick?: (id: string) => void;
 }
 
 const KUTAI_KARTANEGARA_CENTER = {lat: -0.444, lng: 116.992};
@@ -73,7 +76,7 @@ function GoToCurrentLocationButton() {
     )
 }
 
-export function MapComponent({ markers = [], selectedMarkerId }: MapComponentProps) {
+export function MapComponent({ markers = [], selectedMarkerId, onMarkerClick }: MapComponentProps) {
     const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
 
     const validMarkers = useMemo(() => markers.filter(m => m.lat != null && m.lng != null), [markers]);
@@ -92,6 +95,8 @@ export function MapComponent({ markers = [], selectedMarkerId }: MapComponentPro
         )
     }
 
+    const selectedMarker = validMarkers.find(m => m.id === selectedMarkerId);
+
     return (
         <Card className="h-full relative">
             <APIProvider apiKey={apiKey}>
@@ -109,11 +114,25 @@ export function MapComponent({ markers = [], selectedMarkerId }: MapComponentPro
                         <AdvancedMarker 
                             key={marker.id}
                             position={{ lat: marker.lat!, lng: marker.lng! }}
-                            gmpClickable={true}
+                            clickable={true}
+                            onClick={() => onMarkerClick && onMarkerClick(marker.id)}
                         >
-                             <div className={`w-4 h-4 rounded-full bg-red-600 border-2 border-white transition-all ${selectedMarkerId === marker.id ? 'scale-150 ring-2 ring-red-600' : ''}`} />
+                             <div className={`w-3 h-3 rounded-full bg-red-600 border-2 border-white transition-all duration-300 ${selectedMarkerId === marker.id ? 'scale-[2.5] ring-2 ring-red-600' : 'scale-100'}`} />
                         </AdvancedMarker>
                     ))}
+
+                    {selectedMarker && (
+                        <InfoWindow
+                            position={{ lat: selectedMarker.lat!, lng: selectedMarker.lng! }}
+                            pixelOffset={[0, -30]}
+                            onCloseClick={() => onMarkerClick && onMarkerClick(selectedMarker.id)} // This will toggle selection off
+                        >
+                            <div className="p-2 bg-background rounded-lg shadow-lg">
+                                <h4 className="font-semibold text-sm text-foreground">{selectedMarker.name}</h4>
+                                <p className="text-xs text-muted-foreground">{selectedMarker.subType}</p>
+                            </div>
+                        </InfoWindow>
+                    )}
                 </Map>
                 <GoToCurrentLocationButton />
             </APIProvider>
