@@ -68,14 +68,6 @@ export default function ProfilePage() {
       }
   })
 
-  function onProfileSubmit(data: ProfileFormValues) {
-    console.log('Profile updated:', data);
-    toast({
-      title: 'Profil Diperbarui (Mode Demo)',
-      description: 'Informasi profil Anda telah disimpan.',
-    });
-  }
-
   function onPasswordSubmit(data: PasswordFormValues) {
     console.log('Password change attempt:', data);
     toast({
@@ -149,17 +141,17 @@ export default function ProfilePage() {
            <Card>
             <CardHeader>
                 <CardTitle>Informasi Profil</CardTitle>
-                <CardDescription>Perbarui data pribadi Anda di sini.</CardDescription>
+                <CardDescription>Informasi ini tidak dapat diubah.</CardDescription>
             </CardHeader>
             <CardContent>
                 <Form {...profileForm}>
-                <form onSubmit={profileForm.handleSubmit(onProfileSubmit)} className="space-y-6">
+                <form className="space-y-6">
                     <div className="flex items-center space-x-6">
                          <Avatar className="h-20 w-20">
                             <AvatarImage src={user.avatar} alt={user.name} />
                             <AvatarFallback>{user.name.charAt(0)}</AvatarFallback>
                         </Avatar>
-                        <Button type="button" variant="outline">Ubah Foto</Button>
+                        <Button type="button" variant="outline" disabled>Ubah Foto</Button>
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <FormField
@@ -169,7 +161,7 @@ export default function ProfilePage() {
                                 <FormItem>
                                 <FormLabel>Nama Lengkap</FormLabel>
                                 <FormControl>
-                                    <Input {...field} />
+                                    <Input {...field} readOnly />
                                 </FormControl>
                                 <FormMessage />
                                 </FormItem>
@@ -208,7 +200,7 @@ export default function ProfilePage() {
                                 <FormItem>
                                 <FormLabel>NRP</FormLabel>
                                 <FormControl>
-                                    <Input {...field} />
+                                    <Input {...field} readOnly />
                                 </FormControl>
                                 <FormMessage />
                                 </FormItem>
@@ -221,7 +213,7 @@ export default function ProfilePage() {
                                 <FormItem>
                                 <FormLabel>Pangkat</FormLabel>
                                 <FormControl>
-                                    <Input {...field} />
+                                    <Input {...field} readOnly />
                                 </FormControl>
                                 <FormMessage />
                                 </FormItem>
@@ -234,18 +226,12 @@ export default function ProfilePage() {
                                 <FormItem>
                                 <FormLabel>Satuan</FormLabel>
                                 <FormControl>
-                                    <Input {...field} />
+                                    <Input {...field} readOnly />
                                 </FormControl>
                                 <FormMessage />
                                 </FormItem>
                             )}
                         />
-                    </div>
-                    <div className="flex justify-end">
-                    <Button type="submit">
-                        <Save className="mr-2 h-4 w-4" />
-                        Simpan Perubahan
-                    </Button>
                     </div>
                 </form>
                 </Form>
