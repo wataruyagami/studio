@@ -73,7 +73,7 @@ export function UserNav() {
           {user.role === 'Admin' && (
             <DropdownMenuItem onClick={() => router.push('/users')}>
               <Users className="mr-2" />
-              User Management
+              Manajemen User
             </DropdownMenuItem>
           )}
         </DropdownMenuGroup>
