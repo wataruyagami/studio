@@ -13,6 +13,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useUser } from '@/hooks/use-user';
+import { useAuth } from '@/firebase';
+import { signOut } from 'firebase/auth';
 import { LogOut, User as UserIcon, Users } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useRouter } from 'next/navigation';
@@ -20,17 +22,21 @@ import { useRouter } from 'next/navigation';
 export function UserNav() {
   const user = useUser();
   const router = useRouter();
+  const auth = useAuth();
 
-  const handleLogout = () => {
-    // In a real app, you'd clear the session/token here
-    router.push('/login');
+  const handleLogout = async () => {
+    try {
+      await signOut(auth);
+      // The onAuthStateChanged listener in the provider will handle the redirect
+    } catch (error) {
+      console.error("Error signing out:", error);
+    }
   };
 
   if (!user) {
     return (
       <div className="flex items-center gap-2">
         <Skeleton className="h-9 w-9 rounded-full" />
-        <Skeleton className="h-4 w-20" />
       </div>
     );
   }
