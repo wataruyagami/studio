@@ -24,7 +24,7 @@ import { useAuth } from '@/firebase';
 import { FirebaseError } from 'firebase/app';
 
 const loginSchema = z.object({
-  nrp: z.string().min(1, 'NRP harus diisi'),
+  email: z.string().email('Alamat email tidak valid'),
   password: z.string().min(1, 'Password harus diisi'),
 });
 
@@ -38,15 +38,14 @@ export default function LoginPage() {
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
-      nrp: '',
+      email: '',
       password: '',
     }
   });
 
   async function onSubmit(data: LoginFormValues) {
-    const email = `${data.nrp}@mastermind.com`;
     try {
-        await initiateEmailSignIn(auth, email, data.password);
+        await initiateEmailSignIn(auth, data.email, data.password);
         toast({
             title: 'Login Berhasil',
             description: 'Anda akan diarahkan ke dashboard.',
@@ -60,7 +59,7 @@ export default function LoginPage() {
         if (e instanceof FirebaseError) {
             if (e.code === 'auth/user-not-found' || e.code === 'auth/wrong-password' || e.code === 'auth/invalid-credential') {
                 title = "Kredensial Tidak Valid";
-                description = "NRP atau password yang Anda masukkan salah.";
+                description = "Email atau password yang Anda masukkan salah.";
             } else if (e.code === 'auth/api-key-not-valid') {
                 title = "Konfigurasi Error";
                 description = "Firebase API Key tidak valid. Hubungi administrator.";
@@ -94,12 +93,12 @@ export default function LoginPage() {
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
               <FormField
                 control={form.control}
-                name="nrp"
+                name="email"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>NRP</FormLabel>
+                    <FormLabel>Email</FormLabel>
                     <FormControl>
-                      <Input type="text" placeholder="Masukkan NRP Anda" {...field} />
+                      <Input type="email" placeholder="Masukkan email Anda" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
