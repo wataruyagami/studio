@@ -68,6 +68,9 @@ export default function LoginPage() {
             if (e.code === 'auth/user-not-found' || e.code === 'auth/wrong-password' || e.code === 'auth/invalid-credential') {
                 title = "Kredensial Tidak Valid";
                 description = "Email atau password yang Anda masukkan salah.";
+            } else if (e.code === 'auth/requests-to-this-api-identitytoolkit-method-google.cloud.identitytoolkit.v1.authenticationservice.signinwithpassword-are-blocked.') {
+                title = 'Login Dinonaktifkan';
+                description = 'Login dengan email/password belum diaktifkan. Hubungi administrator.';
             } else if (e.code === 'auth/api-key-not-valid') {
                 title = "Konfigurasi Error";
                 description = "Firebase API Key tidak valid. Hubungi administrator.";
@@ -130,7 +133,7 @@ export default function LoginPage() {
                   <LogIn className="mr-2" />
                   Login
                 </Button>
-                <Button type="button" variant="outline" className="w-full" onClick={() => toast({ title: 'Fitur Dalam Pengembangan', description: 'Halaman registrasi sedang disiapkan.' })}>
+                <Button type="button" variant="outline" className="w-full" onClick={() => router.push('/register')}>
                   <UserPlus className="mr-2" />
                   Registrasi Anggota
                 </Button>
