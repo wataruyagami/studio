@@ -53,6 +53,9 @@ export function UserNav() {
             <p className="text-xs leading-none text-muted-foreground">
               {user.email}
             </p>
+            <p className="text-xs leading-none text-muted-foreground pt-1">
+              Role: <span className="font-semibold">{user.role}</span>
+            </p>
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />

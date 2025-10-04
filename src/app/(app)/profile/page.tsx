@@ -24,6 +24,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 const profileSchema = z.object({
   name: z.string().min(1, 'Nama harus diisi'),
   email: z.string().email(),
+  role: z.string(),
   nrp: z.string().min(1, 'NRP harus diisi'),
   pangkat: z.string().min(1, 'Pangkat harus diisi'),
   satuan: z.string().min(1, 'Satuan harus diisi'),
@@ -51,6 +52,7 @@ export default function ProfilePage() {
     values: {
       name: user?.name || '',
       email: user?.email || '',
+      role: user?.role || '',
       nrp: user?.nrp || '',
       pangkat: user?.pangkat || '',
       satuan: user?.satuan || '',
@@ -103,6 +105,7 @@ export default function ProfilePage() {
                                 <Skeleton className="h-10 w-24" />
                            </div>
                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <Skeleton className="h-10 w-full" />
                                 <Skeleton className="h-10 w-full" />
                                 <Skeleton className="h-10 w-full" />
                                 <Skeleton className="h-10 w-full" />
@@ -185,6 +188,19 @@ export default function ProfilePage() {
                                 </FormItem>
                             )}
                         />
+                        <FormField
+                            control={profileForm.control}
+                            name="role"
+                            render={({ field }) => (
+                                <FormItem>
+                                <FormLabel>Role</FormLabel>
+                                <FormControl>
+                                    <Input {...field} readOnly />
+                                </FormControl>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                        />
                          <FormField
                             control={profileForm.control}
                             name="nrp"
@@ -215,7 +231,7 @@ export default function ProfilePage() {
                             control={profileForm.control}
                             name="satuan"
                             render={({ field }) => (
-                                <FormItem className="md:col-span-2">
+                                <FormItem>
                                 <FormLabel>Satuan</FormLabel>
                                 <FormControl>
                                     <Input {...field} />
