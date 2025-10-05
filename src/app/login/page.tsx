@@ -24,6 +24,7 @@ import { useAuth } from '@/firebase';
 import { FirebaseError } from 'firebase/app';
 import { useEffect } from 'react';
 import { useUser } from '@/firebase';
+import { signInWithEmailAndPassword } from 'firebase/auth';
 
 const loginSchema = z.object({
   email: z.string().email('Alamat email tidak valid'),
@@ -54,11 +55,27 @@ export default function LoginPage() {
 
   async function onSubmit(data: LoginFormValues) {
     try {
-        await initiateEmailSignIn(auth, data.email, data.password);
+        const userCredential = await signInWithEmailAndPassword(auth, data.email, data.password);
+        const idToken = await userCredential.user.getIdToken();
+
+        // Send the token to your API route to set the session cookie
+        await fetch('/api/login', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ idToken }),
+        });
+
         toast({
             title: 'Login Berhasil',
             description: 'Anda akan diarahkan ke dashboard.',
         });
+        
+        // router.replace will be handled by the effect, but we can force it
+        // for faster navigation.
+        router.replace('/dashboard');
+
     } catch (e: unknown) {
         console.error(e);
         let title = "Login Gagal";

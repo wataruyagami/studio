@@ -10,14 +10,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 function ProtectedLayout({ children }: { children: React.ReactNode }) {
   const { user, isUserLoading } = useUser();
-  const router = useRouter();
-
-  React.useEffect(() => {
-    // Jika loading selesai dan tidak ada user, redirect ke halaman login
-    if (!isUserLoading && !user) {
-      router.replace('/login');
-    }
-  }, [user, isUserLoading, router]);
 
   // Selama loading, tampilkan skeleton atau loading state
   if (isUserLoading || !user) {
