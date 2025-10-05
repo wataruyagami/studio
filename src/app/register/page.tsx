@@ -14,7 +14,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import { Input } from '@/components/ui/input';
+import { Input, type InputProps } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { AppLogo } from '@/components/icons';
 import { useRouter } from 'next/navigation';
@@ -53,6 +53,12 @@ const registrationSchema = z.object({
   password: z.string().min(8, 'Password minimal 8 karakter').regex(/^(?=.*[A-Za-z])(?=.*\d)/, 'Password harus terdiri dari huruf dan angka'),
 });
 type RegistrationFormValues = z.infer<typeof registrationSchema>;
+
+const CustomPhoneInput = React.forwardRef<HTMLInputElement, InputProps>((props, ref) => {
+  return <Input ref={ref} {...props} />;
+});
+CustomPhoneInput.displayName = 'CustomPhoneInput';
+
 
 export default function RegisterPage() {
   const [step, setStep] = useState(1);
@@ -217,17 +223,12 @@ export default function RegisterPage() {
                     <FormItem>
                       <FormLabel>Nomor Handphone</FormLabel>
                       <FormControl>
-                        <Controller
-                          name="phone"
-                          control={phoneForm.control}
-                          render={({ field }) => (
-                            <PhoneInput
-                              {...field}
-                              international
-                              defaultCountry="ID"
-                            />
-                          )}
-                        />
+                         <PhoneInput
+                            international
+                            defaultCountry="ID"
+                            inputComponent={CustomPhoneInput}
+                            {...field}
+                          />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -348,3 +349,5 @@ export default function RegisterPage() {
     </div>
   );
 }
+
+    
