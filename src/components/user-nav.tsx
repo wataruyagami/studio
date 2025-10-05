@@ -18,7 +18,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useRouter } from 'next/navigation';
 
 export function UserNav() {
-  const user = useUser();
+  const { user, isUserLoading } = useUser();
   const router = useRouter();
 
   const handleLogout = async () => {
@@ -30,7 +30,7 @@ export function UserNav() {
     }
   };
 
-  if (!user || user.isLoading) {
+  if (isUserLoading || !user) {
     return (
       <div className="flex items-center gap-2">
         <Skeleton className="h-9 w-9 rounded-full" />

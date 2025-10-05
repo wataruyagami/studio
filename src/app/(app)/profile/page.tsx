@@ -46,7 +46,7 @@ type PasswordFormValues = z.infer<typeof passwordSchema>;
 
 export default function ProfilePage() {
   const { toast } = useToast();
-  const user = useUser();
+  const { user, isUserLoading } = useUser();
 
   const profileForm = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
@@ -70,7 +70,7 @@ export default function ProfilePage() {
   })
 
   useEffect(() => {
-    if (user && !user.isLoading) {
+    if (user && !isUserLoading) {
       profileForm.reset({
         name: user.name || '',
         email: user.email || '',
@@ -80,7 +80,7 @@ export default function ProfilePage() {
         satuan: user.satuan || '',
       });
     }
-  }, [user, profileForm]);
+  }, [user, isUserLoading, profileForm]);
 
 
   function onSubmit(data: ProfileFormValues) {
@@ -98,7 +98,7 @@ export default function ProfilePage() {
     passwordForm.reset();
   }
 
-  if (!user || user.isLoading) {
+  if (isUserLoading || !user) {
     return (
         <div className="space-y-6 p-4 md:p-6">
             <div>

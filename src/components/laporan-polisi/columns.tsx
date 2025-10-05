@@ -37,7 +37,7 @@ const StatusBadge = ({ status }: { status: CriminalCase['status_perkara'] }) => 
 
 const RowActions = ({ row }: { row: any }) => {
   const caseItem = row.original as CriminalCase;
-  const { role } = useUser();
+  const { user } = useUser();
   const { toast } = useToast();
 
   return (
@@ -58,7 +58,7 @@ const RowActions = ({ row }: { row: any }) => {
         <DropdownMenuItem>Edit</DropdownMenuItem>
         <DropdownMenuItem
           className="text-destructive"
-          disabled={role !== 'administrator'}
+          disabled={user?.role !== 'Admin'}
           onClick={() => toast({ title: "Action Disabled", description: "Delete action is for administrators only."})}
         >
           Delete

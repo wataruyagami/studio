@@ -8,11 +8,11 @@ import { useUser } from '@/hooks/use-user';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
-  const user = useUser();
+  const { user, isUserLoading } = useUser();
 
   // If user is loading, show a full-page skeleton.
   // The middleware should prevent unauthenticated access, so we mostly handle the loading state here.
-  if (!user || user.isLoading) {
+  if (isUserLoading) {
     return (
       <div className="flex flex-col h-screen">
         <header className="sticky top-0 z-10 flex h-16 items-center border-b-2 bg-card px-4 md:px-6">
@@ -39,7 +39,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // If user is loaded, show the main application layout
+  // If user is loaded (or we are in a state where middleware should have redirected), show the main layout
   return (
     <div className="flex flex-col h-screen">
       <Header />

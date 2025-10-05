@@ -11,16 +11,16 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 export default function UsersPage() {
   const data = users;
-  const user = useUser();
+  const { user, isUserLoading } = useUser();
   const router = useRouter();
 
   useEffect(() => {
-    if (user && !user.isLoading && user.role !== 'Admin') {
+    if (!isUserLoading && user?.role !== 'Admin') {
       router.replace('/dashboard');
     }
-  }, [user, router]);
+  }, [user, isUserLoading, router]);
 
-  if (!user || user.isLoading || user.role !== 'Admin') {
+  if (isUserLoading || user?.role !== 'Admin') {
     return (
       <div className="space-y-4 h-full flex flex-col p-4 md:p-6">
         <div className="flex items-center justify-between">
