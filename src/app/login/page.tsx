@@ -55,6 +55,15 @@ export default function LoginPage() {
 
   async function onSubmit(data: LoginFormValues) {
     setIsSubmitting(true);
+    if (!auth) {
+        toast({
+            variant: 'destructive',
+            title: 'Error',
+            description: 'Layanan autentikasi tidak tersedia.',
+        });
+        setIsSubmitting(false);
+        return;
+    }
     try {
         const userCredential = await signInWithEmailAndPassword(auth, data.email, data.password);
         const idToken = await userCredential.user.getIdToken();
@@ -68,9 +77,8 @@ export default function LoginPage() {
           body: JSON.stringify({ idToken }),
         });
         
-        // Redirect will be handled by the effect, but we can force it
-        // for faster navigation.
-        router.replace('/dashboard');
+        // Refresh the page to let the middleware handle the redirect
+        router.refresh();
 
     } catch (e: unknown) {
         console.error(e);
@@ -98,6 +106,15 @@ export default function LoginPage() {
     } finally {
         setIsSubmitting(false);
     }
+  }
+
+  // If loading or user is logged in, show a blank page or a loader
+  if (isUserLoading || user) {
+    return (
+        <div className="flex items-center justify-center min-h-screen bg-background">
+            <Loader2 className="h-12 w-12 animate-spin" />
+        </div>
+    );
   }
 
   return (
