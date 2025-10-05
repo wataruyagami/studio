@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -21,6 +20,7 @@ import { useUser } from '@/hooks/use-user';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { KeyRound, Save } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useEffect } from 'react';
 
 const profileSchema = z.object({
   name: z.string().min(1, 'Nama harus diisi'),
@@ -50,14 +50,14 @@ export default function ProfilePage() {
 
   const profileForm = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
-    values: {
-      name: user?.name || '',
-      email: user?.email || '',
-      role: user?.role || '',
-      nrp: user?.nrp || '',
-      pangkat: user?.pangkat || '',
-      satuan: user?.satuan || '',
-    },
+    defaultValues: {
+        name: '',
+        email: '',
+        role: '',
+        nrp: '',
+        pangkat: '',
+        satuan: '',
+    }
   });
 
   const passwordForm = useForm<PasswordFormValues>({
@@ -68,6 +68,20 @@ export default function ProfilePage() {
           confirmPassword: '',
       }
   })
+
+  useEffect(() => {
+    if (user && !user.isLoading) {
+      profileForm.reset({
+        name: user.name || '',
+        email: user.email || '',
+        role: user.role || '',
+        nrp: user.nrp || '',
+        pangkat: user.pangkat || '',
+        satuan: user.satuan || '',
+      });
+    }
+  }, [user, profileForm]);
+
 
   function onSubmit(data: ProfileFormValues) {
     // This form is read-only, so this function is not used for saving.
@@ -84,7 +98,7 @@ export default function ProfilePage() {
     passwordForm.reset();
   }
 
-  if (!user) {
+  if (!user || user.isLoading) {
     return (
         <div className="space-y-6 p-4 md:p-6">
             <div>
@@ -308,7 +322,3 @@ export default function ProfilePage() {
     </div>
   );
 }
-
-    
-
-    

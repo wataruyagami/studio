@@ -15,12 +15,12 @@ export default function UsersPage() {
   const router = useRouter();
 
   useEffect(() => {
-    if (user && user.role !== 'Admin') {
+    if (user && !user.isLoading && user.role !== 'Admin') {
       router.replace('/dashboard');
     }
   }, [user, router]);
 
-  if (!user || user.role !== 'Admin') {
+  if (!user || user.isLoading || user.role !== 'Admin') {
     return (
       <div className="space-y-4 h-full flex flex-col p-4 md:p-6">
         <div className="flex items-center justify-between">

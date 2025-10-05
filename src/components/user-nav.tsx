@@ -30,7 +30,7 @@ export function UserNav() {
     }
   };
 
-  if (!user) {
+  if (!user || user.isLoading) {
     return (
       <div className="flex items-center gap-2">
         <Skeleton className="h-9 w-9 rounded-full" />
