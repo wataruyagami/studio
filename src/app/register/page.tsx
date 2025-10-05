@@ -225,7 +225,6 @@ export default function RegisterPage() {
                               {...field}
                               international
                               defaultCountry="ID"
-                              className="input" // Use a generic class for styling
                             />
                           )}
                         />
