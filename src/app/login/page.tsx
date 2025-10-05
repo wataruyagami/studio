@@ -18,11 +18,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { AppLogo } from '@/components/icons';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
-import { LogIn, UserPlus } from 'lucide-react';
-import { initiateEmailSignIn } from '@/firebase';
+import { LogIn, Loader2, UserPlus } from 'lucide-react';
 import { useAuth } from '@/firebase';
 import { FirebaseError } from 'firebase/app';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useUser } from '@/firebase';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 
@@ -38,6 +37,7 @@ export default function LoginPage() {
   const { toast } = useToast();
   const auth = useAuth();
   const { user, isUserLoading } = useUser();
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     if (!isUserLoading && user) {
@@ -54,6 +54,7 @@ export default function LoginPage() {
   });
 
   async function onSubmit(data: LoginFormValues) {
+    setIsSubmitting(true);
     try {
         const userCredential = await signInWithEmailAndPassword(auth, data.email, data.password);
         const idToken = await userCredential.user.getIdToken();
@@ -66,13 +67,8 @@ export default function LoginPage() {
           },
           body: JSON.stringify({ idToken }),
         });
-
-        toast({
-            title: 'Login Berhasil',
-            description: 'Anda akan diarahkan ke dashboard.',
-        });
         
-        // router.replace will be handled by the effect, but we can force it
+        // Redirect will be handled by the effect, but we can force it
         // for faster navigation.
         router.replace('/dashboard');
 
@@ -99,6 +95,8 @@ export default function LoginPage() {
             title: title,
             description: description,
         });
+    } finally {
+        setIsSubmitting(false);
     }
   }
 
@@ -146,9 +144,13 @@ export default function LoginPage() {
                 )}
               />
               <div className="flex flex-col gap-2 pt-2">
-                <Button type="submit" className="w-full">
-                  <LogIn className="mr-2" />
-                  Login
+                <Button type="submit" className="w-full" disabled={isSubmitting}>
+                  {isSubmitting ? (
+                    <Loader2 className="mr-2 animate-spin" />
+                  ) : (
+                    <LogIn className="mr-2" />
+                  )}
+                  {isSubmitting ? 'Logging in...' : 'Login'}
                 </Button>
                 <Button type="button" variant="outline" className="w-full" onClick={() => router.push('/register')}>
                   <UserPlus className="mr-2" />
