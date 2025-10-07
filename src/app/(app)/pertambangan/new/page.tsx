@@ -25,11 +25,15 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { ArrowLeft, Camera, MapPin, Send } from 'lucide-react';
+import { ArrowLeft, Camera, Loader2, MapPin, Send } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import React from 'react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useRouter } from 'next/navigation';
+import { useFirebase } from '@/firebase';
+import { useUser } from '@/hooks/use-user';
+import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { FirebaseError } from 'firebase/app';
 
 const pertambanganSchema = z.object({
   nama_perusahaan: z.string().min(1, 'Nama perusahaan harus diisi'),
@@ -58,6 +62,9 @@ type PertambanganFormValues = z.infer<typeof pertambanganSchema>;
 export default function NewPertambanganPage() {
     const { toast } = useToast();
     const router = useRouter();
+    const { firestore } = useFirebase();
+    const { user } = useUser();
+    const [isSubmitting, setIsSubmitting] = React.useState(false);
     const videoRef = React.useRef<HTMLVideoElement>(null);
     const photoRef = React.useRef<HTMLCanvasElement>(null);
     const [hasCameraPermission, setHasCameraPermission] = React.useState(false);
@@ -143,14 +150,63 @@ export default function NewPertambanganPage() {
         openCamera();
     }
   
-    const onSubmit = (data: PertambanganFormValues) => {
-      // Di sini akan ditambahkan logika untuk menyimpan data ke database
-      console.log({ ...data, image: capturedImage });
-      toast({
-        title: 'Data Tersimpan',
-        description: `Objek pertambangan "${data.nama_perusahaan}" berhasil ditambahkan.`,
-      });
-      // form.reset(); // uncomment this to reset form after submission
+    async function onSubmit(data: PertambanganFormValues) {
+      setIsSubmitting(true);
+      if (!user || !firestore) {
+        toast({
+            variant: 'destructive',
+            title: 'Error',
+            description: 'Anda harus login untuk mengirim data.',
+        });
+        setIsSubmitting(false);
+        return;
+      }
+      
+      try {
+        const miningsCollection = collection(firestore, 'minings');
+        
+        await addDoc(miningsCollection, {
+            type: 'Pertambangan',
+            name: data.nama_perusahaan,
+            owner: data.nama_pemilik,
+            subType: data.kategori,
+            latitude: Number(data.latitude) || null,
+            longitude: Number(data.longitude) || null,
+            location: data.alamat,
+            description: data.keterangan,
+            imageUrl: capturedImage,
+            createdAt: serverTimestamp(),
+            submittedBy: {
+                uid: user.uid,
+                name: user.name,
+                nrp: user.nrp,
+                pangkat: user.pangkat,
+                unit: user.unit,
+            },
+        });
+
+        toast({
+          title: 'Data Tersimpan',
+          description: `Objek pertambangan "${data.nama_perusahaan}" berhasil ditambahkan.`,
+        });
+        
+        form.reset();
+        setCapturedImage(null);
+
+      } catch (error) {
+        console.error("Error adding document: ", error);
+        let description = "Terjadi kesalahan saat menyimpan data.";
+        if (error instanceof FirebaseError) {
+          description = error.message;
+        }
+        toast({
+          variant: "destructive",
+          title: "Gagal Menyimpan",
+          description: description,
+        });
+      } finally {
+        setIsSubmitting(false);
+      }
     };
     
     const getAddressFromCoordinates = async (lat: number, lng: number) => {
@@ -422,11 +478,16 @@ export default function NewPertambanganPage() {
             </div>
           </ScrollArea>
           <div className="flex justify-between items-center pt-4 border-t">
-            <Button type="button" variant="outline" onClick={() => router.back()}>
+            <Button type="button" variant="outline" onClick={() => router.back()} disabled={isSubmitting}>
               <ArrowLeft className="mr-2 h-4 w-4" /> Kembali
             </Button>
-            <Button type="submit">
-              <Send className="mr-2 h-4 w-4" /> Kirim Laporan
+            <Button type="submit" disabled={isSubmitting}>
+               {isSubmitting ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Send className="mr-2 h-4 w-4" />
+              )}
+              {isSubmitting ? 'Mengirim...' : 'Kirim Laporan'}
             </Button>
           </div>
         </form>
