@@ -57,20 +57,10 @@ export default function LoginPage() {
         return;
     }
     try {
-        const userCredential = await signInWithEmailAndPassword(auth, data.email, data.password);
-        const idToken = await userCredential.user.getIdToken();
-
-        // Send the token to your API route to set the session cookie
-        await fetch('/api/login', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ idToken }),
-        });
-        
-        // Refresh the page to let the middleware handle the redirect
-        router.refresh();
+        await signInWithEmailAndPassword(auth, data.email, data.password);
+        // The redirect is now handled by the main layout effect.
+        // We can simply push to dashboard as a client-side navigation.
+        router.replace('/dashboard');
 
     } catch (e: unknown) {
         console.error(e);
@@ -100,7 +90,7 @@ export default function LoginPage() {
     }
   }
 
-  // The middleware handles redirecting authenticated users, so we can render the form directly.
+  // The main layout handles redirecting authenticated users, so we can render the form directly.
   return (
     <div className="flex items-center justify-center min-h-screen bg-background">
       <Card>

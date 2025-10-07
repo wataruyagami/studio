@@ -6,12 +6,12 @@ import { Toaster } from '@/components/ui/toaster';
 import { Inter } from 'next/font/google';
 import { cn } from '@/lib/utils';
 import { FirebaseClientProvider } from '@/firebase';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useUser } from '@/hooks/use-user';
 import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
 import { Skeleton } from '@/components/ui/skeleton';
-import React from 'react';
+import React, { useEffect } from 'react';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -22,10 +22,27 @@ const PUBLIC_ROUTES = ['/login', '/register'];
 
 function AppBody({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const { user, isUserLoading } = useUser();
 
   const isPublicRoute = PUBLIC_ROUTES.some(path => pathname.startsWith(path));
 
+  useEffect(() => {
+    // This effect handles redirection based on auth state.
+    if (isUserLoading) return; // Wait until loading is complete
+
+    if (!user && !isPublicRoute) {
+      // If the user is not logged in and is on a protected route, redirect to login.
+      router.replace('/login');
+    }
+
+    if (user && isPublicRoute) {
+      // If the user is logged in and tries to access a public route, redirect to dashboard.
+      router.replace('/dashboard');
+    }
+  }, [user, isUserLoading, pathname, isPublicRoute, router]);
+
+  // While loading, show a skeleton on protected routes
   if (isUserLoading && !isPublicRoute) {
     return (
       <div className="flex flex-col h-screen">
@@ -53,25 +70,27 @@ function AppBody({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (isPublicRoute) {
-    return <>{children}</>;
-  }
-  
-  // This handles the case where the user is definitely logged out on a protected route,
-  // before middleware kicks in. Renders nothing, preventing a flash.
-  if (!user && !isUserLoading) {
-      return null;
+  // On a protected route, if we're done loading but there's no user,
+  // we render nothing to prevent a flash of content before the redirect effect runs.
+  if (!isPublicRoute && !user) {
+    return null;
   }
 
-  return (
-    <div className="flex flex-col h-screen">
-      <Header />
-      <main className="flex-1 overflow-hidden">
-        <div className="h-full m-0.5">{children}</div>
-      </main>
-      <Footer />
-    </div>
-  );
+  // If it's a public route, or if the user is authenticated for a protected route
+  if (isPublicRoute || user) {
+    return (
+      <div className="flex flex-col h-screen">
+        {!isPublicRoute && <Header />}
+        <main className={cn("flex-1 overflow-hidden", isPublicRoute ? 'h-screen' : '')}>
+          {isPublicRoute ? children : <div className="h-full m-0.5">{children}</div>}
+        </main>
+        {!isPublicRoute && <Footer />}
+      </div>
+    );
+  }
+
+  // Fallback for any edge cases, though the useEffect should handle redirection.
+  return null;
 }
 
 
