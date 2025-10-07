@@ -22,7 +22,7 @@ import { LogIn, Loader2, UserPlus } from 'lucide-react';
 import { useAuth } from '@/firebase';
 import { FirebaseError } from 'firebase/app';
 import { useEffect, useState } from 'react';
-import { useUser } from '@/firebase';
+import { useUser } from '@/hooks/use-user';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 
 const loginSchema = z.object({
@@ -40,6 +40,8 @@ export default function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
+    // If the user is logged in, redirect them to the dashboard.
+    // This is a client-side safeguard. The middleware handles the initial server-side redirect.
     if (!isUserLoading && user) {
       router.replace('/dashboard');
     }
@@ -108,15 +110,9 @@ export default function LoginPage() {
     }
   }
 
-  // If loading or user is logged in, show a blank page or a loader
-  if (isUserLoading || user) {
-    return (
-        <div className="flex items-center justify-center min-h-screen bg-background">
-            <Loader2 className="h-12 w-12 animate-spin" />
-        </div>
-    );
-  }
-
+  // Render the login form directly. The middleware prevents authenticated users
+  // from seeing this page, and the useEffect handles client-side redirects if the
+  // auth state changes while the user is on this page.
   return (
     <div className="flex items-center justify-center min-h-screen bg-background">
       <Card>
