@@ -1,53 +1,96 @@
+
+'use client';
+
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Landmark, List, FileText } from "lucide-react";
+import { Landmark, GanttChartSquare, FolderGit2, CheckCircle, List, FileText } from "lucide-react";
 import { MapComponent } from "@/components/map";
+import { useFirebase, useCollection, useMemoFirebase } from "@/firebase";
+import { collection } from "firebase/firestore";
+import type { SectorObject, CriminalCase } from "@/lib/types";
+import { useMemo } from "react";
 
 export default function DashboardPage() {
+  const { firestore } = useFirebase();
+
+  const miningQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'minings');
+  }, [firestore]);
+
+  const plantationQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'plantations');
+  }, [firestore]);
+
+  const criminalCasesQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'criminal_cases');
+  }, [firestore]);
+
+  const { data: minings, isLoading: isLoadingMinings } = useCollection<SectorObject>(miningQuery);
+  const { data: plantations, isLoading: isLoadingPlantations } = useCollection<SectorObject>(plantationQuery);
+  const { data: criminalCases, isLoading: isLoadingCases } = useCollection<CriminalCase>(criminalCasesQuery);
+  
+  const stats = useMemo(() => {
+    const totalMinings = minings?.length ?? 0;
+    const totalPlantations = plantations?.length ?? 0;
+    
+    const processedCases = criminalCases?.filter(
+      c => !['P21', 'Henti Lidik', 'Henti Sidik'].includes(c.status_perkara)
+    ).length ?? 0;
+    
+    const completedCases = criminalCases?.filter(c => c.status_perkara === 'P21').length ?? 0;
+
+    return { totalMinings, totalPlantations, processedCases, completedCases };
+  }, [minings, plantations, criminalCases]);
+
+  const isLoading = isLoadingMinings || isLoadingPlantations || isLoadingCases;
+
   return (
     <div className="flex flex-col h-full space-y-4 p-4 md:p-6">
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 flex-[1]">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">
-              Card 1
+              Jumlah Objek Tambang
             </CardTitle>
             <Landmark className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">...</div>
+            <div className="text-2xl font-bold">{isLoading ? '...' : stats.totalMinings}</div>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">
-              Card 2
+              Jumlah Objek Perkebunan
             </CardTitle>
-            <Landmark className="h-4 w-4 text-muted-foreground" />
+            <GanttChartSquare className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">...</div>
+            <div className="text-2xl font-bold">{isLoading ? '...' : stats.totalPlantations}</div>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">
-              Card 3
+              Jumlah Perkara Proses
             </CardTitle>
-            <Landmark className="h-4 w-4 text-muted-foreground" />
+            <FolderGit2 className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">...</div>
+            <div className="text-2xl font-bold">{isLoading ? '...' : stats.processedCases}</div>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text.sm font-medium">
-              Card 4
+            <CardTitle className="text-sm font-medium">
+              Jumlah Perkara Selesai
             </CardTitle>
-            <Landmark className="h-4 w-4 text-muted-foreground" />
+            <CheckCircle className="h-4 w-4 text-green-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">...</div>
+            <div className="text-2xl font-bold">{isLoading ? '...' : stats.completedCases}</div>
           </CardContent>
         </Card>
       </div>
