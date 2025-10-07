@@ -21,8 +21,7 @@ import { useToast } from '@/hooks/use-toast';
 import { LogIn, Loader2, UserPlus } from 'lucide-react';
 import { useAuth } from '@/firebase';
 import { FirebaseError } from 'firebase/app';
-import { useEffect, useState } from 'react';
-import { useUser } from '@/hooks/use-user';
+import { useState } from 'react';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 
 const loginSchema = z.object({
@@ -36,16 +35,7 @@ export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
   const auth = useAuth();
-  const { user, isUserLoading } = useUser();
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  useEffect(() => {
-    // If the user is already loaded and exists, redirect them away from login.
-    // This is a client-side safeguard. The middleware should handle the initial redirect.
-    if (!isUserLoading && user) {
-      router.replace('/dashboard');
-    }
-  }, [user, isUserLoading, router]);
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
@@ -110,8 +100,7 @@ export default function LoginPage() {
     }
   }
 
-  // The middleware handles redirecting authenticated users, so we don't need a loader here.
-  // The useEffect above is a client-side safeguard. We can render the form directly.
+  // The middleware handles redirecting authenticated users, so we can render the form directly.
   return (
     <div className="flex items-center justify-center min-h-screen bg-background">
       <Card>
