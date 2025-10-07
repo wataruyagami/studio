@@ -67,16 +67,20 @@ function AppBody({ children }: { children: React.ReactNode }) {
   }
   
   if (!isPublicRoute && !user) {
-    return null;
+    return null; // Don't render anything, the redirect will handle it
   }
 
+  if (isPublicRoute) {
+    return <div className="h-screen">{children}</div>;
+  }
+  
   return (
     <div className="flex flex-col h-screen">
-      {!isPublicRoute && <Header />}
-      <main className={cn("flex-1 overflow-hidden", isPublicRoute ? 'h-screen' : '')}>
-        {isPublicRoute ? children : <div className="h-full m-0.5">{children}</div>}
+      <Header />
+      <main className="flex-1 overflow-hidden">
+        <div className="h-full m-0.5">{children}</div>
       </main>
-      {!isPublicRoute && <Footer />}
+      <Footer />
     </div>
   );
 }

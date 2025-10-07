@@ -90,7 +90,6 @@ export default function LoginPage() {
     }
   }
 
-  // The main layout handles redirecting authenticated users, so we can render the form directly.
   return (
     <div className="flex items-center justify-center min-h-screen bg-background">
       <Card>

@@ -35,11 +35,13 @@ export default function DashboardPage() {
     const totalMinings = minings?.length ?? 0;
     const totalPlantations = plantations?.length ?? 0;
     
-    const processedCases = criminalCases?.filter(
+    const cases = criminalCases || [];
+    
+    const processedCases = cases.filter(
       c => !['P21', 'Henti Lidik', 'Henti Sidik'].includes(c.status_perkara)
     ).length ?? 0;
     
-    const completedCases = criminalCases?.filter(c => c.status_perkara === 'P21').length ?? 0;
+    const completedCases = cases.filter(c => c.status_perkara === 'P21').length ?? 0;
 
     return { totalMinings, totalPlantations, processedCases, completedCases };
   }, [minings, plantations, criminalCases]);
