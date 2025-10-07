@@ -40,8 +40,8 @@ export default function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    // If the user is logged in, redirect them to the dashboard.
-    // This is a client-side safeguard. The middleware handles the initial server-side redirect.
+    // If the user is already loaded and exists, redirect them away from login.
+    // This is a client-side safeguard. The middleware should handle the initial redirect.
     if (!isUserLoading && user) {
       router.replace('/dashboard');
     }
@@ -110,9 +110,9 @@ export default function LoginPage() {
     }
   }
 
-  // Render the login form directly. The middleware prevents authenticated users
-  // from seeing this page, and the useEffect handles client-side redirects if the
-  // auth state changes while the user is on this page.
+  // Don't render a loader here. The middleware prevents authenticated users from
+  // seeing this page. The useEffect handles client-side redirects if the auth
+  // state changes while the user is on this page. Just render the form.
   return (
     <div className="flex items-center justify-center min-h-screen bg-background">
       <Card>
@@ -157,16 +157,16 @@ export default function LoginPage() {
                 )}
               />
               <div className="flex flex-col gap-2 pt-2">
-                <Button type="submit" className="w-full" disabled={isSubmitting}>
+                <Button type="submit" className="w-full" disabled={isSubmitting || isUserLoading}>
                   {isSubmitting ? (
-                    <Loader2 className="mr-2 animate-spin" />
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   ) : (
-                    <LogIn className="mr-2" />
+                    <LogIn className="mr-2 h-4 w-4" />
                   )}
                   {isSubmitting ? 'Logging in...' : 'Login'}
                 </Button>
                 <Button type="button" variant="outline" className="w-full" onClick={() => router.push('/register')}>
-                  <UserPlus className="mr-2" />
+                  <UserPlus className="mr-2 h-4 w-4" />
                   Registrasi Anggota
                 </Button>
               </div>
