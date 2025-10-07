@@ -28,21 +28,17 @@ function AppBody({ children }: { children: React.ReactNode }) {
   const isPublicRoute = PUBLIC_ROUTES.some(path => pathname.startsWith(path));
 
   useEffect(() => {
-    // This effect handles redirection based on auth state.
-    if (isUserLoading) return; // Wait until loading is complete
+    if (isUserLoading) return;
 
     if (!user && !isPublicRoute) {
-      // If the user is not logged in and is on a protected route, redirect to login.
       router.replace('/login');
     }
 
     if (user && isPublicRoute) {
-      // If the user is logged in and tries to access a public route, redirect to dashboard.
       router.replace('/dashboard');
     }
-  }, [user, isUserLoading, pathname, isPublicRoute, router]);
+  }, [user, isUserLoading, isPublicRoute, router, pathname]);
 
-  // While loading, show a skeleton on protected routes
   if (isUserLoading && !isPublicRoute) {
     return (
       <div className="flex flex-col h-screen">
@@ -69,28 +65,20 @@ function AppBody({ children }: { children: React.ReactNode }) {
       </div>
     );
   }
-
-  // On a protected route, if we're done loading but there's no user,
-  // we render nothing to prevent a flash of content before the redirect effect runs.
+  
   if (!isPublicRoute && !user) {
     return null;
   }
 
-  // If it's a public route, or if the user is authenticated for a protected route
-  if (isPublicRoute || user) {
-    return (
-      <div className="flex flex-col h-screen">
-        {!isPublicRoute && <Header />}
-        <main className={cn("flex-1 overflow-hidden", isPublicRoute ? 'h-screen' : '')}>
-          {isPublicRoute ? children : <div className="h-full m-0.5">{children}</div>}
-        </main>
-        {!isPublicRoute && <Footer />}
-      </div>
-    );
-  }
-
-  // Fallback for any edge cases, though the useEffect should handle redirection.
-  return null;
+  return (
+    <div className="flex flex-col h-screen">
+      {!isPublicRoute && <Header />}
+      <main className={cn("flex-1 overflow-hidden", isPublicRoute ? 'h-screen' : '')}>
+        {isPublicRoute ? children : <div className="h-full m-0.5">{children}</div>}
+      </main>
+      {!isPublicRoute && <Footer />}
+    </div>
+  );
 }
 
 

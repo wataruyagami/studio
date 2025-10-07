@@ -16,15 +16,23 @@ import { useUser } from '@/hooks/use-user';
 import { LogOut, User as UserIcon, Users } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useRouter } from 'next/navigation';
+import { useAuth } from '@/firebase';
+import { signOut } from 'firebase/auth';
 
 export function UserNav() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
+  const auth = useAuth();
 
   const handleLogout = async () => {
+    if (!auth) return;
     try {
+      // Sign out from Firebase client-side
+      await signOut(auth);
+      // Call the API route to clear the session cookie
       await fetch('/api/logout', { method: 'POST' });
-      router.refresh();
+      // Redirect to login page
+      router.push('/login');
     } catch (error) {
       console.error("Error signing out:", error);
     }
