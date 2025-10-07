@@ -5,6 +5,15 @@ require('dotenv').config({ path: './.env' });
 
 const nextConfig: NextConfig = {
   /* config options here */
+  async redirects() {
+    return [
+      {
+        source: '/lo',
+        destination: '/login',
+        permanent: false,
+      },
+    ]
+  },
   typescript: {
     ignoreBuildErrors: true,
   },
