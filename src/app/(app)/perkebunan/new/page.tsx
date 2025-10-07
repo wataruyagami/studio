@@ -25,11 +25,15 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { ArrowLeft, Camera, MapPin, Send } from 'lucide-react';
+import { ArrowLeft, Camera, Loader2, MapPin, Send } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import React from 'react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useRouter } from 'next/navigation';
+import { useFirebase } from '@/firebase';
+import { useUser } from '@/hooks/use-user';
+import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { FirebaseError } from 'firebase/app';
 
 const perkebunanSchema = z.object({
   nama_perusahaan: z.string().min(1, 'Nama perusahaan harus diisi'),
@@ -45,166 +49,218 @@ type PerkebunanFormValues = z.infer<typeof perkebunanSchema>;
 
 
 export default function NewPerkebunanPage() {
-  const { toast } = useToast();
-  const router = useRouter();
-  const videoRef = React.useRef<HTMLVideoElement>(null);
-  const photoRef = React.useRef<HTMLCanvasElement>(null);
-  const [hasCameraPermission, setHasCameraPermission] = React.useState(false);
-  const [isCameraOpen, setIsCameraOpen] = React.useState(false);
-  const [capturedImage, setCapturedImage] = React.useState<string | null>(null);
-  const [previewImage, setPreviewImage] = React.useState<string | null>(null);
+    const { toast } = useToast();
+    const router = useRouter();
+    const { firestore } = useFirebase();
+    const { user } = useUser();
+    const [isSubmitting, setIsSubmitting] = React.useState(false);
+    const videoRef = React.useRef<HTMLVideoElement>(null);
+    const photoRef = React.useRef<HTMLCanvasElement>(null);
+    const [hasCameraPermission, setHasCameraPermission] = React.useState(false);
+    const [isCameraOpen, setIsCameraOpen] = React.useState(false);
+    const [capturedImage, setCapturedImage] = React.useState<string | null>(null);
+    const [previewImage, setPreviewImage] = React.useState<string | null>(null);
 
 
-  const form = useForm<PerkebunanFormValues>({
-    resolver: zodResolver(perkebunanSchema),
-    defaultValues: {
-      nama_perusahaan: '',
-      nama_pemilik: '',
-      keterangan: '',
-    },
-  });
-
-  const getCameraPermission = async () => {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      toast({
-        variant: 'destructive',
-        title: 'Error',
-        description: 'Kamera tidak didukung di browser ini.',
-      });
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-      setHasCameraPermission(true);
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-      }
-    } catch (error) {
-      console.error('Error accessing camera:', error);
-      setHasCameraPermission(false);
-      toast({
-        variant: 'destructive',
-        title: 'Akses Kamera Ditolak',
-        description:
-          'Mohon izinkan akses kamera di pengaturan browser Anda.',
-      });
-    }
-  };
-
-  const openCamera = () => {
-    setCapturedImage(null);
-    setPreviewImage(null);
-    setIsCameraOpen(true);
-    getCameraPermission();
-  };
-
-  const closeCamera = () => {
-    setIsCameraOpen(false);
-    if (videoRef.current && videoRef.current.srcObject) {
-      const stream = videoRef.current.srcObject as MediaStream;
-      stream.getTracks().forEach(track => track.stop());
-    }
-  }
-
-  const handleCapture = () => {
-    const video = videoRef.current;
-    const photo = photoRef.current;
-    if (video && photo) {
-      const context = photo.getContext('2d');
-      if (context) {
-        photo.width = video.videoWidth;
-        photo.height = video.videoHeight;
-        context.drawImage(video, 0, 0, video.videoWidth, video.videoHeight);
-        setPreviewImage(photo.toDataURL('image/jpeg'));
-        closeCamera();
-      }
-    }
-  };
-
-  const handleSaveImage = () => {
-    if (previewImage) {
-        setCapturedImage(previewImage);
-        setPreviewImage(null);
-    }
-  }
-
-  const handleRetake = () => {
-    setPreviewImage(null);
-    openCamera();
-  }
-
-  const onSubmit = (data: PerkebunanFormValues) => {
-    // Di sini akan ditambahkan logika untuk menyimpan data ke database
-    console.log({ ...data, image: capturedImage });
-    toast({
-      title: 'Data Tersimpan',
-      description: `Objek perkebunan "${data.nama_perusahaan}" berhasil ditambahkan.`,
+    const form = useForm<PerkebunanFormValues>({
+        resolver: zodResolver(perkebunanSchema),
+        defaultValues: {
+        nama_perusahaan: '',
+        nama_pemilik: '',
+        keterangan: '',
+        },
     });
-    // form.reset(); // uncomment this to reset form after submission
-  };
-  
-  const getAddressFromCoordinates = async (lat: number, lng: number) => {
-    try {
-        const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
-        if (!apiKey) {
-            toast({
-                variant: 'destructive',
-                title: 'API Key Error',
-                description: 'Google Maps API Key tidak ditemukan.',
-            });
-            return;
-        }
-        const response = await fetch(`https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${apiKey}`);
-        const data = await response.json();
-        if (data.status === 'OK' && data.results[0]) {
-            form.setValue('alamat', data.results[0].formatted_address);
-        } else {
-             toast({
-                variant: 'destructive',
-                title: 'Gagal Mendapatkan Alamat',
-                description: data.error_message || 'Tidak dapat menemukan alamat untuk koordinat ini.',
-            });
-        }
-    } catch (error) {
-        console.error('Error fetching address:', error);
+
+    const getCameraPermission = async () => {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         toast({
             variant: 'destructive',
-            title: 'Gagal Mendapatkan Alamat',
-            description: 'Terjadi kesalahan saat menghubungi layanan geocoding.',
+            title: 'Error',
+            description: 'Kamera tidak didukung di browser ini.',
         });
-    }
-  }
-
-  const getCurrentLocation = () => {
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          const { latitude, longitude } = position.coords;
-          form.setValue('latitude', latitude.toString());
-          form.setValue('longitude', longitude.toString());
-          toast({
-            title: "Lokasi Ditemukan",
-            description: "Koordinat telah diisi. Mengambil alamat...",
-          });
-          getAddressFromCoordinates(latitude, longitude);
-        },
-        (error) => {
-          console.error("Error getting location:", error);
-          toast({
-            variant: 'destructive',
-            title: "Gagal Mendapatkan Lokasi",
-            description: "Pastikan layanan lokasi aktif.",
-          });
+        return;
         }
-      );
-    } else {
-       toast({
-        variant: 'destructive',
-        title: "Geolocation Tidak Didukung",
-        description: "Browser Anda tidak mendukung geolokasi.",
-      });
+        try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        setHasCameraPermission(true);
+        if (videoRef.current) {
+            videoRef.current.srcObject = stream;
+        }
+        } catch (error) {
+        console.error('Error accessing camera:', error);
+        setHasCameraPermission(false);
+        toast({
+            variant: 'destructive',
+            title: 'Akses Kamera Ditolak',
+            description:
+            'Mohon izinkan akses kamera di pengaturan browser Anda.',
+        });
+        }
+    };
+
+    const openCamera = () => {
+        setCapturedImage(null);
+        setPreviewImage(null);
+        setIsCameraOpen(true);
+        getCameraPermission();
+    };
+
+    const closeCamera = () => {
+        setIsCameraOpen(false);
+        if (videoRef.current && videoRef.current.srcObject) {
+        const stream = videoRef.current.srcObject as MediaStream;
+        stream.getTracks().forEach(track => track.stop());
+        }
     }
-  };
+
+    const handleCapture = () => {
+        const video = videoRef.current;
+        const photo = photoRef.current;
+        if (video && photo) {
+        const context = photo.getContext('2d');
+        if (context) {
+            photo.width = video.videoWidth;
+            photo.height = video.videoHeight;
+            context.drawImage(video, 0, 0, video.videoWidth, video.videoHeight);
+            setPreviewImage(photo.toDataURL('image/jpeg'));
+            closeCamera();
+        }
+        }
+    };
+
+    const handleSaveImage = () => {
+        if (previewImage) {
+            setCapturedImage(previewImage);
+            setPreviewImage(null);
+        }
+    }
+
+    const handleRetake = () => {
+        setPreviewImage(null);
+        openCamera();
+    }
+
+    async function onSubmit(data: PerkebunanFormValues) {
+        setIsSubmitting(true);
+        if (!user || !firestore) {
+          toast({
+              variant: 'destructive',
+              title: 'Error',
+              description: 'Anda harus login untuk mengirim data.',
+          });
+          setIsSubmitting(false);
+          return;
+        }
+        
+        try {
+          const plantationsCollection = collection(firestore, 'plantations');
+          
+          await addDoc(plantationsCollection, {
+              type: 'Perkebunan',
+              name: data.nama_perusahaan,
+              owner: data.nama_pemilik,
+              subType: data.kategori,
+              latitude: Number(data.latitude) || null,
+              longitude: Number(data.longitude) || null,
+              location: data.alamat,
+              description: data.keterangan,
+              imageUrl: capturedImage,
+              createdAt: serverTimestamp(),
+              submittedBy: {
+                  uid: user.uid,
+                  name: user.name,
+                  nrp: user.nrp,
+                  pangkat: user.pangkat,
+                  unit: user.unit,
+              },
+          });
+  
+          toast({
+            title: 'Data Tersimpan',
+            description: `Objek perkebunan "${data.nama_perusahaan}" berhasil ditambahkan.`,
+          });
+          
+          form.reset();
+          setCapturedImage(null);
+  
+        } catch (error) {
+          console.error("Error adding document: ", error);
+          let description = "Terjadi kesalahan saat menyimpan data.";
+          if (error instanceof FirebaseError) {
+            description = error.message;
+          }
+          toast({
+            variant: "destructive",
+            title: "Gagal Menyimpan",
+            description: description,
+          });
+        } finally {
+          setIsSubmitting(false);
+        }
+      };
+    
+    const getAddressFromCoordinates = async (lat: number, lng: number) => {
+        try {
+            const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+            if (!apiKey) {
+                toast({
+                    variant: 'destructive',
+                    title: 'API Key Error',
+                    description: 'Google Maps API Key tidak ditemukan.',
+                });
+                return;
+            }
+            const response = await fetch(`https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${apiKey}`);
+            const data = await response.json();
+            if (data.status === 'OK' && data.results[0]) {
+                form.setValue('alamat', data.results[0].formatted_address);
+            } else {
+                toast({
+                    variant: 'destructive',
+                    title: 'Gagal Mendapatkan Alamat',
+                    description: data.error_message || 'Tidak dapat menemukan alamat untuk koordinat ini.',
+                });
+            }
+        } catch (error) {
+            console.error('Error fetching address:', error);
+            toast({
+                variant: 'destructive',
+                title: 'Gagal Mendapatkan Alamat',
+                description: 'Terjadi kesalahan saat menghubungi layanan geocoding.',
+            });
+        }
+    }
+
+    const getCurrentLocation = () => {
+        if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+            (position) => {
+            const { latitude, longitude } = position.coords;
+            form.setValue('latitude', latitude.toString());
+            form.setValue('longitude', longitude.toString());
+            toast({
+                title: "Lokasi Ditemukan",
+                description: "Koordinat telah diisi. Mengambil alamat...",
+            });
+            getAddressFromCoordinates(latitude, longitude);
+            },
+            (error) => {
+            console.error("Error getting location:", error);
+            toast({
+                variant: 'destructive',
+                title: "Gagal Mendapatkan Lokasi",
+                description: "Pastikan layanan lokasi aktif.",
+            });
+            }
+        );
+        } else {
+        toast({
+            variant: 'destructive',
+            title: "Geolocation Tidak Didukung",
+            description: "Browser Anda tidak mendukung geolokasi.",
+        });
+        }
+    };
 
   return (
     <div className="h-page flex flex-col p-4 md:p-6 space-y-4">
@@ -408,11 +464,16 @@ export default function NewPerkebunanPage() {
             </div>
           </ScrollArea>
           <div className="flex justify-between items-center pt-4 border-t">
-            <Button type="button" variant="outline" onClick={() => router.back()}>
+            <Button type="button" variant="outline" onClick={() => router.back()} disabled={isSubmitting}>
               <ArrowLeft className="mr-2 h-4 w-4" /> Kembali
             </Button>
-            <Button type="submit">
-              <Send className="mr-2 h-4 w-4" /> Kirim Laporan
+            <Button type="submit" disabled={isSubmitting}>
+              {isSubmitting ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Send className="mr-2 h-4 w-4" />
+              )}
+              {isSubmitting ? 'Mengirim...' : 'Kirim Laporan'}
             </Button>
           </div>
         </form>
