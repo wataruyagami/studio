@@ -24,7 +24,7 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { ArrowLeft, CalendarIcon, Send } from 'lucide-react';
+import { ArrowLeft, CalendarIcon, Loader2, Send } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
@@ -32,6 +32,11 @@ import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useRouter } from 'next/navigation';
+import React from 'react';
+import { useFirebase } from '@/firebase';
+import { useUser } from '@/hooks/use-user';
+import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { FirebaseError } from 'firebase/app';
 
 const laporanSchema = z.object({
   tanggal_laporan: z.date({
@@ -65,6 +70,10 @@ type LaporanFormValues = z.infer<typeof laporanSchema>;
 export default function NewLaporanPolisiPage() {
     const { toast } = useToast();
     const router = useRouter();
+    const { firestore } = useFirebase();
+    const { user } = useUser();
+    const [isSubmitting, setIsSubmitting] = React.useState(false);
+
     const form = useForm<LaporanFormValues>({
       resolver: zodResolver(laporanSchema),
       defaultValues: {
@@ -73,18 +82,67 @@ export default function NewLaporanPolisiPage() {
         },
         terlapor: {
             nama: ''
-        }
+        },
+        status_perkara: 'Lidik',
       }
     });
   
-    function onSubmit(data: LaporanFormValues) {
-      // Di sini akan ditambahkan logika untuk menyimpan data ke database
-      console.log(data);
-      toast({
-        title: 'Data Tersimpan',
-        description: `Laporan perkara "${data.nomor_laporan}" berhasil ditambahkan.`,
-      });
-      // form.reset(); // uncomment this to reset form after submission
+    async function onSubmit(data: LaporanFormValues) {
+      setIsSubmitting(true);
+      if (!user || !firestore) {
+        toast({
+            variant: 'destructive',
+            title: 'Error',
+            description: 'Anda harus login untuk membuat laporan.',
+        });
+        setIsSubmitting(false);
+        return;
+      }
+      
+      try {
+        const criminalCasesCollection = collection(firestore, 'criminal_cases');
+        
+        await addDoc(criminalCasesCollection, {
+            ...data,
+            createdAt: serverTimestamp(),
+            reportedBy: {
+                uid: user.uid,
+                name: user.name,
+                nrp: user.nrp,
+                pangkat: user.pangkat,
+                unit: user.unit,
+            },
+        });
+
+        toast({
+          title: 'Data Tersimpan',
+          description: `Laporan perkara "${data.nomor_laporan}" berhasil ditambahkan.`,
+        });
+        
+        form.reset({
+          pelapor: { nama: '' },
+          terlapor: { nama: '' },
+          nomor_laporan: '',
+          kronologi: '',
+          perkara: '',
+          pasal: '',
+          keterangan_penyidik: '',
+          status_perkara: 'Lidik',
+        });
+      } catch (error) {
+        console.error("Error adding document: ", error);
+        let description = "Terjadi kesalahan saat menyimpan data.";
+        if (error instanceof FirebaseError) {
+          description = error.message;
+        }
+        toast({
+          variant: "destructive",
+          title: "Gagal Menyimpan",
+          description: description,
+        });
+      } finally {
+        setIsSubmitting(false);
+      }
     }
 
   return (
@@ -345,11 +403,16 @@ export default function NewLaporanPolisiPage() {
             </div>
           </ScrollArea>
           <div className="flex justify-between items-center pt-4 border-t">
-            <Button type="button" variant="outline" onClick={() => router.back()}>
+            <Button type="button" variant="outline" onClick={() => router.back()} disabled={isSubmitting}>
               <ArrowLeft className="mr-2 h-4 w-4" /> Kembali
             </Button>
-            <Button type="submit">
-              <Send className="mr-2 h-4 w-4" /> Kirim Laporan
+            <Button type="submit" disabled={isSubmitting}>
+              {isSubmitting ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Send className="mr-2 h-4 w-4" />
+              )}
+              {isSubmitting ? 'Mengirim...' : 'Kirim Laporan'}
             </Button>
           </div>
         </form>
@@ -357,11 +420,5 @@ export default function NewLaporanPolisiPage() {
     </div>
   );
 }
-
-    
-
-    
-
-    
 
     
