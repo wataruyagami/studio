@@ -110,9 +110,8 @@ export default function LoginPage() {
     }
   }
 
-  // Don't render a loader here. The middleware prevents authenticated users from
-  // seeing this page. The useEffect handles client-side redirects if the auth
-  // state changes while the user is on this page. Just render the form.
+  // The middleware handles redirecting authenticated users, so we don't need a loader here.
+  // The useEffect above is a client-side safeguard. We can render the form directly.
   return (
     <div className="flex items-center justify-center min-h-screen bg-background">
       <Card>
@@ -157,7 +156,7 @@ export default function LoginPage() {
                 )}
               />
               <div className="flex flex-col gap-2 pt-2">
-                <Button type="submit" className="w-full" disabled={isSubmitting || isUserLoading}>
+                <Button type="submit" className="w-full" disabled={isSubmitting}>
                   {isSubmitting ? (
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   ) : (
