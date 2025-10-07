@@ -153,16 +153,50 @@ export default function NewPertambanganPage() {
       // form.reset(); // uncomment this to reset form after submission
     };
     
+    const getAddressFromCoordinates = async (lat: number, lng: number) => {
+        try {
+            const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+            if (!apiKey) {
+                toast({
+                    variant: 'destructive',
+                    title: 'API Key Error',
+                    description: 'Google Maps API Key tidak ditemukan.',
+                });
+                return;
+            }
+            const response = await fetch(`https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${apiKey}`);
+            const data = await response.json();
+            if (data.status === 'OK' && data.results[0]) {
+                form.setValue('alamat', data.results[0].formatted_address);
+            } else {
+                 toast({
+                    variant: 'destructive',
+                    title: 'Gagal Mendapatkan Alamat',
+                    description: data.error_message || 'Tidak dapat menemukan alamat untuk koordinat ini.',
+                });
+            }
+        } catch (error) {
+            console.error('Error fetching address:', error);
+            toast({
+                variant: 'destructive',
+                title: 'Gagal Mendapatkan Alamat',
+                description: 'Terjadi kesalahan saat menghubungi layanan geocoding.',
+            });
+        }
+    }
+
     const getCurrentLocation = () => {
       if (navigator.geolocation) {
         navigator.geolocation.getCurrentPosition(
           (position) => {
-            form.setValue('latitude', position.coords.latitude.toString());
-            form.setValue('longitude', position.coords.longitude.toString());
+            const { latitude, longitude } = position.coords;
+            form.setValue('latitude', latitude.toString());
+            form.setValue('longitude', longitude.toString());
             toast({
               title: "Lokasi Ditemukan",
-              description: "Koordinat telah diisi secara otomatis.",
+              description: "Koordinat telah diisi. Mengambil alamat...",
             });
+            getAddressFromCoordinates(latitude, longitude);
           },
           (error) => {
             console.error("Error getting location:", error);
@@ -306,7 +340,7 @@ export default function NewPertambanganPage() {
                             <FormItem>
                               <FormLabel>Alamat (Otomatis)</FormLabel>
                               <FormControl>
-                                <Input placeholder="Alamat akan terisi setelah koordinat didapatkan..." {...field} readOnly/>
+                                <Textarea placeholder="Alamat akan terisi setelah koordinat didapatkan..." {...field} readOnly className="h-24"/>
                               </FormControl>
                               <FormDescription>
                                 Alamat diekstrak secara otomatis dari data geopoint.
@@ -400,12 +434,3 @@ export default function NewPertambanganPage() {
     </div>
   );
 }
-
-
-    
-
-    
-
-    
-
-    
