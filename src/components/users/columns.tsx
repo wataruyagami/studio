@@ -5,6 +5,17 @@ import { ColumnDef } from '@tanstack/react-table';
 import { User } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -13,9 +24,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
-import { MoreHorizontal } from 'lucide-react';
+import { MoreHorizontal, Trash2 } from 'lucide-react';
 import { useUser } from '@/hooks/use-user';
-import { useToast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
 import { id } from 'date-fns/locale';
 
@@ -32,39 +42,58 @@ const RoleBadge = ({ role, subRole }: { role: User['role'], subRole?: User['subR
   return <Badge variant={variant} className="capitalize">{displayRole}</Badge>;
 };
 
-const RowActions = ({ row }: { row: any }) => {
+type ColumnsProps = {
+  onDelete: (userId: string) => void;
+};
+
+const RowActions = ({ row, onDelete }: { row: any, onDelete: (userId: string) => void }) => {
   const item = row.original as User;
   const { user: currentUser } = useUser();
-  const { toast } = useToast();
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="h-8 w-8 p-0">
-          <span className="sr-only">Open menu</span>
-          <MoreHorizontal className="h-4 w-4" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuLabel>Actions</DropdownMenuLabel>
-        <DropdownMenuItem onClick={() => navigator.clipboard.writeText(item.email)}>
-          Copy Email
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem>Edit</DropdownMenuItem>
-        <DropdownMenuItem
-          className="text-destructive"
-          disabled={currentUser?.role !== 'Admin'}
-          onClick={() => toast({ title: "Action Disabled", description: "Delete action is for administrators only."})}
-        >
-          Delete
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <AlertDialog>
+        <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+            <Button variant="ghost" className="h-8 w-8 p-0">
+            <span className="sr-only">Open menu</span>
+            <MoreHorizontal className="h-4 w-4" />
+            </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+            <DropdownMenuLabel>Aksi</DropdownMenuLabel>
+            <DropdownMenuItem onClick={() => navigator.clipboard.writeText(item.email)}>
+            Salin Email
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem>Edit Pengguna</DropdownMenuItem>
+            <AlertDialogTrigger asChild>
+                <DropdownMenuItem
+                    className="text-destructive focus:text-destructive"
+                    disabled={currentUser?.role !== 'Admin' || currentUser.uid === item.uid}
+                >
+                    <Trash2 className="mr-2 h-4 w-4"/> Hapus
+                </DropdownMenuItem>
+            </AlertDialogTrigger>
+        </DropdownMenuContent>
+        </DropdownMenu>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle>Anda Yakin?</AlertDialogTitle>
+                <AlertDialogDescription>
+                    Tindakan ini tidak dapat dibatalkan. Ini akan menghapus pengguna secara permanen.
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel>Batal</AlertDialogCancel>
+                <AlertDialogAction onClick={() => onDelete(item.uid)}>Lanjutkan</AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+    </AlertDialog>
   );
 };
 
-export const columns: ColumnDef<User>[] = [
+
+export const columns = ({ onDelete }: ColumnsProps): ColumnDef<User>[] => [
   {
     accessorKey: 'name',
     header: 'Nama',
@@ -97,13 +126,17 @@ export const columns: ColumnDef<User>[] = [
     accessorKey: 'lastLogin',
     header: 'Last Login',
     cell: ({ row }) => {
-        const lastLogin = row.getValue('lastLogin') as Date | undefined;
-        if (!lastLogin) return <span className="text-muted-foreground">-</span>;
-        return format(new Date(lastLogin), 'dd MMM yyyy, HH:mm', { locale: id });
+        const lastLoginTimestamp = row.getValue('lastLogin') as any;
+        if (!lastLoginTimestamp) return <span className="text-muted-foreground">-</span>;
+        
+        // Firestore Timestamps can be objects with seconds and nanoseconds
+        const date = lastLoginTimestamp.toDate ? lastLoginTimestamp.toDate() : new Date(lastLoginTimestamp);
+        
+        return format(date, 'dd MMM yyyy, HH:mm', { locale: id });
     }
   },
   {
     id: 'actions',
-    cell: ({ row }) => <RowActions row={row} />,
+    cell: ({ row }) => <RowActions row={row} onDelete={onDelete} />,
   },
 ];
