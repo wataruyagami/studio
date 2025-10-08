@@ -71,7 +71,7 @@ export function Header() {
         orderBy('attentionGivenAt', 'desc'),
         limit(5)
     );
-  }, [firestore, lastNotifCheck.current, user?.role]);
+  }, [firestore, user?.role]);
 
   const { data: attentionCases } = useCollection<CriminalCase>(attentionCasesQuery);
 
@@ -84,7 +84,7 @@ export function Header() {
           orderBy('statusUpdatedAt', 'desc'),
           limit(5)
       );
-  }, [firestore, lastNotifCheck.current, user?.role]);
+  }, [firestore, user?.role]);
   
   const { data: statusUpdateCases } = useCollection<CriminalCase>(statusUpdateQuery);
 
