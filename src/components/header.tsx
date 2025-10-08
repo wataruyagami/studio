@@ -1,3 +1,4 @@
+
 'use client';
 
 import {
@@ -108,19 +109,6 @@ export function Header() {
               {item.label}
             </Link>
           ))}
-           {user?.role === 'Admin' && (
-            <Link
-              href="/users"
-              className={cn(
-                'rounded-full px-4 py-1.5 text-sm font-medium transition-colors hover:bg-muted whitespace-nowrap',
-                pathname.startsWith('/users')
-                  ? 'bg-accent text-accent-foreground'
-                  : 'text-muted-foreground'
-              )}
-            >
-              Manajemen User
-            </Link>
-          )}
       </nav>
 
       <div className="flex w-1/4 items-center justify-end gap-2">
