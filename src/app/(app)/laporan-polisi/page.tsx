@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { DataTable } from '@/components/data-table/data-table';
@@ -29,14 +29,10 @@ export default function LaporanPolisiPage() {
   const { data, isLoading } = useCollection<CriminalCase>(criminalCasesQuery);
   const [selectedCase, setSelectedCase] = React.useState<CriminalCase | null>(null);
 
-  const handleRowClick = (row: any) => {
+  const handleRowClick = useCallback((row: any) => {
     const clickedCase = row.original as CriminalCase;
-    if (selectedCase && selectedCase.id === clickedCase.id) {
-        setSelectedCase(null); // Deselect if the same row is clicked again
-    } else {
-        setSelectedCase(clickedCase);
-    }
-  };
+    setSelectedCase(prev => (prev && prev.id === clickedCase.id) ? null : clickedCase);
+  }, []);
 
   const stats = React.useMemo(() => {
     const cases = data || [];

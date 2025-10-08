@@ -1,7 +1,7 @@
 
 'use client';
 
-import React from 'react';
+import React, { useCallback } from 'react';
 import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { MapComponent } from "@/components/map";
@@ -40,29 +40,25 @@ export default function PerkebunanPage() {
   }, [selectedObject]);
 
 
-  const handleRowClick = (row: any) => {
+  const handleRowClick = useCallback((row: any) => {
     const clickedObject = row.original as SectorObject;
+    setSelectedObject(prev => (prev && prev.id === clickedObject.id) ? null : clickedObject);
     if (selectedObject && selectedObject.id === clickedObject.id) {
-        setSelectedObject(null);
         setMapCenter(KUTAI_KARTANEGARA_CENTER);
         setMapZoom(8);
-    } else {
-        setSelectedObject(clickedObject);
     }
-  };
+  }, [selectedObject]);
 
-  const handleMarkerClick = (markerId: string) => {
+  const handleMarkerClick = useCallback((markerId: string) => {
     const clickedObject = data?.find(d => d.id === markerId);
     if (clickedObject) {
+      setSelectedObject(prev => (prev && prev.id === clickedObject.id) ? null : clickedObject);
       if (selectedObject && selectedObject.id === clickedObject.id) {
-        setSelectedObject(null);
-        setMapCenter(KUTAI_KARTANEGARA_CENTER);
-        setMapZoom(8);
-      } else {
-        setSelectedObject(clickedObject);
+          setMapCenter(KUTAI_KARTANEGARA_CENTER);
+          setMapZoom(8);
       }
     }
-  };
+  }, [data, selectedObject]);
   
   const markers = data?.map(d => ({
     lat: d.latitude,
