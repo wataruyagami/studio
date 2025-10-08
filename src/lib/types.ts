@@ -6,13 +6,14 @@ export type User = {
   email: string;
   avatar: string;
   phone?: string;
-  role: 'Admin' | 'Pimpinan' | 'Kanit' | 'Staf' | 'Lapangan';
+  role: 'Pimpinan' | 'Kanit' | 'Staf' | 'Lapangan';
   subRole?: 'Kapolres' | 'Wakapolres' | 'Kasat';
   nrp?: string;
   pangkat?: string;
   unit?: 'Pidum' | 'PPA' | 'Eksus' | 'Tipidter' | 'Tipidkor';
   satuan?: string;
   lastLogin?: Date;
+  // Admin role is managed directly in Firebase, not assignable from UI
 };
 
 export type SectorObject = {

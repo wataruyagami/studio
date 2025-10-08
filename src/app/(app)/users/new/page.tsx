@@ -28,8 +28,9 @@ import { useRouter } from 'next/navigation';
 import React from 'react';
 import { useFirebase } from '@/firebase';
 import { createUserWithEmailAndPassword } from 'firebase/auth';
-import { setDoc, doc } from 'firebase/firestore';
+import { setDoc, doc, serverTimestamp } from 'firebase/firestore';
 import { FirebaseError } from 'firebase/app';
+import { cn } from '@/lib/utils';
 
 const userSchema = z.object({
   name: z.string().min(1, 'Nama lengkap harus diisi'),
@@ -38,7 +39,16 @@ const userSchema = z.object({
   nrp: z.string().regex(/^[0-9]{8}$/, 'NRP wajib berjumlah 8 angka'),
   pangkat: z.string().min(1, 'Pangkat harus diisi'),
   unit: z.enum(['Pidum', 'PPA', 'Eksus', 'Tipidter', 'Tipidkor']),
-  role: z.enum(['Admin', 'Pimpinan', 'Kanit', 'Staf', 'Lapangan']),
+  role: z.enum(['Pimpinan', 'Kanit', 'Staf', 'Lapangan']),
+  subRole: z.enum(['Kapolres', 'Wakapolres', 'Kasat']).optional(),
+}).refine(data => {
+    if (data.role === 'Pimpinan' && !data.subRole) {
+        return false;
+    }
+    return true;
+}, {
+    message: "Sub Role harus dipilih untuk Pimpinan",
+    path: ['subRole'],
 });
 
 type UserFormValues = z.infer<typeof userSchema>;
@@ -56,6 +66,8 @@ export default function NewUserPage() {
         unit: 'Pidum',
       }
     });
+
+    const watchedRole = form.watch('role');
   
     async function onSubmit(data: UserFormValues) {
       setIsSubmitting(true);
@@ -84,7 +96,8 @@ export default function NewUserPage() {
           pangkat: data.pangkat,
           unit: data.unit,
           role: data.role,
-          createdAt: new Date(),
+          subRole: data.role === 'Pimpinan' ? data.subRole : null,
+          createdAt: serverTimestamp(),
         });
 
         toast({
@@ -217,28 +230,54 @@ export default function NewUserPage() {
                             </FormItem>
                             )}
                         />
-                        <FormField
-                            control={form.control}
-                            name="role"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Role</FormLabel>
-                                <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                <FormControl>
-                                    <SelectTrigger>
-                                    <SelectValue placeholder="Pilih peran pengguna" />
-                                    </SelectTrigger>
-                                </FormControl>
-                                <SelectContent>
-                                    {['Admin', 'Pimpinan', 'Kanit', 'Staf', 'Lapangan'].map(r => (
-                                        <SelectItem key={r} value={r}>{r}</SelectItem>
-                                    ))}
-                                </SelectContent>
-                                </Select>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
+                        <div className="grid grid-cols-2 gap-4">
+                            <FormField
+                                control={form.control}
+                                name="role"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Role</FormLabel>
+                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                    <FormControl>
+                                        <SelectTrigger>
+                                        <SelectValue placeholder="Pilih peran pengguna" />
+                                        </SelectTrigger>
+                                    </FormControl>
+                                    <SelectContent>
+                                        {['Pimpinan', 'Kanit', 'Staf', 'Lapangan'].map(r => (
+                                            <SelectItem key={r} value={r}>{r}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                    </Select>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <div className={cn("transition-opacity duration-300", watchedRole === 'Pimpinan' ? 'opacity-100' : 'opacity-0 pointer-events-none')}>
+                                <FormField
+                                    control={form.control}
+                                    name="subRole"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Sub Role</FormLabel>
+                                        <Select onValueChange={field.onChange} defaultValue={field.value} disabled={watchedRole !== 'Pimpinan'}>
+                                        <FormControl>
+                                            <SelectTrigger>
+                                            <SelectValue placeholder="Pilih sub role" />
+                                            </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                            {['Kapolres', 'Wakapolres', 'Kasat'].map(r => (
+                                                <SelectItem key={r} value={r}>{r}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                        </Select>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                            </div>
+                        </div>
                     </div>
                     <div className="flex justify-between items-center pt-4 border-t">
                         <Button type="button" variant="outline" onClick={() => router.back()} disabled={isSubmitting}>
