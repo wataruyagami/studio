@@ -64,27 +64,27 @@ export function Header() {
 
   // --- Listener for ATTENTION CASES ---
   const attentionCasesQuery = useMemoFirebase(() => {
-    if (!firestore || !lastNotifCheck.current) return null;
+    if (!firestore || !lastNotifCheck.current || user?.role === 'Lapangan') return null;
     return query(
         collection(firestore, 'criminal_cases'),
         where('attentionGivenAt', '>', lastNotifCheck.current),
         orderBy('attentionGivenAt', 'desc'),
         limit(5)
     );
-  }, [firestore, lastNotifCheck.current]);
+  }, [firestore, lastNotifCheck.current, user?.role]);
 
   const { data: attentionCases } = useCollection<CriminalCase>(attentionCasesQuery);
 
   // --- Listener for STATUS UPDATES ---
   const statusUpdateQuery = useMemoFirebase(() => {
-      if (!firestore || !lastNotifCheck.current) return null;
+      if (!firestore || !lastNotifCheck.current || user?.role === 'Lapangan') return null;
       return query(
           collection(firestore, 'criminal_cases'),
           where('statusUpdatedAt', '>', lastNotifCheck.current),
           orderBy('statusUpdatedAt', 'desc'),
           limit(5)
       );
-  }, [firestore, lastNotifCheck.current]);
+  }, [firestore, lastNotifCheck.current, user?.role]);
   
   const { data: statusUpdateCases } = useCollection<CriminalCase>(statusUpdateQuery);
 
