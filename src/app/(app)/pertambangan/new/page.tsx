@@ -25,16 +25,21 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { ArrowLeft, Camera, Loader2, MapPin, Send, Upload, Move, Crop } from 'lucide-react';
+import { ArrowLeft, Camera, Loader2, MapPin, Send, Upload, Crop, Pencil } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useRouter } from 'next/navigation';
 import { useFirebase } from '@/firebase';
 import { useUser } from '@/hooks/use-user';
-import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { addDoc, collection, serverTimestamp, doc } from 'firebase/firestore';
+import { getStorage, ref as storageRef, uploadString, getDownloadURL } from 'firebase/storage';
 import { cn } from '@/lib/utils';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import Cropper, { Area } from 'react-easy-crop';
+import { getCroppedImg } from '@/lib/cropImage';
+import { Slider } from '@/components/ui/slider';
+
 
 const pertambanganSchema = z.object({
   nama_perusahaan: z.string().min(1, 'Nama perusahaan harus diisi'),
@@ -58,7 +63,6 @@ const pertambanganSchema = z.object({
 });
 
 type PertambanganFormValues = z.infer<typeof pertambanganSchema>;
-type ImagePosition = 'object-center' | 'object-top' | 'object-bottom' | 'object-left' | 'object-right';
 
 
 export default function NewPertambanganPage() {
@@ -73,8 +77,13 @@ export default function NewPertambanganPage() {
     const [hasCameraPermission, setHasCameraPermission] = React.useState(false);
     const [isCameraOpen, setIsCameraOpen] = React.useState(false);
     const [capturedImage, setCapturedImage] = React.useState<string | null>(null);
-    const [previewImage, setPreviewImage] = React.useState<string | null>(null);
-    const [imagePosition, setImagePosition] = useState<ImagePosition>('object-center');
+    const [originalImage, setOriginalImage] = React.useState<string | null>(null);
+
+    // Crop states
+    const [isCropDialogOpen, setIsCropDialogOpen] = useState(false);
+    const [crop, setCrop] = useState({ x: 0, y: 0 });
+    const [zoom, setZoom] = useState(1);
+    const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null);
   
     const form = useForm<PertambanganFormValues>({
       resolver: zodResolver(pertambanganSchema),
@@ -127,9 +136,15 @@ export default function NewPertambanganPage() {
         const lat = parseFloat(watchedLat || '');
         const lng = parseFloat(watchedLng || '');
         
-        if (!isNaN(lat) && !isNaN(lng)) {
-            getAddressFromCoordinates(lat, lng);
-        }
+        const handler = setTimeout(() => {
+            if (!isNaN(lat) && !isNaN(lng)) {
+                getAddressFromCoordinates(lat, lng);
+            }
+        }, 500);
+
+        return () => {
+            clearTimeout(handler);
+        };
     }, [watchedLat, watchedLng, getAddressFromCoordinates]);
   
     const getCameraPermission = async () => {
@@ -161,7 +176,7 @@ export default function NewPertambanganPage() {
   
     const openCamera = () => {
       setCapturedImage(null);
-      setPreviewImage(null);
+      setOriginalImage(null);
       setIsCameraOpen(true);
       getCameraPermission();
     };
@@ -183,8 +198,12 @@ export default function NewPertambanganPage() {
           photo.width = video.videoWidth;
           photo.height = video.videoHeight;
           context.drawImage(video, 0, 0, video.videoWidth, video.videoHeight);
-          setPreviewImage(photo.toDataURL('image/jpeg'));
+          const imageDataUrl = photo.toDataURL('image/jpeg');
+          setOriginalImage(imageDataUrl);
+          setCapturedImage(imageDataUrl);
           closeCamera();
+          // Automatically open crop dialog after capture
+          setIsCropDialogOpen(true); 
         }
       }
     };
@@ -196,7 +215,9 @@ export default function NewPertambanganPage() {
             reader.onload = (e) => {
                 const result = e.target?.result;
                 if (typeof result === 'string') {
+                    setOriginalImage(result);
                     setCapturedImage(result);
+                    setIsCropDialogOpen(true); // Automatically open crop dialog
                 }
             };
             reader.readAsDataURL(file);
@@ -207,17 +228,25 @@ export default function NewPertambanganPage() {
         fileInputRef.current?.click();
     };
 
-    const handleSaveImage = () => {
-        if (previewImage) {
-            setCapturedImage(previewImage);
-            setPreviewImage(null);
-        }
-    }
+    const onCropComplete = useCallback((croppedArea: Area, croppedAreaPixels: Area) => {
+        setCroppedAreaPixels(croppedAreaPixels);
+    }, []);
 
-    const handleRetake = () => {
-        setPreviewImage(null);
-        openCamera();
-    }
+    const showCroppedImage = useCallback(async () => {
+        if (!originalImage || !croppedAreaPixels) return;
+        try {
+            const croppedImage = await getCroppedImg(originalImage, croppedAreaPixels);
+            setCapturedImage(croppedImage);
+            setIsCropDialogOpen(false);
+        } catch (e) {
+            console.error(e);
+            toast({
+                variant: 'destructive',
+                title: 'Gagal Memotong Gambar',
+                description: 'Terjadi kesalahan saat memproses gambar.',
+            });
+        }
+    }, [originalImage, croppedAreaPixels, toast]);
   
     async function onSubmit(data: PertambanganFormValues) {
       setIsSubmitting(true);
@@ -232,8 +261,26 @@ export default function NewPertambanganPage() {
       }
       
       try {
-        const miningsCollection = collection(firestore, 'minings');
+        let imageUrl = '';
+        const storage = getStorage();
+
+        // Create a new document reference with an auto-generated ID
+        const newMiningRef = doc(collection(firestore, "minings"));
+        
+        if (capturedImage) {
+            // Path: minings/{miningId}/photo.jpg
+            const imagePath = `minings/${newMiningRef.id}/photo.jpg`;
+            const imageStorageRef = storageRef(storage, imagePath);
+
+            // Upload the base64 string
+            await uploadString(imageStorageRef, capturedImage, 'data_url');
+
+            // Get the download URL
+            imageUrl = await getDownloadURL(imageStorageRef);
+        }
+
         const payload = {
+            id: newMiningRef.id,
             type: 'Pertambangan',
             name: data.nama_perusahaan,
             owner: data.nama_pemilik,
@@ -242,7 +289,7 @@ export default function NewPertambanganPage() {
             longitude: Number(data.longitude) || null,
             location: data.alamat,
             description: data.keterangan,
-            imageUrl: capturedImage,
+            imageUrl: imageUrl, // Save the URL
             createdAt: serverTimestamp(),
             submittedBy: {
                 uid: user.uid,
@@ -253,7 +300,8 @@ export default function NewPertambanganPage() {
             },
         };
 
-        await addDoc(miningsCollection, payload);
+        await setDoc(newMiningRef, payload);
+
         toast({
           title: 'Data Tersimpan',
           description: `Objek pertambangan "${data.nama_perusahaan}" berhasil ditambahkan.`,
@@ -261,6 +309,7 @@ export default function NewPertambanganPage() {
         
         form.reset();
         setCapturedImage(null);
+        setOriginalImage(null);
 
       } catch (error: any) {
         console.error("Error adding document: ", error);
@@ -285,7 +334,6 @@ export default function NewPertambanganPage() {
               title: "Lokasi Ditemukan",
               description: "Koordinat telah diisi. Mengambil alamat...",
             });
-            // Alamat akan diambil oleh useEffect
           },
           (error) => {
             console.error("Error getting location:", error);
@@ -304,43 +352,9 @@ export default function NewPertambanganPage() {
         });
       }
     };
-    
-    const ImagePositionControls = () => (
-      <TooltipProvider delayDuration={200}>
-        <div className="absolute top-2 left-2 z-10 flex items-center gap-1 rounded-full bg-black/50 p-1">
-          {([
-            { pos: 'object-left', label: 'Geser Kiri' },
-            { pos: 'object-center', label: 'Tengah' },
-            { pos: 'object-right', label: 'Geser Kanan' },
-            { pos: 'object-top', label: 'Geser Atas' },
-            { pos: 'object-bottom', label: 'Geser Bawah' },
-          ] as { pos: ImagePosition; label: string }[]).map(({ pos, label }) => (
-            <Tooltip key={pos}>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className={cn(
-                    "h-6 w-6 rounded-full text-white hover:bg-white/20 hover:text-white",
-                    imagePosition === pos && 'bg-white/30'
-                  )}
-                  onClick={() => setImagePosition(pos)}
-                >
-                  <Move className="h-3 w-3" />
-                  <span className="sr-only">{label}</span>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom" className="text-xs">
-                <p>{label}</p>
-              </TooltipContent>
-            </Tooltip>
-          ))}
-        </div>
-      </TooltipProvider>
-    );
 
   return (
+    <>
     <div className="h-page flex flex-col p-4 md:p-6 space-y-4">
       <div>
         <h2 className="text-2xl font-bold tracking-tight font-headline">
@@ -498,22 +512,15 @@ export default function NewPertambanganPage() {
                             <Button variant="outline" onClick={closeCamera} className="w-full">Batal</Button>
                           </div>
                         </div>
-                      ) : previewImage ? (
-                        <div className="relative">
-                          <ImagePositionControls />
-                           <div className="aspect-video w-full rounded-md overflow-hidden border bg-muted">
-                              <img src={previewImage} alt="Preview" className={cn("object-cover w-full h-full", imagePosition)} />
-                           </div>
-                           <div className="mt-2 flex gap-2">
-                            <Button onClick={handleSaveImage} className="w-full">Simpan</Button>
-                            <Button variant="outline" onClick={handleRetake} className="w-full">Ulangi</Button>
-                          </div>
-                        </div>
                       ) : capturedImage ? (
-                          <div className="relative aspect-video w-full rounded-md overflow-hidden border bg-muted">
-                              <ImagePositionControls />
-                              <img src={capturedImage} alt="Captured" className={cn("object-cover w-full h-full", imagePosition)} />
-                              <Button variant="outline" size="sm" onClick={() => setCapturedImage(null)} className="absolute top-2 right-2 z-10">Hapus</Button>
+                          <div className="relative aspect-video w-full rounded-md overflow-hidden border bg-muted group">
+                              <img src={capturedImage} alt="Captured" className="object-cover w-full h-full" />
+                              <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                <Button variant="outline" size="sm" onClick={() => setIsCropDialogOpen(true)}>
+                                    <Crop className="mr-2 h-4 w-4" />
+                                    Edit Foto
+                                </Button>
+                              </div>
                           </div>
                       ) : (
                         <div className="flex flex-col items-center justify-center space-y-2 p-4 bg-muted/50 rounded-md aspect-video">
@@ -571,6 +578,42 @@ export default function NewPertambanganPage() {
         </form>
       </Form>
     </div>
+    
+    {isCropDialogOpen && originalImage && (
+        <Dialog open={isCropDialogOpen} onOpenChange={setIsCropDialogOpen}>
+            <DialogContent className="max-w-4xl h-[80vh] flex flex-col">
+                <DialogHeader>
+                    <DialogTitle>Sesuaikan Foto</DialogTitle>
+                </DialogHeader>
+                <div className="relative flex-1">
+                    <Cropper
+                        image={originalImage}
+                        crop={crop}
+                        zoom={zoom}
+                        aspect={16 / 9}
+                        onCropChange={setCrop}
+                        onZoomChange={setZoom}
+                        onCropComplete={onCropComplete}
+                    />
+                </div>
+                <div className="flex items-center gap-4">
+                    <span className="text-sm">Zoom</span>
+                    <Slider
+                        value={[zoom]}
+                        min={1}
+                        max={3}
+                        step={0.1}
+                        onValueChange={(value) => setZoom(value[0])}
+                        className="flex-1"
+                    />
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" onClick={() => setIsCropDialogOpen(false)}>Batal</Button>
+                    <Button onClick={showCroppedImage}>Simpan Perubahan</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    )}
+    </>
   );
 }
-
