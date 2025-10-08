@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { DataTable } from '@/components/data-table/data-table';
@@ -61,10 +61,10 @@ export default function LaporanPolisiPage() {
     
     setAttentionCases(prev => {
         const newSet = new Set(prev);
-        if (newSet.has(caseId)) {
-            newSet.delete(caseId);
-        } else {
+        if (isAdding) {
             newSet.add(caseId);
+        } else {
+            newSet.delete(caseId);
         }
         return newSet;
     });
@@ -90,7 +90,7 @@ export default function LaporanPolisiPage() {
     return { total, lidik, sidik, p21, atensi };
   }, [data, attentionCases]);
   
-  const tableColumns = columns({ onUpdateStatus: handleUpdateStatus, onGiveAttention: handleGiveAttention });
+  const tableColumns = useMemo(() => columns({ onUpdateStatus: handleUpdateStatus, onGiveAttention: handleGiveAttention }), [handleUpdateStatus, handleGiveAttention]);
 
   return (
     <>
@@ -174,6 +174,7 @@ export default function LaporanPolisiPage() {
                   { columnId: "unit", title: "Filter by Unit" }
                 ],
                 onAddButtonClick: () => setIsUnitDialogOpen(true),
+                addLabel: "Tambah Laporan",
               }}
               onRowClick={handleRowClick}
               selectedRowId={selectedCase?.id}
