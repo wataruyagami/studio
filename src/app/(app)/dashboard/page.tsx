@@ -257,6 +257,7 @@ function AdminDashboard() {
                   id: d.id,
                   name: d.name,
                   subType: d.subType,
+                  location: d.location,
               }))}
               selectedMarkerId={selectedItem?.id}
               onMarkerClick={handleItemClick}

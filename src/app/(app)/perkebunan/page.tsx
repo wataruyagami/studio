@@ -66,6 +66,7 @@ export default function PerkebunanPage() {
     id: d.id,
     name: d.name,
     subType: d.subType,
+    location: d.location,
   })) ?? [];
 
   const displayId = selectedObject?.id || hoveredObject?.id;

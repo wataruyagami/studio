@@ -65,6 +65,7 @@ export default function PertambanganPage() {
     id: d.id,
     name: d.name,
     subType: d.subType,
+    location: d.location,
   })) ?? [];
 
   const displayId = selectedObject?.id || hoveredObject?.id;

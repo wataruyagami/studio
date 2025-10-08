@@ -22,6 +22,7 @@ import {
   GanttChartSquare,
   Factory,
   TreePine,
+  Navigation,
 } from 'lucide-react';
 import {Button} from './ui/button';
 import {useToast} from '@/hooks/use-toast';
@@ -33,6 +34,7 @@ type MarkerData = {
   lng?: number;
   name: string;
   subType: string;
+  location?: string;
 };
 
 type MapComponentProps = {
@@ -151,11 +153,39 @@ export function MapComponent({
   zoom,
 }: MapComponentProps) {
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+  const { toast } = useToast();
 
   const validMarkers = useMemo(
     () => markers.filter(m => m.lat != null && m.lng != null),
     [markers]
   );
+
+  const handleGetDirections = (lat: number, lng: number) => {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const { latitude, longitude } = position.coords;
+          const url = `https://www.google.com/maps/dir/?api=1&origin=${latitude},${longitude}&destination=${lat},${lng}`;
+          window.open(url, '_blank');
+        },
+        () => {
+          toast({
+            variant: 'destructive',
+            title: 'Lokasi Tidak Ditemukan',
+            description: 'Tidak dapat mengambil lokasi Anda saat ini untuk membuat rute.',
+          });
+          // Fallback to destination only
+          const url = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+          window.open(url, '_blank');
+        }
+      );
+    } else {
+      // Fallback for browsers without geolocation
+      const url = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+      window.open(url, '_blank');
+    }
+  };
+
 
   if (!apiKey) {
     return (
@@ -207,18 +237,24 @@ export function MapComponent({
           {selectedMarker && (
             <InfoWindow
               position={{lat: selectedMarker.lat!, lng: selectedMarker.lng!}}
-              pixelOffset={[0, -30]}
+              pixelOffset={[0, -50]}
               onCloseClick={() =>
                 onMarkerClick && onMarkerClick(selectedMarker.id)
               }
             >
-              <div className="p-2 bg-background rounded-lg shadow-lg">
-                <h4 className="font-semibold text-sm text-foreground">
-                  {selectedMarker.name}
-                </h4>
-                <p className="text-xs text-muted-foreground">
-                  {selectedMarker.subType}
-                </p>
+              <div className="p-2 bg-background rounded-lg shadow-lg text-foreground w-60">
+                <h4 className="font-semibold text-sm truncate">{selectedMarker.name}</h4>
+                <p className="text-xs text-muted-foreground">{selectedMarker.subType}</p>
+                {selectedMarker.location && <p className="text-xs text-muted-foreground mt-1">{selectedMarker.location}</p>}
+                <Button 
+                    variant="outline" 
+                    size="sm" 
+                    className="w-full mt-3 h-8"
+                    onClick={() => handleGetDirections(selectedMarker.lat!, selectedMarker.lng!)}
+                >
+                    <Navigation className="mr-2 h-3 w-3"/>
+                    Dapatkan Rute
+                </Button>
               </div>
             </InfoWindow>
           )}
