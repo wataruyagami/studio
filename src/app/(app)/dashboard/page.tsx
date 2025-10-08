@@ -2,7 +2,7 @@
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Landmark, GanttChartSquare, FolderGit2, CheckCircle, List, FileText, ShieldHalf } from "lucide-react";
+import { Landmark, GanttChartSquare, FolderGit2, CheckCircle, List, FileText, ShieldHalf, AlertTriangle } from "lucide-react";
 import { MapComponent } from "@/components/map";
 import { useCollection, useMemoFirebase } from "@/firebase";
 import { collection } from "firebase/firestore";
@@ -59,8 +59,9 @@ function AdminDashboard() {
     ).length ?? 0;
     
     const completedCases = cases.filter(c => c.status_perkara === 'P21').length ?? 0;
+    const attentionCases = cases.filter(c => !!c.attentionGivenAt).length ?? 0;
 
-    return { totalMinings, totalPlantations, processedCases, completedCases };
+    return { totalMinings, totalPlantations, processedCases, completedCases, attentionCases };
   }, [minings, plantations, criminalCases]);
 
   const combinedData = useMemo(() => {
@@ -168,7 +169,7 @@ function AdminDashboard() {
 
   return (
     <div className="flex flex-col h-full space-y-4 p-4 md:p-6">
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 flex-[1]">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5 flex-[1]">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">
@@ -211,6 +212,19 @@ function AdminDashboard() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{isLoading ? '...' : stats.completedCases}</div>
+          </CardContent>
+        </Card>
+         <Card className={cn(stats.attentionCases > 0 && "border-destructive")}>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">
+              Perkara Atensi
+            </CardTitle>
+            <AlertTriangle className={cn("h-4 w-4 text-muted-foreground", stats.attentionCases > 0 && "text-destructive")} />
+          </CardHeader>
+          <CardContent>
+            <div className={cn("text-2xl font-bold", stats.attentionCases > 0 && "text-destructive")}>
+              {isLoading ? '...' : stats.attentionCases}
+            </div>
           </CardContent>
         </Card>
       </div>
