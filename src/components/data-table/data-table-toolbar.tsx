@@ -5,7 +5,7 @@ import React from 'react';
 import { Table } from '@tanstack/react-table';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { PlusCircle, FileDown, ListFilter, RefreshCw } from 'lucide-react';
+import { PlusCircle, ListFilter, RefreshCw } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import {
     DropdownMenu,
@@ -116,12 +116,6 @@ export function DataTableToolbar<TData>({
         )}
       </div>
       <div className="flex items-center space-x-2">
-        {showExport && (
-          <Button variant="outline" size="sm" className="h-8">
-            <FileDown className="mr-2 h-4 w-4" />
-            Export PDF
-          </Button>
-        )}
         {(addHref || onAddButtonClick) && addLabel && (
           <Button size="sm" className="h-8" onClick={handleAddClick}>
             <PlusCircle className="mr-2 h-4 w-4" />
