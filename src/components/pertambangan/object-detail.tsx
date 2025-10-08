@@ -124,7 +124,7 @@ export function ObjectDetail({ object, data, hoveredObject }: ObjectDetailProps)
             <CardContent className="p-4 pt-0 flex-1 space-y-4 overflow-y-auto">
                 {displayObject.imageUrl && (
                     <div className="relative aspect-video w-full rounded-lg overflow-hidden border">
-                         <Image src={displayObject.imageUrl} alt={displayObject.name} layout="fill" objectFit="cover" data-ai-hint="mining site" />
+                         <Image src={displayObject.imageUrl} alt={displayObject.name} fill objectFit="cover" sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw" data-ai-hint="mining site" />
                     </div>
                 )}
                 
