@@ -26,9 +26,11 @@ const profileSchema = z.object({
   name: z.string().min(1, 'Nama harus diisi'),
   email: z.string().email(),
   role: z.string(),
+  subRole: z.string().optional(),
+  unit: z.string().optional(),
+  satuan: z.string().optional(),
   nrp: z.string().regex(/^[0-9]{8}$/, 'NRP wajib berjumlah 8 angka'),
   pangkat: z.string().min(1, 'Pangkat harus diisi'),
-  satuan: z.string().min(1, 'Satuan harus diisi'),
 });
 
 type ProfileFormValues = z.infer<typeof profileSchema>;
@@ -53,14 +55,15 @@ export default function ProfilePage() {
 
   const profileForm = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
-    // Use `values` to handle async default values, instead of `defaultValues`
     values: {
         name: user?.name || '',
         email: user?.email || '',
         role: user?.role || '',
+        subRole: user?.subRole || '',
+        unit: user?.unit || '',
+        satuan: user?.satuan || '',
         nrp: user?.nrp || '',
         pangkat: user?.pangkat || '',
-        satuan: user?.satuan || '',
     }
   });
 
@@ -75,7 +78,6 @@ export default function ProfilePage() {
 
   function onSubmit(data: ProfileFormValues) {
     // This form is read-only, so this function is not used for saving.
-    // Kept for structure.
   }
 
   function onPasswordSubmit(data: PasswordFormValues) {
@@ -114,6 +116,7 @@ export default function ProfilePage() {
                                 <Skeleton className="h-10 w-full" />
                                 <Skeleton className="h-10 w-full" />
                                 <Skeleton className="h-10 w-full" />
+                                <Skeleton className="h-10 w-full" />
                            </div>
                         </CardContent>
                     </Card>
@@ -135,6 +138,56 @@ export default function ProfilePage() {
         </div>
     )
   }
+
+  const RoleSpecificField = () => {
+    switch (user.role) {
+        case 'Pimpinan':
+            return (
+                <FormField
+                    control={profileForm.control}
+                    name="subRole"
+                    render={({ field }) => (
+                        <FormItem>
+                        <FormLabel>Jabatan</FormLabel>
+                        <FormControl><Input {...field} readOnly /></FormControl>
+                        <FormMessage />
+                        </FormItem>
+                    )}
+                />
+            );
+        case 'Kanit':
+        case 'Staf':
+            return (
+                <FormField
+                    control={profileForm.control}
+                    name="unit"
+                    render={({ field }) => (
+                        <FormItem>
+                        <FormLabel>Unit</FormLabel>
+                        <FormControl><Input {...field} readOnly /></FormControl>
+                        <FormMessage />
+                        </FormItem>
+                    )}
+                />
+            );
+        case 'Lapangan':
+            return (
+                <FormField
+                    control={profileForm.control}
+                    name="satuan"
+                    render={({ field }) => (
+                        <FormItem>
+                        <FormLabel>Satuan Fungsi</FormLabel>
+                        <FormControl><Input {...field} readOnly /></FormControl>
+                        <FormMessage />
+                        </FormItem>
+                    )}
+                />
+            );
+        default:
+            return null;
+    }
+  };
 
   return (
     <div className="space-y-6 p-4 md:p-6">
@@ -191,19 +244,6 @@ export default function ProfilePage() {
                                 </FormItem>
                             )}
                         />
-                        <FormField
-                            control={profileForm.control}
-                            name="role"
-                            render={({ field }) => (
-                                <FormItem>
-                                <FormLabel>Role</FormLabel>
-                                <FormControl>
-                                    <Input {...field} readOnly />
-                                </FormControl>
-                                <FormMessage />
-                                </FormItem>
-                            )}
-                        />
                          <FormField
                             control={profileForm.control}
                             name="nrp"
@@ -230,12 +270,12 @@ export default function ProfilePage() {
                                 </FormItem>
                             )}
                         />
-                         <FormField
+                        <FormField
                             control={profileForm.control}
-                            name="satuan"
+                            name="role"
                             render={({ field }) => (
                                 <FormItem>
-                                <FormLabel>Satuan</FormLabel>
+                                <FormLabel>Role</FormLabel>
                                 <FormControl>
                                     <Input {...field} readOnly />
                                 </FormControl>
@@ -243,6 +283,7 @@ export default function ProfilePage() {
                                 </FormItem>
                             )}
                         />
+                        <RoleSpecificField />
                     </div>
                 </form>
                 </Form>
@@ -327,5 +368,3 @@ export default function ProfilePage() {
     </div>
   );
 }
-
-    
