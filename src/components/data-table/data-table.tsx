@@ -45,6 +45,7 @@ interface DataTableProps<TData, TValue> {
   toolbarProps: {
     filterColumnId: string;
     addHref?: string;
+    onAddButtonClick?: () => void;
     addLabel?: string;
     filterColumns?: FilterColumn[];
     showExport?: boolean;

@@ -24,6 +24,7 @@ interface DataTableToolbarProps<TData> {
   table: Table<TData>;
   filterColumnId: string;
   addHref?: string;
+  onAddButtonClick?: () => void;
   addLabel?: string;
   filterColumns?: FilterColumn[];
   showExport?: boolean;
@@ -34,6 +35,7 @@ export function DataTableToolbar<TData>({
   table,
   filterColumnId,
   addHref,
+  onAddButtonClick,
   addLabel,
   filterColumns = [],
   showExport = true,
@@ -42,6 +44,14 @@ export function DataTableToolbar<TData>({
   const router = useRouter();
 
   const hasFilterableColumns = filterColumns.some(fc => table.getColumn(fc.columnId));
+
+  const handleAddClick = () => {
+    if (onAddButtonClick) {
+      onAddButtonClick();
+    } else if (addHref) {
+      router.push(addHref);
+    }
+  };
 
   return (
     <div className="flex items-center justify-between">
@@ -112,8 +122,8 @@ export function DataTableToolbar<TData>({
             Export PDF
           </Button>
         )}
-        {addHref && addLabel && (
-          <Button size="sm" className="h-8" onClick={() => router.push(addHref)}>
+        {(addHref || onAddButtonClick) && addLabel && (
+          <Button size="sm" className="h-8" onClick={handleAddClick}>
             <PlusCircle className="mr-2 h-4 w-4" />
             {addLabel}
           </Button>
