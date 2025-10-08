@@ -1,5 +1,6 @@
 'use client';
 
+import React, { useEffect } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import * as z from 'zod';
@@ -30,7 +31,6 @@ import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useRouter } from 'next/navigation';
-import React, { useEffect } from 'react';
 import { useFirebase } from '@/firebase';
 import { useUser } from '@/hooks/use-user';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
@@ -140,6 +140,7 @@ export function LaporanPolisiForm({ unit, onSubmitSuccess, showBackButton = fals
             kronologi: '',
             pasal: '',
             keterangan_penyidik: '',
+            tanggal_laporan: undefined,
         });
 
         if (onSubmitSuccess) {
@@ -242,7 +243,7 @@ export function LaporanPolisiForm({ unit, onSubmitSuccess, showBackButton = fals
                                 }
                                 initialFocus
                                 captionLayout="dropdown-nav"
-                                fromYear={1900}
+                                fromYear={1990}
                                 toYear={new Date().getFullYear()}
                             />
                             </PopoverContent>
