@@ -13,7 +13,7 @@ type FirebaseConfig = {
 // both on the server and the client.
 export function getFirebaseConfig(): FirebaseConfig {
     const firebaseConfig: FirebaseConfig = {
-        apiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || "",
+        apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "",
         authDomain: "studio-7050084680-2c4aa.firebaseapp.com",
         projectId: "studio-7050084680-2c4aa",
         storageBucket: "studio-7050084680-2c4aa.appspot.com",
@@ -23,7 +23,7 @@ export function getFirebaseConfig(): FirebaseConfig {
     };
 
     if (!firebaseConfig.apiKey) {
-        throw new Error("NEXT_PUBLIC_GOOGLE_MAPS_API_KEY is not set in the environment variables.");
+        throw new Error("NEXT_PUBLIC_FIREBASE_API_KEY is not set in the environment variables.");
     }
 
     return firebaseConfig;
