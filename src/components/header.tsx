@@ -91,7 +91,7 @@ export function Header() {
 
   // Effect for Attention Notifications
   useEffect(() => {
-    if (attentionCases) {
+    if (attentionCases && attentionCases.length > 0) {
        const newAttentionNotifications: Notification[] = attentionCases.map(c => ({
             id: `${c.id}-attention`,
             title: `Atensi: ${c.perkara}`,
@@ -100,16 +100,14 @@ export function Header() {
             type: 'attention',
         }));
         
-        if (newAttentionNotifications.length > 0) {
-            setNotifications(prev => [...newAttentionNotifications, ...prev].slice(0, 10));
-            setNotificationCount(prev => prev + newAttentionNotifications.length);
-        }
+        setNotifications(prev => [...newAttentionNotifications, ...prev].sort((a,b) => b.timestamp - a.timestamp).slice(0, 10));
+        setNotificationCount(prev => prev + newAttentionNotifications.length);
     }
   }, [attentionCases]);
 
   // Effect for Status Change Notifications
   useEffect(() => {
-    if (statusUpdateCases) {
+    if (statusUpdateCases && statusUpdateCases.length > 0) {
       const newStatusNotifications: Notification[] = statusUpdateCases.map(c => ({
         id: `${c.id}-status`,
         title: `Status Diubah: ${c.perkara}`,
@@ -118,10 +116,8 @@ export function Header() {
         type: 'status_change',
       }));
 
-      if (newStatusNotifications.length > 0) {
-        setNotifications(prev => [...newStatusNotifications, ...prev].slice(0, 10));
-        setNotificationCount(prev => prev + newStatusNotifications.length);
-      }
+      setNotifications(prev => [...newStatusNotifications, ...prev].sort((a,b) => b.timestamp - a.timestamp).slice(0, 10));
+      setNotificationCount(prev => prev + newStatusNotifications.length);
     }
   }, [statusUpdateCases]);
 

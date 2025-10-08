@@ -1,7 +1,6 @@
-
 'use client';
 
-import React, { useCallback, useState, useMemo } from 'react';
+import React, { useCallback, useState, useMemo, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { DataTable } from '@/components/data-table/data-table';
@@ -10,7 +9,7 @@ import type { CriminalCase } from '@/lib/types';
 import { LaporanPolisiDetail } from '@/components/laporan-polisi/laporan-polisi-detail';
 import { BookCopy, CheckCircle, FileStack, FolderOpen, AlertTriangle } from 'lucide-react';
 import { useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where, doc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, query, where, doc, updateDoc, serverTimestamp, FieldValue, deleteField } from 'firebase/firestore';
 import { useFirebase } from '@/firebase/provider';
 import { useUser } from '@/hooks/use-user';
 import { UnitSelectionDialog } from '@/components/laporan-polisi/unit-selection-dialog';
@@ -22,8 +21,7 @@ export default function LaporanPolisiPage() {
   const { user } = useUser();
   const { toast } = useToast();
   const [isUnitDialogOpen, setIsUnitDialogOpen] = useState(false);
-  const [attentionCases, setAttentionCases] = useState<Set<string>>(new Set());
-
+  
   const criminalCasesQuery = useMemoFirebase(() => {
     if (!firestore) return null;
     return collection(firestore, 'criminal_cases');
@@ -31,6 +29,12 @@ export default function LaporanPolisiPage() {
 
   const { data, isLoading } = useCollection<CriminalCase>(criminalCasesQuery);
   const [selectedCase, setSelectedCase] = React.useState<CriminalCase | null>(null);
+
+  const attentionCases = useMemo(() => {
+    if (!data) return new Set<string>();
+    const caseIds = data.filter(c => c.attentionGivenAt).map(c => c.id);
+    return new Set(caseIds);
+  }, [data]);
 
   const handleRowClick = useCallback((row: any) => {
     const clickedCase = row.original as CriminalCase;
@@ -61,23 +65,11 @@ export default function LaporanPolisiPage() {
 
   const handleGiveAttention = useCallback(async (caseId: string, caseNumber: string) => {
     if (!firestore) return;
+    const caseDocRef = doc(firestore, 'criminal_cases', caseId);
     const isAdding = !attentionCases.has(caseId);
-    
-    // Update local state first for immediate UI feedback
-    setAttentionCases(prev => {
-        const newSet = new Set(prev);
-        if (isAdding) {
-            newSet.add(caseId);
-        } else {
-            newSet.delete(caseId);
-        }
-        return newSet;
-    });
 
     try {
-        const caseDocRef = doc(firestore, 'criminal_cases', caseId);
         if (isAdding) {
-            // Add a timestamp to trigger notification listeners
             await updateDoc(caseDocRef, { attentionGivenAt: serverTimestamp() });
             toast({
                 variant: 'destructive',
@@ -85,23 +77,18 @@ export default function LaporanPolisiPage() {
                 description: `Perkara dengan nomor ${caseNumber} telah ditandai.`,
             });
         } else {
-            // Optionally, you can remove the field, but it's often better to just ignore it in queries.
-            // For now, we just remove the local highlight.
-            toast({ title: 'Atensi Dihapus', description: `Atensi untuk perkara ${caseNumber} telah dihapus.` });
+            await updateDoc(caseDocRef, { attentionGivenAt: deleteField() });
+            toast({
+                title: 'Atensi Dihapus',
+                description: `Atensi untuk perkara ${caseNumber} telah dicabut.`,
+            });
         }
     } catch (error) {
-        console.error("Error giving attention:", error);
+        console.error("Error toggling attention:", error);
         toast({
             variant: 'destructive',
-            title: 'Gagal Memberi Atensi',
+            title: 'Gagal Mengubah Atensi',
             description: 'Terjadi kesalahan saat berkomunikasi dengan server.',
-        });
-        // Revert local state on error
-        setAttentionCases(prev => {
-            const newSet = new Set(prev);
-            if (isAdding) newSet.delete(caseId);
-            else newSet.add(caseId);
-            return newSet;
         });
     }
   }, [firestore, toast, attentionCases]);

@@ -17,7 +17,7 @@ import {
   DropdownMenuPortal,
 } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
-import { MoreHorizontal, AlertTriangle } from 'lucide-react';
+import { MoreHorizontal, AlertTriangle, ShieldCheck } from 'lucide-react';
 import { useUser } from '@/hooks/use-user';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
@@ -50,6 +50,7 @@ const RowActions = ({ row, onUpdateStatus, onGiveAttention }: { row: any; onUpda
   const caseItem = row.original as CriminalCase;
   const { user } = useUser();
   const canGiveAttention = user?.role === 'Pimpinan' || user?.role === 'Admin';
+  const hasAttention = !!caseItem.attentionGivenAt;
 
   return (
     <DropdownMenu>
@@ -62,8 +63,8 @@ const RowActions = ({ row, onUpdateStatus, onGiveAttention }: { row: any; onUpda
       <DropdownMenuContent align="end">
         {canGiveAttention && (
             <DropdownMenuItem onClick={() => onGiveAttention(caseItem.id, caseItem.nomor_laporan)}>
-                <AlertTriangle className="mr-2 h-4 w-4" />
-                Beri Atensi
+                {hasAttention ? <ShieldCheck className="mr-2 h-4 w-4 text-green-500" /> : <AlertTriangle className="mr-2 h-4 w-4 text-destructive" />}
+                {hasAttention ? "Cabut Atensi" : "Beri Atensi"}
             </DropdownMenuItem>
         )}
         
@@ -95,7 +96,15 @@ export const columns = ({ onUpdateStatus, onGiveAttention }: ColumnsProps): Colu
   {
     accessorKey: 'nomor_laporan',
     header: 'Nomor LP',
-    cell: ({ row }) => <div className="truncate w-32">{row.getValue('nomor_laporan')}</div>
+    cell: ({ row }) => {
+      const hasAttention = !!row.original.attentionGivenAt;
+      return (
+        <div className="flex items-center gap-2">
+            {hasAttention && <AlertTriangle className="h-4 w-4 text-destructive" />}
+            <span className="truncate w-32">{row.getValue('nomor_laporan')}</span>
+        </div>
+      )
+    }
   },
   {
     accessorKey: 'perkara',
