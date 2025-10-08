@@ -4,28 +4,13 @@
 import { useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { DataTable } from '@/components/data-table/data-table';
-import { columns } from '@/components/users/columns';
+import { columns as usersColumns } from '@/components/users/columns';
 import { useUser } from '@/hooks/use-user';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFirebase, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, deleteDoc, doc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import type { User } from '@/lib/types';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
-import { Button } from '@/components/ui/button';
-import { MoreHorizontal, Trash2 } from 'lucide-react';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-
 
 export default function UsersPage() {
   const { user, isUserLoading } = useUser();
@@ -59,14 +44,23 @@ export default function UsersPage() {
       }
   }, [firestore, toast]);
   
-  const tableColumns = columns({ onDelete: handleDeleteUser });
+  const tableColumns = usersColumns({ onDelete: handleDeleteUser });
 
   useEffect(() => {
-    if (!isUserLoading && user?.role !== 'Admin') {
+    // Wait until user loading is complete
+    if (isUserLoading) return;
+
+    // If loading is finished and the user is defined, check their role.
+    // If they are not an Admin, redirect them.
+    if (user && user.role !== 'Admin') {
       router.replace('/dashboard');
     }
+    
+    // If loading is finished and there is no user, they are not logged in.
+    // The main layout will handle the redirect to /login.
   }, [user, isUserLoading, router]);
 
+  // Show a loading skeleton while we verify the user's role
   if (isUserLoading || user?.role !== 'Admin') {
     return (
       <div className="space-y-4 h-full flex flex-col p-4 md:p-6">
