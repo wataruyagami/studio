@@ -5,14 +5,23 @@ import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { DataTable } from '@/components/data-table/data-table';
 import { columns } from '@/components/users/columns';
-import { users } from '@/lib/data';
 import { useUser } from '@/hooks/use-user';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useFirebase, useCollection, useMemoFirebase } from '@/firebase';
+import { collection }from 'firebase/firestore';
+import type { User } from '@/lib/types';
 
 export default function UsersPage() {
-  const data = users;
   const { user, isUserLoading } = useUser();
   const router = useRouter();
+  const { firestore } = useFirebase();
+
+  const usersQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'users');
+  }, [firestore]);
+
+  const { data: usersData, isLoading: isUsersLoading } = useCollection<User>(usersQuery);
 
   useEffect(() => {
     if (!isUserLoading && user?.role !== 'Admin') {
@@ -49,7 +58,7 @@ export default function UsersPage() {
       </div>
       <DataTable
         columns={columns}
-        data={data}
+        data={usersData || []}
         toolbarProps={{
           filterColumnId: "name",
           addHref: "/users/new",
