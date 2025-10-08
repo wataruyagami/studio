@@ -3,10 +3,11 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Landmark, GanttChartSquare, FolderGit2, CheckCircle, List, FileText } from "lucide-react";
 import { MapComponent } from "@/components/map";
-import { useFirebase, useCollection, useMemoFirebase } from "@/firebase";
+import { useCollection, useMemoFirebase } from "@/firebase";
 import { collection } from "firebase/firestore";
 import type { SectorObject, CriminalCase } from "@/lib/types";
 import { useMemo } from "react";
+import { useFirebase } from "@/firebase/provider";
 
 export default function DashboardPage() {
   const { firestore } = useFirebase();

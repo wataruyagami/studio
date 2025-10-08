@@ -8,8 +8,9 @@ import { columns } from '@/components/laporan-polisi/columns';
 import type { CriminalCase } from '@/lib/types';
 import { LaporanPolisiDetail } from '@/components/laporan-polisi/laporan-polisi-detail';
 import { BookCopy, CheckCircle, FileStack, FolderOpen } from 'lucide-react';
-import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
+import { useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
+import { useFirebase } from '@/firebase/provider';
 
 export default function LaporanPolisiPage() {
   const { firestore } = useFirebase();

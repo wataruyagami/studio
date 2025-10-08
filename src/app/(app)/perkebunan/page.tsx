@@ -9,9 +9,10 @@ import { DataTable } from "@/components/data-table/data-table";
 import { columns } from "@/components/perkebunan/columns";
 import type { SectorObject } from '@/lib/types';
 import { ObjectDetailPerkebunan } from '@/components/perkebunan/object-detail-perkebunan';
-import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
+import { useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, where } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useFirebase } from '@/firebase/provider';
 
 const KUTAI_KARTANEGARA_CENTER = {lat: -0.444, lng: 116.992};
 
