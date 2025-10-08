@@ -7,7 +7,6 @@ import {
   GanttChartSquare,
   Bell,
   PlusCircle,
-  FilePlus,
   Users,
 } from 'lucide-react';
 import { AppLogo } from '@/components/icons';
@@ -37,6 +36,10 @@ const navItems = [
   { href: '/perkebunan', label: 'Perkebunan' },
   { href: '/laporan-polisi', label: 'Data Perkara' },
 ];
+
+const adminNavItems = [
+    { href: '/users', label: 'Manajemen User' },
+]
 
 export function Header() {
   const pathname = usePathname();
@@ -96,6 +99,20 @@ export function Header() {
 
       <nav className="flex w-1/2 justify-center items-center space-x-2">
           {navItems.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={cn(
+                'rounded-full px-4 py-1.5 text-sm font-medium transition-colors hover:bg-muted whitespace-nowrap',
+                pathname.startsWith(item.href)
+                  ? 'bg-accent text-accent-foreground'
+                  : 'text-muted-foreground'
+              )}
+            >
+              {item.label}
+            </Link>
+          ))}
+           {user?.role === 'Admin' && adminNavItems.map((item) => (
             <Link
               key={item.href}
               href={item.href}
