@@ -317,13 +317,6 @@ function LapanganDashboard() {
 
 export default function DashboardPage() {
   const { user, isUserLoading } = useUser();
-  const router = useRouter();
-
-  useEffect(() => {
-    if (!isUserLoading && user?.role === 'Staf') {
-      router.replace('/staf');
-    }
-  }, [user, isUserLoading, router]);
 
   if (isUserLoading) {
     return (
@@ -342,9 +335,11 @@ export default function DashboardPage() {
   if (user?.role === 'Lapangan') {
     return <LapanganDashboard />;
   }
-  
+
+  // Admin and other roles will see the AdminDashboard.
+  // The redirect for 'Staf' is now handled in the main layout.
   if (user?.role === 'Staf') {
-    return null; // or a loading spinner, as redirect is in progress
+    return null; // Or a loading spinner while redirecting
   }
 
   return <AdminDashboard />;

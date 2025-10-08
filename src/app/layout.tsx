@@ -32,14 +32,20 @@ function AppBody({ children }: { children: React.ReactNode }) {
 
     if (!user && !isPublicRoute) {
       router.replace('/login');
+      return;
+    }
+    
+    if (user) {
+        if (isPublicRoute) {
+            router.replace('/dashboard');
+        } else if (user.role === 'Staf' && pathname !== '/staf') {
+            router.replace('/staf');
+        }
     }
 
-    if (user && isPublicRoute) {
-      router.replace('/dashboard');
-    }
-  }, [user, isUserLoading, isPublicRoute, router]);
+  }, [user, isUserLoading, isPublicRoute, router, pathname]);
 
-  if (isUserLoading && !isPublicRoute) {
+  if ((isUserLoading && !isPublicRoute) || (!user && !isPublicRoute)) {
     return (
       <div className="flex flex-col h-screen">
         <header className="sticky top-0 z-10 flex h-16 items-center border-b-2 bg-card px-4 md:px-6">
@@ -65,15 +71,15 @@ function AppBody({ children }: { children: React.ReactNode }) {
       </div>
     );
   }
-  
-  if (!isPublicRoute && !user) {
-    return null; // Don't render anything, the redirect will handle it
-  }
 
   if (isPublicRoute) {
     return <div className="h-screen">{children}</div>;
   }
   
+  if (!user) {
+      return null;
+  }
+
   return (
     <div className="flex flex-col h-screen">
       <Header />
