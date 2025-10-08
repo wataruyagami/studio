@@ -8,13 +8,14 @@ import { DataTable } from '@/components/data-table/data-table';
 import { columns } from '@/components/laporan-polisi/columns';
 import type { CriminalCase } from '@/lib/types';
 import { LaporanPolisiDetail } from '@/components/laporan-polisi/laporan-polisi-detail';
-import { BookCopy, CheckCircle, FileStack, FolderOpen } from 'lucide-react';
+import { BookCopy, CheckCircle, FileStack, FolderOpen, AlertTriangle } from 'lucide-react';
 import { useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, where, doc, updateDoc } from 'firebase/firestore';
 import { useFirebase } from '@/firebase/provider';
 import { useUser } from '@/hooks/use-user';
 import { UnitSelectionDialog } from '@/components/laporan-polisi/unit-selection-dialog';
 import { useToast } from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
 
 export default function LaporanPolisiPage() {
   const { firestore } = useFirebase();
@@ -79,15 +80,16 @@ export default function LaporanPolisiPage() {
     const lidik = cases.filter(c => c.status_perkara === 'Lidik').length;
     const sidik = cases.filter(c => c.status_perkara === 'Sidik').length;
     const p21 = cases.filter(c => c.status_perkara === 'P21').length;
-    return { total, lidik, sidik, p21 };
-  }, [data]);
+    const atensi = attentionCases.size;
+    return { total, lidik, sidik, p21, atensi };
+  }, [data, attentionCases]);
   
   const tableColumns = columns({ onUpdateStatus: handleUpdateStatus, onGiveAttention: handleGiveAttention });
 
   return (
     <>
       <div className="h-page flex flex-col p-4 md:p-6 space-y-4">
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">
@@ -136,6 +138,20 @@ export default function LaporanPolisiPage() {
                <p className="text-xs text-muted-foreground">Perkara dinyatakan lengkap</p>
             </CardContent>
           </Card>
+          <Card className={cn(stats.atensi > 0 && "border-destructive")}>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">
+                Perkara Atensi
+              </CardTitle>
+              <AlertTriangle className={cn("h-4 w-4 text-muted-foreground", stats.atensi > 0 && "text-destructive")} />
+            </CardHeader>
+            <CardContent>
+              <div className={cn("text-2xl font-bold", stats.atensi > 0 && "text-destructive")}>
+                {isLoading ? '...' : stats.atensi}
+              </div>
+              <p className="text-xs text-muted-foreground">Perkara butuh perhatian khusus</p>
+            </CardContent>
+          </Card>
         </div>
 
         <div className="flex-1 grid grid-cols-1 md:grid-cols-10 gap-4 overflow-hidden">
@@ -150,7 +166,7 @@ export default function LaporanPolisiPage() {
                 filterColumns: [
                   { columnId: "status_perkara", title: "Filter by Status" },
                   { columnId: "unit", title: "Filter by Unit" }
-                ]
+                ],
               }}
               onRowClick={handleRowClick}
               selectedRowId={selectedCase?.id}
