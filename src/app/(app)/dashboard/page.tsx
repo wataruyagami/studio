@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { ObjectDetail } from "@/components/pertambangan/object-detail";
 import { ObjectDetailPerkebunan } from "@/components/perkebunan/object-detail-perkebunan";
 import { LaporanPolisiDetail } from "@/components/laporan-polisi/laporan-polisi-detail";
+import { Badge } from "@/components/ui/badge";
 
 
 function AdminDashboard() {
@@ -123,6 +124,23 @@ function AdminDashboard() {
     }
   };
 
+  const StatusBadge = ({ status }: { status: CriminalCase['status_perkara'] }) => {
+    const variant: 'default' | 'secondary' | 'destructive' | 'outline' =
+      status === 'P21'
+        ? 'default'
+        : ['Lidik', 'Sidik'].includes(status)
+        ? 'outline'
+        : ['Henti Lidik', 'Henti Sidik'].includes(status)
+        ? 'destructive'
+        : 'secondary';
+    
+    const statusColor = status === 'P21' ? 'bg-green-500 hover:bg-green-600' :
+                        status === 'Sidik' ? 'border-amber-500 text-amber-500' :
+                        '';
+  
+    return <Badge variant={variant} className={cn("whitespace-nowrap text-xs", statusColor)}>{status}</Badge>;
+  };
+
   return (
     <div className="flex flex-col h-full space-y-4 p-4 md:p-6">
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 flex-[1]">
@@ -204,6 +222,11 @@ function AdminDashboard() {
                                             {item.itemType} &middot; {date ? formatDistanceToNow(date, { addSuffix: true, locale: id }) : 'Baru saja'}
                                         </p>
                                     </div>
+                                    {item.itemType === 'Perkara' && (
+                                        <div className="ml-2">
+                                            <StatusBadge status={item.status_perkara} />
+                                        </div>
+                                    )}
                                 </div>
                             );
                         })}
