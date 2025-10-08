@@ -10,6 +10,7 @@ import {
   PlusCircle,
   Users,
   CheckCheck,
+  AlertTriangle,
 } from 'lucide-react';
 import { AppLogo } from '@/components/icons';
 import { UserNav } from '@/components/user-nav';
@@ -28,11 +29,19 @@ import {
 import { useUser } from '@/hooks/use-user';
 import React, { useEffect, useRef, useState } from 'react';
 import { useFirebase, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy, limit } from 'firebase/firestore';
+import { collection, query, orderBy, limit, where, Timestamp } from 'firebase/firestore';
 import type { CriminalCase } from '@/lib/types';
 import { UnitSelectionDialog } from './laporan-polisi/unit-selection-dialog';
 import { formatDistanceToNow } from 'date-fns';
 import { id } from 'date-fns/locale';
+
+interface Notification {
+    id: string;
+    title: string;
+    subtitle: string;
+    timestamp: any;
+    type: 'new_case' | 'attention';
+}
 
 const navItems = [
   { href: '/dashboard', label: 'Dashboard' },
@@ -48,39 +57,83 @@ export function Header() {
   const { firestore } = useFirebase();
 
   const [notificationCount, setNotificationCount] = useState(0);
-  const [notifications, setNotifications] = useState<CriminalCase[]>([]);
-  const isInitialLoad = useRef(true);
-  const [isUnitDialogOpen, setIsUnitDialogOpen] = useState(false);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const lastNotifCheck = useRef<Timestamp | null>(null);
 
-  const criminalCasesQuery = useMemoFirebase(() => {
+  // --- Listener for NEW CASES ---
+  const newCasesQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return query(
+    let q = query(
       collection(firestore, 'criminal_cases'),
       orderBy('createdAt', 'desc'),
-      limit(5) // Get latest 5 for the dropdown
+      limit(5)
     );
+    if (lastNotifCheck.current) {
+        q = query(q, where('createdAt', '>', lastNotifCheck.current));
+    }
+    return q;
   }, [firestore]);
 
-  const { data: latestCases } = useCollection<CriminalCase>(criminalCasesQuery);
+  const { data: newCases } = useCollection<CriminalCase>(newCasesQuery);
+
+  // --- Listener for ATTENTION CASES ---
+  const attentionCasesQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    let q = query(
+        collection(firestore, 'criminal_cases'),
+        orderBy('attentionGivenAt', 'desc'),
+        limit(5)
+    );
+     if (lastNotifCheck.current) {
+        q = query(q, where('attentionGivenAt', '>', lastNotifCheck.current));
+    }
+    return q;
+  }, [firestore]);
+
+  const { data: attentionCases } = useCollection<CriminalCase>(attentionCasesQuery);
 
   useEffect(() => {
-    if (isInitialLoad.current) {
-      isInitialLoad.current = false;
-      return;
-    }
-
-    if (latestCases && latestCases.length > 0) {
-      const latestCase = latestCases[0];
-      // Only trigger for new cases not created by the current user
-      if (latestCase && latestCase.reportedBy?.uid !== user?.uid && !notifications.some(n => n.id === latestCase.id)) {
-        setNotifications(prev => [latestCase, ...prev].slice(0, 5));
-        setNotificationCount(prev => prev + 1);
+    if (newCases) {
+      const filteredNewCases = newCases.filter(c => c.reportedBy?.uid !== user?.uid);
+      if (filteredNewCases.length > 0) {
+        const newNotifications: Notification[] = filteredNewCases.map(c => ({
+            id: c.id,
+            title: `LP Baru: ${c.perkara}`,
+            subtitle: `No: ${c.nomor_laporan}`,
+            timestamp: c.createdAt,
+            type: 'new_case',
+        }));
+        
+        setNotifications(prev => [...newNotifications, ...prev].slice(0, 10));
+        setNotificationCount(prev => prev + newNotifications.length);
       }
     }
-  }, [latestCases, user, notifications]);
+  }, [newCases, user?.uid]);
+  
+  useEffect(() => {
+    if (attentionCases) {
+       const newAttentionNotifications: Notification[] = attentionCases.map(c => ({
+            id: `${c.id}-attention`,
+            title: `Atensi: ${c.perkara}`,
+            subtitle: `No: ${c.nomor_laporan}`,
+            timestamp: c.attentionGivenAt,
+            type: 'attention',
+        }));
+        
+        setNotifications(prev => [...newAttentionNotifications, ...prev].slice(0, 10));
+        setNotificationCount(prev => prev + newAttentionNotifications.length);
+    }
+  }, [attentionCases]);
+
+  useEffect(() => {
+    // Set initial timestamp on mount to avoid fetching old notifications
+    if (lastNotifCheck.current === null) {
+        lastNotifCheck.current = Timestamp.now();
+    }
+  });
+
 
   const handleNotificationClick = () => {
-    // When the user opens the dropdown, reset the count
     setNotificationCount(0);
   };
   
@@ -147,14 +200,21 @@ export function Header() {
                     <>
                       {notifications.map(notif => (
                         <DropdownMenuItem key={notif.id} onSelect={() => router.push('/laporan-polisi')}>
-                          <div className="flex flex-col">
-                             <p className="text-sm font-medium">{notif.perkara}</p>
-                             <p className="text-xs text-muted-foreground">
-                              LP: {notif.nomor_laporan}
-                             </p>
-                             <p className="text-xs text-muted-foreground">
-                              {notif.createdAt?.toDate ? formatDistanceToNow(notif.createdAt.toDate(), { addSuffix: true, locale: id }) : 'Baru saja'}
-                             </p>
+                          <div className="flex items-start gap-3">
+                             {notif.type === 'attention' ? (
+                                <AlertTriangle className="h-4 w-4 text-destructive mt-1" />
+                             ) : (
+                                <ShieldHalf className="h-4 w-4 text-muted-foreground mt-1" />
+                             )}
+                             <div className="flex flex-col">
+                               <p className="text-sm font-medium">{notif.title}</p>
+                               <p className="text-xs text-muted-foreground">
+                                {notif.subtitle}
+                               </p>
+                               <p className="text-xs text-muted-foreground">
+                                {notif.timestamp?.toDate ? formatDistanceToNow(notif.timestamp.toDate(), { addSuffix: true, locale: id }) : 'Baru saja'}
+                               </p>
+                            </div>
                           </div>
                         </DropdownMenuItem>
                       ))}

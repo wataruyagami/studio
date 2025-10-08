@@ -10,7 +10,7 @@ import type { CriminalCase } from '@/lib/types';
 import { LaporanPolisiDetail } from '@/components/laporan-polisi/laporan-polisi-detail';
 import { BookCopy, CheckCircle, FileStack, FolderOpen, AlertTriangle } from 'lucide-react';
 import { useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where, doc, updateDoc } from 'firebase/firestore';
+import { collection, query, where, doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { useFirebase } from '@/firebase/provider';
 import { useUser } from '@/hooks/use-user';
 import { UnitSelectionDialog } from '@/components/laporan-polisi/unit-selection-dialog';
@@ -56,9 +56,11 @@ export default function LaporanPolisiPage() {
     }
   }, [firestore, toast]);
 
-  const handleGiveAttention = useCallback((caseId: string, caseNumber: string) => {
+  const handleGiveAttention = useCallback(async (caseId: string, caseNumber: string) => {
+    if (!firestore) return;
     const isAdding = !attentionCases.has(caseId);
     
+    // Update local state first for immediate UI feedback
     setAttentionCases(prev => {
         const newSet = new Set(prev);
         if (isAdding) {
@@ -69,16 +71,38 @@ export default function LaporanPolisiPage() {
         return newSet;
     });
 
-    if (isAdding) {
-      toast({
-        variant: 'destructive',
-        title: 'Perkara Diberi Atensi',
-        description: `Perkara dengan nomor ${caseNumber} telah ditandai.`,
-      });
-    } else {
-      toast({ title: 'Atensi Dihapus', description: `Atensi untuk perkara ${caseNumber} telah dihapus.` });
+    try {
+        const caseDocRef = doc(firestore, 'criminal_cases', caseId);
+        if (isAdding) {
+            // Add a timestamp to trigger notification listeners
+            await updateDoc(caseDocRef, { attentionGivenAt: serverTimestamp() });
+            toast({
+                variant: 'destructive',
+                title: 'Perkara Diberi Atensi',
+                description: `Perkara dengan nomor ${caseNumber} telah ditandai.`,
+            });
+        } else {
+            // Optionally, you can remove the field, but it's often better to just ignore it in queries.
+            // For now, we just remove the local highlight.
+            toast({ title: 'Atensi Dihapus', description: `Atensi untuk perkara ${caseNumber} telah dihapus.` });
+        }
+    } catch (error) {
+        console.error("Error giving attention:", error);
+        toast({
+            variant: 'destructive',
+            title: 'Gagal Memberi Atensi',
+            description: 'Terjadi kesalahan saat berkomunikasi dengan server.',
+        });
+        // Revert local state on error
+        setAttentionCases(prev => {
+            const newSet = new Set(prev);
+            if (isAdding) newSet.delete(caseId);
+            else newSet.add(caseId);
+            return newSet;
+        });
     }
-  }, [toast, attentionCases]);
+  }, [firestore, toast, attentionCases]);
+
 
   const stats = React.useMemo(() => {
     const cases = data || [];

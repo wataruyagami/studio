@@ -61,4 +61,5 @@ export type CriminalCase = {
   keterangan_penyidik?: string;
   unit: 'Pidum' | 'PPA' | 'Eksus' | 'Tipidter' | 'Tipidkor';
   reportedBy: SubmittedBy;
+  attentionGivenAt?: any; // Firestore Timestamp
 };
