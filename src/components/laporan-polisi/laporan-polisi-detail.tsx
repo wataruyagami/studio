@@ -57,20 +57,23 @@ const SubmitterInfo = ({ submitter }: { submitter: CriminalCase['reportedBy'] | 
 export function LaporanPolisiDetail({ caseData, data }: DetailProps) {
 
   if (caseData) {
+    const dateValue = caseData.tanggal_laporan as any;
+    const date = dateValue?.toDate ? dateValue.toDate() : new Date(dateValue);
+
     return (
         <div className="flex flex-col h-full">
-            <CardContent className="p-4 flex-1 space-y-4 overflow-y-auto">
+            <CardHeader className="p-4">
+                <CardTitle className="text-base flex items-center"><FileInput className="mr-2 h-4 w-4"/> Detail Laporan Perkara</CardTitle>
+            </CardHeader>
+            <CardContent className="p-4 pt-0 flex-1 space-y-4 overflow-y-auto">
                 <Card className="bg-muted/30">
-                     <CardHeader className="p-4 pb-2">
-                        <CardTitle className="text-base flex items-center"><FileInput className="mr-2 h-4 w-4"/> Detail Laporan</CardTitle>
-                    </CardHeader>
-                    <CardContent className="p-4 pt-2 space-y-3">
+                    <CardContent className="p-4 pt-4 space-y-3">
                          <DetailRow icon={Fingerprint} label="Nomor LP" value={caseData.nomor_laporan} valueClassName="font-semibold" />
                          <DetailRow icon={Info} label="Jenis Laporan" value={caseData.jenis_laporan} />
-                         <DetailRow icon={Calendar} label="Tanggal Laporan" value={new Date(caseData.tanggal_laporan).toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric' })} />
+                         <DetailRow icon={Calendar} label="Tanggal Laporan" value={date.toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric' })} />
                          <DetailRow icon={Gavel} label="Perkara" value={caseData.perkara} />
                          <DetailRow icon={Scale} label="Pasal" value={caseData.pasal || "-"} />
-                         <DetailRow icon={Briefcase} label="Status" value={<Badge variant={caseData.status_perkara === 'P21' ? 'default' : caseData.status_perkara === 'Lidik' || caseData.status_perkara === 'Sidik' ? 'outline' : 'destructive'} className={caseData.status_perkara === 'P21' ? 'bg-green-500' : ''}>{caseData.status_perkara}</Badge>} />
+                         <DetailRow icon={Briefcase} label="Status" value={<Badge variant={caseData.status_perkara === 'P21' ? 'default' : ['Lidik', 'Sidik'].includes(caseData.status_perkara) ? 'outline' : 'destructive'} className={cn(caseData.status_perkara === 'P21' ? 'bg-green-500 hover:bg-green-600' : '', caseData.status_perkara === 'Sidik' ? 'border-amber-500 text-amber-500' : '')}>{caseData.status_perkara}</Badge>} />
                     </CardContent>
                 </Card>
 

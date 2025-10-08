@@ -39,7 +39,7 @@ const StatsCard = ({ label, value }: { label: string, value: string }) => (
     </Card>
 );
 
-const SubmitterInfo = ({ submitter }: { submitter: User | undefined }) => {
+const SubmitterInfo = ({ submitter }: { submitter: SectorObject['submittedBy'] | undefined }) => {
     if (!submitter) {
         return null;
     }
@@ -51,7 +51,7 @@ const SubmitterInfo = ({ submitter }: { submitter: User | undefined }) => {
             <CardContent className="p-3 pt-0">
                 <div className="flex items-center space-x-3">
                     <Avatar className="h-9 w-9">
-                        <AvatarImage src={submitter.avatar} alt={submitter.name} />
+                        {/* <AvatarImage src={submitter.avatar} alt={submitter.name} /> */}
                         <AvatarFallback>{submitter.name.charAt(0)}</AvatarFallback>
                     </Avatar>
                     <div>
@@ -88,16 +88,14 @@ export function ObjectDetailPerkebunan({ object, data, hoveredObject }: ObjectDe
     return { mostCommonSubType, mostCommonLocation };
   }, [data]);
 
-  const submitter = useMemo(() => {
-    if (!displayObject) return undefined;
-    return users.find(u => u.email === displayObject.submittedBy);
-  }, [displayObject]);
-
 
   if (displayObject) {
     return (
         <div className="flex flex-col h-full">
-            <CardContent className="p-4 flex-1 space-y-4 overflow-y-auto">
+             <CardHeader>
+                <CardTitle className="text-base flex items-center"><Leaf className="mr-2 h-4 w-4"/> Detail Objek Perkebunan</CardTitle>
+            </CardHeader>
+            <CardContent className="p-4 pt-0 flex-1 space-y-4 overflow-y-auto">
                 {displayObject.imageUrl && (
                     <div className="relative aspect-video w-full rounded-lg overflow-hidden border">
                          <Image src={displayObject.imageUrl} alt={displayObject.name} layout="fill" objectFit="cover" data-ai-hint="plantation aerial" />
@@ -109,7 +107,7 @@ export function ObjectDetailPerkebunan({ object, data, hoveredObject }: ObjectDe
                          <DetailRow icon={Building} label="Nama Entitas" value={displayObject.name} valueClassName="font-semibold" />
                          <DetailRow icon={UserIcon} label="Pemilik" value={displayObject.owner} />
                          <DetailRow icon={BarChart2} label="Jenis Objek" value={displayObject.subType} />
-                         <DetailRow icon={Ruler} label="Luas" value={`${displayObject.area} Ha`} />
+                         <DetailRow icon={Ruler} label="Luas" value={`${displayObject.area || 0} Ha`} />
                     </CardContent>
                 </Card>
 
@@ -137,7 +135,7 @@ export function ObjectDetailPerkebunan({ object, data, hoveredObject }: ObjectDe
                 )}
             </CardContent>
             <div className="p-4 pt-0">
-                <SubmitterInfo submitter={submitter} />
+                <SubmitterInfo submitter={displayObject.submittedBy} />
             </div>
         </div>
     );

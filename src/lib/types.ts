@@ -15,6 +15,14 @@ export type User = {
   lastLogin?: Date;
 };
 
+export type SubmittedBy = {
+    uid: string;
+    name: string;
+    nrp: string;
+    pangkat: string;
+    unit: string;
+};
+
 export type SectorObject = {
   id: string;
   name: string;
@@ -29,12 +37,13 @@ export type SectorObject = {
   lastActivity: string;
   description?: string;
   imageUrl?: string;
-  submittedBy: string; // User's email
+  createdAt: any; // Firestore Timestamp
+  submittedBy: SubmittedBy;
 };
 
 export type CriminalCase = {
   id: string;
-  createdAt: Date;
+  createdAt: any; // Firestore Timestamp
   tanggal_laporan: Date;
   jenis_laporan: 'LP' | 'LAPDU' | 'Lainnya';
   nomor_laporan: string;
@@ -51,12 +60,5 @@ export type CriminalCase = {
   status_perkara: 'Lidik' | 'Sidik' | 'Henti Lidik' | 'Henti Sidik' | 'HAP 1' | 'HAP 2' | 'P21' | 'Lainnya';
   keterangan_penyidik?: string;
   unit: 'Pidum' | 'PPA' | 'Eksus' | 'Tipidter' | 'Tipidkor';
-  reportedBy: {
-      uid: string;
-      name: string;
-      nrp: string;
-      pangkat: string;
-  };
+  reportedBy: SubmittedBy;
 };
-
-    

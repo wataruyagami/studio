@@ -7,7 +7,7 @@ import { MapComponent } from "@/components/map";
 import { useCollection, useMemoFirebase } from "@/firebase";
 import { collection } from "firebase/firestore";
 import type { SectorObject, CriminalCase } from "@/lib/types";
-import { useMemo, useEffect } from "react";
+import { useMemo, useEffect, useState } from "react";
 import { useFirebase } from "@/firebase/provider";
 import { useUser } from "@/hooks/use-user";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -16,9 +16,15 @@ import { useRouter } from "next/navigation";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { formatDistanceToNow } from 'date-fns';
 import { id } from 'date-fns/locale';
+import { cn } from "@/lib/utils";
+import { ObjectDetail } from "@/components/pertambangan/object-detail";
+import { ObjectDetailPerkebunan } from "@/components/perkebunan/object-detail-perkebunan";
+import { LaporanPolisiDetail } from "@/components/laporan-polisi/laporan-polisi-detail";
+
 
 function AdminDashboard() {
   const { firestore } = useFirebase();
+  const [selectedItem, setSelectedItem] = useState<any | null>(null);
 
   const miningQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -56,30 +62,66 @@ function AdminDashboard() {
 
   const combinedRecentData = useMemo(() => {
     const miningData = (minings || []).map(item => ({
-      id: item.id,
-      name: item.name,
-      type: 'Pertambangan',
+      ...item,
+      itemType: 'Pertambangan',
       date: item.createdAt,
     }));
     const plantationData = (plantations || []).map(item => ({
-      id: item.id,
-      name: item.name,
-      type: 'Perkebunan',
+      ...item,
+      itemType: 'Perkebunan',
       date: item.createdAt,
     }));
     const caseData = (criminalCases || []).map(item => ({
-      id: item.id,
+      ...item,
       name: item.nomor_laporan,
-      type: 'Perkara',
+      itemType: 'Perkara',
       date: item.createdAt,
     }));
 
     return [...miningData, ...plantationData, ...caseData]
         .sort((a, b) => (b.date?.toDate()?.getTime() || 0) - (a.date?.toDate()?.getTime() || 0))
-        .slice(0, 20); // show latest 20 items
+        .slice(0, 20); 
   }, [minings, plantations, criminalCases]);
 
   const isLoading = isLoadingMinings || isLoadingPlantations || isLoadingCases;
+
+  const handleItemClick = (item: any) => {
+    if (selectedItem && selectedItem.id === item.id) {
+        setSelectedItem(null); // Deselect if the same item is clicked again
+    } else {
+        setSelectedItem(item);
+    }
+  };
+  
+  const renderDetailView = () => {
+    if (!selectedItem) {
+      return (
+        <>
+            <CardHeader className="pb-2">
+                <CardTitle className="text-base flex items-center gap-2">
+                    <FileText className="h-4 w-4" />
+                    Detail Objek
+                </CardTitle>
+            </CardHeader>
+            <CardContent className="flex-1 flex flex-col items-center justify-center text-center p-8">
+              <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
+              <p className="text-sm text-muted-foreground">Pilih item dari "Aktivitas Terbaru" untuk melihat detailnya.</p>
+            </CardContent>
+        </>
+      );
+    }
+
+    switch (selectedItem.itemType) {
+      case 'Pertambangan':
+        return <ObjectDetail object={selectedItem} data={minings || []} hoveredObject={null} />;
+      case 'Perkebunan':
+        return <ObjectDetailPerkebunan object={selectedItem} data={plantations || []} hoveredObject={null} />;
+      case 'Perkara':
+        return <LaporanPolisiDetail caseData={selectedItem} data={criminalCases || []} />;
+      default:
+        return null;
+    }
+  };
 
   return (
     <div className="flex flex-col h-full space-y-4 p-4 md:p-6">
@@ -129,7 +171,7 @@ function AdminDashboard() {
           </CardContent>
         </Card>
       </div>
-      <div className="grid lg:grid-cols-4 gap-4 flex-[5]">
+      <div className="grid lg:grid-cols-4 gap-4 flex-[5] overflow-hidden">
         <Card className="lg:col-span-1 flex flex-col overflow-hidden">
           <CardHeader className="pb-2">
             <CardTitle className="text-base flex items-center gap-2">
@@ -146,15 +188,20 @@ function AdminDashboard() {
                 ) : (
                     <div className="space-y-1 p-2">
                         {combinedRecentData.map(item => {
-                            const Icon = item.type === 'Pertambangan' ? Landmark : item.type === 'Perkebunan' ? GanttChartSquare : ShieldHalf;
+                            const Icon = item.itemType === 'Pertambangan' ? Landmark : item.itemType === 'Perkebunan' ? GanttChartSquare : ShieldHalf;
                             const date = item.date?.toDate();
+                            const isSelected = selectedItem?.id === item.id;
                             return (
-                                <div key={item.id} className="flex items-center p-2 rounded-md hover:bg-muted/50">
-                                    <Icon className="h-5 w-5 mr-3 flex-shrink-0 text-accent" />
+                                <div 
+                                    key={item.id} 
+                                    className={cn("flex items-center p-2 rounded-md hover:bg-muted/50 cursor-pointer", isSelected && "bg-accent text-accent-foreground")}
+                                    onClick={() => handleItemClick(item)}
+                                >
+                                    <Icon className="h-5 w-5 mr-3 flex-shrink-0" />
                                     <div className="flex-1 overflow-hidden">
                                         <p className="text-sm font-medium truncate">{item.name}</p>
-                                        <p className="text-xs text-muted-foreground">
-                                            {item.type} &middot; {date ? formatDistanceToNow(date, { addSuffix: true, locale: id }) : 'Baru saja'}
+                                        <p className={cn("text-xs", isSelected ? "text-accent-foreground/80" : "text-muted-foreground")}>
+                                            {item.itemType} &middot; {date ? formatDistanceToNow(date, { addSuffix: true, locale: id }) : 'Baru saja'}
                                         </p>
                                     </div>
                                 </div>
@@ -166,18 +213,24 @@ function AdminDashboard() {
           </CardContent>
         </Card>
         <div className="lg:col-span-2">
-            <MapComponent />
+            <MapComponent 
+              markers={(minings || []).concat(plantations || []).map(d => ({
+                  lat: d.latitude,
+                  lng: d.longitude,
+                  id: d.id,
+                  name: d.name,
+                  subType: d.subType,
+              }))}
+              selectedMarkerId={selectedItem?.id}
+              onMarkerClick={(id) => handleItemClick(combinedRecentData.find(item => item.id === id))}
+              center={selectedItem?.latitude && selectedItem?.longitude ? { lat: selectedItem.latitude, lng: selectedItem.longitude } : undefined}
+              zoom={selectedItem ? 14 : undefined}
+            />
         </div>
-        <Card className="lg:col-span-1 flex flex-col">
-            <CardHeader className="pb-2">
-                <CardTitle className="text-base flex items-center gap-2">
-                    <FileText className="h-4 w-4" />
-                    Detail Objek
-                </CardTitle>
-            </CardHeader>
-            <CardContent className="flex-1 text-sm text-muted-foreground">
-                <p>Pilih salah satu item dari daftar di sebelah kiri untuk melihat detail lengkapnya di sini.</p>
-            </CardContent>
+        <Card className="lg:col-span-1 flex flex-col overflow-hidden">
+          <ScrollArea className="h-full w-full">
+            {renderDetailView()}
+          </ScrollArea>
         </Card>
       </div>
     </div>
