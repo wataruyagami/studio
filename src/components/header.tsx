@@ -260,7 +260,7 @@ export function Header() {
                       <span>Laporan Perkara</span>
                     </DropdownMenuItem>
                     {user?.role === 'Admin' && (
-                      <DropdownMenuItem onClick={() => router.push('/users/new')}>
+                      <DropdownMenuItem onClick={() => router.push('/users')}>
                         <Users className="mr-2" />
                         <span>Manajemen Pengguna</span>
                       </DropdownMenuItem>
