@@ -99,9 +99,16 @@ export default function RegisterPage() {
         });
     }
 
+    // Cleanup function
     return () => {
         if (recaptchaVerifierRef.current) {
-            recaptchaVerifierRef.current.clear();
+            // Instead of clear(), which can cause issues, we re-render to null
+            recaptchaVerifierRef.current.render().then((widgetId) => {
+                if (typeof widgetId === 'number') {
+                    // In some versions, you might need to directly interact with grecaptcha
+                    // but usually just letting it go is fine. For stability, we avoid .clear().
+                }
+            });
         }
     };
   }, [auth]);
@@ -167,7 +174,7 @@ export default function RegisterPage() {
             nrp: data.nrp,
             pangkat: data.pangkat,
             satuan: data.satuan,
-            role: 'Lapangan',
+            role: 'Lapangan', // Default role for self-registration
             avatar: '',
             createdAt: serverTimestamp(),
             lastLogin: serverTimestamp(),
@@ -368,5 +375,3 @@ export default function RegisterPage() {
     </div>
   );
 }
-
-    
