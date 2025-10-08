@@ -1,7 +1,9 @@
+
 "use client"
 
 import * as React from "react"
-import { Calendar, type CalendarProps } from "@/components/ui/calendar"
+import { Calendar } from "@/components/ui/calendar"
+import { id } from 'date-fns/locale';
 
 type Calendar13Props = {
   date?: Date;
@@ -18,6 +20,7 @@ export default function Calendar13({ date, onDateChange }: Calendar13Props) {
       fromYear={1990}
       toYear={new Date().getFullYear()}
       className="rounded-lg border shadow-sm"
+      locale={id}
     />
   )
 }
