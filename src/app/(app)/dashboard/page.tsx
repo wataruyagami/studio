@@ -7,11 +7,12 @@ import { MapComponent } from "@/components/map";
 import { useCollection, useMemoFirebase } from "@/firebase";
 import { collection } from "firebase/firestore";
 import type { SectorObject, CriminalCase } from "@/lib/types";
-import { useMemo } from "react";
+import { useMemo, useEffect } from "react";
 import { useFirebase } from "@/firebase/provider";
 import { useUser } from "@/hooks/use-user";
 import { Skeleton } from "@/components/ui/skeleton";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 function AdminDashboard() {
   const { firestore } = useFirebase();
@@ -174,6 +175,13 @@ function LapanganDashboard() {
 
 export default function DashboardPage() {
   const { user, isUserLoading } = useUser();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!isUserLoading && user?.role === 'Staf') {
+      router.replace('/staf');
+    }
+  }, [user, isUserLoading, router]);
 
   if (isUserLoading) {
     return (
@@ -193,7 +201,9 @@ export default function DashboardPage() {
     return <LapanganDashboard />;
   }
 
+  if (user?.role === 'Staf') {
+    return null; // or a loading spinner, as redirect is in progress
+  }
+
   return <AdminDashboard />;
 }
-
-    

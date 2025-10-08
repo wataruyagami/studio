@@ -84,10 +84,12 @@ export function Header() {
   };
 
   const isLapangan = user?.role === 'Lapangan';
+  const isStaf = user?.role === 'Staf';
+  const showFullHeader = !isLapangan && !isStaf;
 
   return (
     <header className="sticky top-0 z-10 flex h-16 items-center border-b-2 bg-card px-4 md:px-6">
-      <div className={cn("flex items-center", isLapangan ? "w-full" : "w-1/4")}>
+      <div className={cn("flex items-center", !showFullHeader ? "w-full" : "w-1/4")}>
         <div className="flex items-center gap-2">
           <AppLogo className="h-10 w-10" />
           <h1 className="hidden md:block text-lg font-semibold font-headline text-foreground">
@@ -96,7 +98,7 @@ export function Header() {
         </div>
       </div>
 
-      {!isLapangan && (
+      {showFullHeader && (
         <nav className="flex w-1/2 justify-center items-center space-x-2">
             {navItems.map((item) => (
               <Link
@@ -115,7 +117,7 @@ export function Header() {
         </nav>
       )}
 
-      <div className={cn("flex items-center justify-end gap-2", isLapangan ? "w-auto" : "w-1/4")}>
+      <div className={cn("flex items-center justify-end gap-2", !showFullHeader ? "w-auto" : "w-1/4")}>
         {!isLapangan && (
           <>
             <Button variant="ghost" size="icon" onClick={handleNotificationClick} className="relative">
@@ -125,32 +127,35 @@ export function Header() {
               )}
               <span className="sr-only">Notifications</span>
             </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon">
-                  <PlusCircle />
-                  <span className="sr-only">New Entry</span>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuLabel>Buat Entri Baru</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => router.push('/pertambangan/new')}>
-                  <Landmark className="mr-2" />
-                  <span>Objek Pertambangan</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => router.push('/perkebunan/new')}>
-                  <GanttChartSquare className="mr-2" />
-                  <span>Objek Perkebunan</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => router.push('/laporan-polisi/new')}
-                >
-                  <ShieldHalf className="mr-2" />
-                  <span>Laporan Perkara</span>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            
+            {showFullHeader && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon">
+                    <PlusCircle />
+                    <span className="sr-only">New Entry</span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuLabel>Buat Entri Baru</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => router.push('/pertambangan/new')}>
+                    <Landmark className="mr-2" />
+                    <span>Objek Pertambangan</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => router.push('/perkebunan/new')}>
+                    <GanttChartSquare className="mr-2" />
+                    <span>Objek Perkebunan</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => router.push('/laporan-polisi/new')}
+                  >
+                    <ShieldHalf className="mr-2" />
+                    <span>Laporan Perkara</span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           </>
         )}
         <UserNav />
