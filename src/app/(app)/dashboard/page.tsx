@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,8 +9,11 @@ import { collection } from "firebase/firestore";
 import type { SectorObject, CriminalCase } from "@/lib/types";
 import { useMemo } from "react";
 import { useFirebase } from "@/firebase/provider";
+import { useUser } from "@/hooks/use-user";
+import { Skeleton } from "@/components/ui/skeleton";
+import Link from "next/link";
 
-export default function DashboardPage() {
+function AdminDashboard() {
   const { firestore } = useFirebase();
 
   const miningQuery = useMemoFirebase(() => {
@@ -126,3 +130,70 @@ export default function DashboardPage() {
     </div>
   );
 }
+
+function LapanganDashboard() {
+  const { user } = useUser();
+
+  return (
+    <div className="flex flex-col items-center justify-center h-full p-4 md:p-6 bg-background">
+      <div className="text-center mb-12">
+        <h1 className="text-3xl font-bold font-headline tracking-tight">
+          Selamat Datang, {user?.name}
+        </h1>
+        <p className="text-muted-foreground mt-2">
+          Pilih sektor untuk memulai pendataan di lapangan.
+        </p>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-8 w-full max-w-4xl">
+        <Link href="/pertambangan/new">
+          <Card className="hover:bg-muted/50 hover:border-accent transition-all duration-300 transform hover:-translate-y-1 cursor-pointer">
+            <CardContent className="flex flex-col items-center justify-center p-10 aspect-square">
+              <Landmark className="w-20 h-20 mb-4 text-accent" />
+              <h2 className="text-xl font-semibold text-center">Input Data Pertambangan</h2>
+              <p className="text-sm text-muted-foreground text-center mt-1">
+                Tambah data objek baru di sektor pertambangan.
+              </p>
+            </CardContent>
+          </Card>
+        </Link>
+        <Link href="/perkebunan/new">
+          <Card className="hover:bg-muted/50 hover:border-accent transition-all duration-300 transform hover:-translate-y-1 cursor-pointer">
+            <CardContent className="flex flex-col items-center justify-center p-10 aspect-square">
+              <GanttChartSquare className="w-20 h-20 mb-4 text-accent" />
+              <h2 className="text-xl font-semibold text-center">Input Data Perkebunan</h2>
+              <p className="text-sm text-muted-foreground text-center mt-1">
+                Tambah data objek baru di sektor perkebunan.
+              </p>
+            </CardContent>
+          </Card>
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+export default function DashboardPage() {
+  const { user, isUserLoading } = useUser();
+
+  if (isUserLoading) {
+    return (
+      <div className="space-y-4 p-6">
+        <div className="grid gap-4 md:grid-cols-4">
+          <Skeleton className="h-24" />
+          <Skeleton className="h-24" />
+          <Skeleton className="h-24" />
+          <Skeleton className="h-24" />
+        </div>
+        <Skeleton className="h-[60vh]" />
+      </div>
+    );
+  }
+
+  if (user?.role === 'Lapangan') {
+    return <LapanganDashboard />;
+  }
+
+  return <AdminDashboard />;
+}
+
+    
