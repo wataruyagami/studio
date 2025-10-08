@@ -66,6 +66,8 @@ export default function UsersPage() {
             operation: 'list',
           });
           errorEmitter.emit('permission-error', contextualError);
+          // We let the listener throw the error, but also set a local message
+          setError("Anda tidak memiliki izin untuk melihat daftar pengguna.");
         } else {
           console.error("Error fetching users:", err);
           setError("Gagal memuat data pengguna. Silakan coba lagi.");
