@@ -41,7 +41,10 @@ export default function LaporanPolisiPage() {
     if (!firestore) return;
     const caseDocRef = doc(firestore, 'criminal_cases', caseId);
     try {
-      await updateDoc(caseDocRef, { status_perkara: newStatus });
+      await updateDoc(caseDocRef, { 
+        status_perkara: newStatus,
+        statusUpdatedAt: serverTimestamp(),
+      });
       toast({
         title: 'Status Diperbarui',
         description: `Status perkara telah diubah menjadi "${newStatus}".`,

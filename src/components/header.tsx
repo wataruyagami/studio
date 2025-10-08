@@ -11,6 +11,7 @@ import {
   Users,
   CheckCheck,
   AlertTriangle,
+  RefreshCcw,
 } from 'lucide-react';
 import { AppLogo } from '@/components/icons';
 import { UserNav } from '@/components/user-nav';
@@ -40,7 +41,7 @@ interface Notification {
     title: string;
     subtitle: string;
     timestamp: any;
-    type: 'new_case' | 'attention';
+    type: 'attention' | 'status_change';
 }
 
 const navItems = [
@@ -59,57 +60,36 @@ export function Header() {
   const [notificationCount, setNotificationCount] = useState(0);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const lastNotifCheck = useRef<Timestamp | null>(null);
-
-  // --- Listener for NEW CASES ---
-  const newCasesQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    let q = query(
-      collection(firestore, 'criminal_cases'),
-      orderBy('createdAt', 'desc'),
-      limit(5)
-    );
-    if (lastNotifCheck.current) {
-        q = query(q, where('createdAt', '>', lastNotifCheck.current));
-    }
-    return q;
-  }, [firestore]);
-
-  const { data: newCases } = useCollection<CriminalCase>(newCasesQuery);
+  const [isUnitDialogOpen, setIsUnitDialogOpen] = useState(false);
 
   // --- Listener for ATTENTION CASES ---
   const attentionCasesQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    let q = query(
+    if (!firestore || !lastNotifCheck.current) return null;
+    return query(
         collection(firestore, 'criminal_cases'),
+        where('attentionGivenAt', '>', lastNotifCheck.current),
         orderBy('attentionGivenAt', 'desc'),
         limit(5)
     );
-     if (lastNotifCheck.current) {
-        q = query(q, where('attentionGivenAt', '>', lastNotifCheck.current));
-    }
-    return q;
-  }, [firestore]);
+  }, [firestore, lastNotifCheck.current]);
 
   const { data: attentionCases } = useCollection<CriminalCase>(attentionCasesQuery);
 
-  useEffect(() => {
-    if (newCases) {
-      const filteredNewCases = newCases.filter(c => c.reportedBy?.uid !== user?.uid);
-      if (filteredNewCases.length > 0) {
-        const newNotifications: Notification[] = filteredNewCases.map(c => ({
-            id: c.id,
-            title: `LP Baru: ${c.perkara}`,
-            subtitle: `No: ${c.nomor_laporan}`,
-            timestamp: c.createdAt,
-            type: 'new_case',
-        }));
-        
-        setNotifications(prev => [...newNotifications, ...prev].slice(0, 10));
-        setNotificationCount(prev => prev + newNotifications.length);
-      }
-    }
-  }, [newCases, user?.uid]);
+  // --- Listener for STATUS UPDATES ---
+  const statusUpdateQuery = useMemoFirebase(() => {
+      if (!firestore || !lastNotifCheck.current) return null;
+      return query(
+          collection(firestore, 'criminal_cases'),
+          where('statusUpdatedAt', '>', lastNotifCheck.current),
+          orderBy('statusUpdatedAt', 'desc'),
+          limit(5)
+      );
+  }, [firestore, lastNotifCheck.current]);
   
+  const { data: statusUpdateCases } = useCollection<CriminalCase>(statusUpdateQuery);
+
+
+  // Effect for Attention Notifications
   useEffect(() => {
     if (attentionCases) {
        const newAttentionNotifications: Notification[] = attentionCases.map(c => ({
@@ -120,10 +100,30 @@ export function Header() {
             type: 'attention',
         }));
         
-        setNotifications(prev => [...newAttentionNotifications, ...prev].slice(0, 10));
-        setNotificationCount(prev => prev + newAttentionNotifications.length);
+        if (newAttentionNotifications.length > 0) {
+            setNotifications(prev => [...newAttentionNotifications, ...prev].slice(0, 10));
+            setNotificationCount(prev => prev + newAttentionNotifications.length);
+        }
     }
   }, [attentionCases]);
+
+  // Effect for Status Change Notifications
+  useEffect(() => {
+    if (statusUpdateCases) {
+      const newStatusNotifications: Notification[] = statusUpdateCases.map(c => ({
+        id: `${c.id}-status`,
+        title: `Status Diubah: ${c.perkara}`,
+        subtitle: `Menjadi: ${c.status_perkara}`,
+        timestamp: c.statusUpdatedAt,
+        type: 'status_change',
+      }));
+
+      if (newStatusNotifications.length > 0) {
+        setNotifications(prev => [...newStatusNotifications, ...prev].slice(0, 10));
+        setNotificationCount(prev => prev + newStatusNotifications.length);
+      }
+    }
+  }, [statusUpdateCases]);
 
   useEffect(() => {
     // Set initial timestamp on mount to avoid fetching old notifications
@@ -134,7 +134,10 @@ export function Header() {
 
 
   const handleNotificationClick = () => {
-    setNotificationCount(0);
+    // Reset count when dropdown is opened
+    if (notificationCount > 0) {
+      setNotificationCount(0);
+    }
   };
   
   const handleMarkAllAsRead = (e: React.MouseEvent) => {
@@ -181,9 +184,9 @@ export function Header() {
         <div className={cn("flex items-center justify-end gap-2", !showFullHeader ? "w-auto" : "w-1/4")}>
           {!isLapangan && (
             <>
-              <DropdownMenu>
+              <DropdownMenu onOpenChange={(open) => open && handleNotificationClick()}>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" onClick={handleNotificationClick} className="relative">
+                  <Button variant="ghost" size="icon" className="relative">
                     <Bell />
                     {notificationCount > 0 && (
                       <span className="absolute top-1.5 right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-xs text-white">
@@ -202,9 +205,9 @@ export function Header() {
                         <DropdownMenuItem key={notif.id} onSelect={() => router.push('/laporan-polisi')}>
                           <div className="flex items-start gap-3">
                              {notif.type === 'attention' ? (
-                                <AlertTriangle className="h-4 w-4 text-destructive mt-1" />
+                                <AlertTriangle className="h-4 w-4 text-destructive mt-1 flex-shrink-0" />
                              ) : (
-                                <ShieldHalf className="h-4 w-4 text-muted-foreground mt-1" />
+                                <RefreshCcw className="h-4 w-4 text-muted-foreground mt-1 flex-shrink-0" />
                              )}
                              <div className="flex flex-col">
                                <p className="text-sm font-medium">{notif.title}</p>
