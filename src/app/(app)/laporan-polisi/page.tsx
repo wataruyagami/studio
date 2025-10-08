@@ -187,8 +187,7 @@ export default function LaporanPolisiPage() {
                   { columnId: "status_perkara", title: "Filter by Status" },
                   { columnId: "unit", title: "Filter by Unit" }
                 ],
-                onAddButtonClick: () => setIsUnitDialogOpen(true),
-                addLabel: "Tambah Laporan",
+                onAddButtonClick: () => setIsUnitDialogOpen(true)
               }}
               onRowClick={handleRowClick}
               selectedRowId={selectedCase?.id}
