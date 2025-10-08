@@ -1,180 +1,117 @@
 /**
- * @fileoverview Firestore Security Rules for the application.
- *
- * Core Philosophy:
- * This ruleset prioritizes security by enforcing strict access control based on
- * user identity and explicit data relationships. It leverages path-based
- * ownership for user-specific data and public read access with owner-only
- * writes for shared resources. The rules are designed to prevent unauthorized
- * data access and modification.
- *
- * Data Structure:
- * - /users/{userId}: Stores user profile information; access is restricted to
- *   the user themselves.
- * - /minings/{miningId}: Stores information about mining sectors; publicly
- *   readable, but only authenticated users can create, update, or delete.
- * - /plantations/{plantationId}: Stores information about plantation sectors;
- *   publicly readable, but only authenticated users can create, update, or
- *   delete.
- * - /criminal_cases/{criminalCaseId}: Stores information about criminal cases;
- *   publicly readable, but only authenticated users can create, update, or
- *   delete.
- * - /roles_admin/{userId}: Stores admin role assignments; existence indicates
- *   admin status, and only admins can create, update, or delete.
- *
- * Key Security Decisions:
- * - Public Read Access: Mining, Plantation, and CriminalCase data are
- *   publicly readable to allow for open consumption.
- * - Authenticated Write Access: Only authenticated users can create, update, or
- *   delete Mining, Plantation, and CriminalCase documents.
- * - User Ownership: Strict ownership is enforced for user profiles under
- *   /users/{userId}.
- * - Admin Roles: Admin roles are managed in /roles_admin/{userId}, with document
- *   existence granting admin privileges.
- *
- * Denormalization for Authorization:
- * No denormalization is required in this ruleset.
- *
- * Structural Segregation:
- * User-specific data is stored under /users/{userId} to ensure privacy.
+ * @description This ruleset enforces a combination of public read access for sector data (mining, plantation),
+ *              owner-only access for user profiles, and authenticated-user-only write access to cases and admin roles.
+ *              It prioritizes ease of prototyping and iteration.
+ * @dataStructure
+ *  - /users/{userId}: User profile information, accessible only by the user.
+ *  - /minings/{miningId}: Information about mining sectors, publicly readable.
+ *  - /plantations/{plantationId}: Information about plantation sectors, publicly readable.
+ *  - /criminal_cases/{criminalCaseId}: Information about criminal cases, writeable only by authenticated users
+ *  - /roles_admin/{userId}: Indicates admin status for a user, writeable only by authenticated users
+ * @keySecurityDecisions
+ *  - Public read access is enabled for `/minings` and `/plantations` to facilitate open data consumption.
+ *  - Listing of documents in `/users` and `/roles_admin` is disallowed, enforcing privacy and preventing enumeration.
+ *  - The rules do NOT enforce strict schema validation during this prototyping phase.
+ * @denormalizationForAuthorization
+ *  - The `CriminalCase` documents can denormalize relevant fields from `Mining` or `Plantation` documents
+ *    to enable authorization checks without requiring extra reads.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Manages user profile data, ensuring only the user can access it.
+     * @description Grants owner-only access to user profile data.
      * @path /users/{userId}
-     * @allow (create) User with ID 'user123' creates their own profile.
-     *   request.auth.uid == 'user123'
-     * @allow (get) User with ID 'user123' retrieves their own profile.
-     *   request.auth.uid == 'user123'
-     * @deny (create) User with ID 'user456' tries to create a profile for 'user123'.
-     *   request.auth.uid != 'user123'
-     * @deny (update) User with ID 'user456' tries to update the profile of 'user123'.
-     *   request.auth.uid != 'user123'
-     * @deny (delete) User with ID 'user456' tries to delete the profile of 'user123'.
-     *   request.auth.uid != 'user123'
-     * @principle Enforces document ownership for writes.
+     * @allow (create) User with ID 'user123' creates their profile document.
+     * @allow (get, update, delete) User with ID 'user123' reads, updates, or deletes their profile document.
+     * @deny (create, update, delete) User with ID 'user456' attempts to create, update, or delete the 'user123' profile document.
+     * @deny (list) Any user attempts to list all user documents.
+     * @principle Enforces document ownership for all operations.
      */
     match /users/{userId} {
+      // Check if the user is signed in
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      // Check if the requested user id is the same as the signed in user id
       function isOwner(userId) {
         return request.auth.uid == userId;
       }
+
       allow get: if isOwner(userId);
       allow list: if false;
-      allow create: if isOwner(userId);
-      allow update: if isOwner(userId);
-      allow delete: if isOwner(userId);
+      allow create: if isSignedIn() && isOwner(userId);
+      allow update: if isSignedIn() && isOwner(userId);
+      allow delete: if isSignedIn() && isOwner(userId);
     }
 
     /**
-     * @description Manages mining sector data, allowing public read access but requiring authentication for writes.
+     * @description Allows public read access to mining sector data and authenticated-user-only writes.
      * @path /minings/{miningId}
-     * @allow (get) Any user can read mining data.
-     *   true
-     * @allow (list) Any user can list mining data.
-     *   true
-     * @allow (create) Authenticated user creates mining data.
-     *   request.auth != null
-     * @deny (create) Unauthenticated user tries to create mining data.
-     *   request.auth == null
-     * @deny (update) Unauthenticated user tries to update mining data.
-     *   request.auth == null
-     * @deny (delete) Unauthenticated user tries to delete mining data.
-     *   request.auth == null
-     * @principle Allows public read access with owner-only writes.
+     * @allow (get, list) Any user can read mining sector data.
+     * @allow (create, update, delete) Authenticated users can create, update, or delete mining sector data.
+     * @deny (create, update, delete) Unauthenticated users cannot create, update, or delete mining sector data.
+     * @principle Allows public read access with authenticated write access.
      */
     match /minings/{miningId} {
       function isSignedIn() {
         return request.auth != null;
       }
-      allow get: if true;
-      allow list: if true;
-      allow create: if isSignedIn();
-      allow update: if isSignedIn();
-      allow delete: if isSignedIn();
+      allow get, list: if true;
+      allow create, update, delete: if isSignedIn();
     }
 
     /**
-     * @description Manages plantation sector data, allowing public read access but requiring authentication for writes.
+     * @description Allows public read access to plantation sector data and authenticated-user-only writes.
      * @path /plantations/{plantationId}
-     * @allow (get) Any user can read plantation data.
-     *   true
-     * @allow (list) Any user can list plantation data.
-     *   true
-     * @allow (create) Authenticated user creates plantation data.
-     *   request.auth != null
-     * @deny (create) Unauthenticated user tries to create plantation data.
-     *   request.auth == null
-     * @deny (update) Unauthenticated user tries to update plantation data.
-     *   request.auth == null
-     * @deny (delete) Unauthenticated user tries to delete plantation data.
-     *   request.auth == null
-     * @principle Allows public read access with owner-only writes.
+     * @allow (get, list) Any user can read plantation sector data.
+     * @allow (create, update, delete) Authenticated users can create, update, or delete plantation sector data.
+     * @deny (create, update, delete) Unauthenticated users cannot create, update, or delete plantation sector data.
+     * @principle Allows public read access with authenticated write access.
      */
     match /plantations/{plantationId} {
       function isSignedIn() {
         return request.auth != null;
       }
-      allow get: if true;
-      allow list: if true;
-      allow create: if isSignedIn();
-      allow update: if isSignedIn();
-      allow delete: if isSignedIn();
+      allow get, list: if true;
+      allow create, update, delete: if isSignedIn();
     }
 
     /**
-     * @description Manages criminal case data, allowing public read access but requiring authentication for writes.
+     * @description Allows authenticated users to manage criminal case data.
      * @path /criminal_cases/{criminalCaseId}
-     * @allow (get) Any user can read criminal case data.
-     *   true
-     * @allow (list) Any user can list criminal case data.
-     *   true
-     * @allow (create) Authenticated user creates criminal case data.
-     *   request.auth != null
-     * @deny (create) Unauthenticated user tries to create criminal case data.
-     *   request.auth == null
-     * @deny (update) Unauthenticated user tries to update criminal case data.
-     *   request.auth == null
-     * @deny (delete) Unauthenticated user tries to delete criminal case data.
-     *   request.auth == null
-     * @principle Allows public read access with owner-only writes.
+     * @allow (create, update, delete) Authenticated users can create, update, or delete criminal case data.
+     * @allow (get, list) Any authenticated user can read and list the criminal cases.
+     * @deny (create, update, delete) Unauthenticated users cannot create, update, or delete criminal case data.
+     * @principle Requires authentication for all operations.
      */
     match /criminal_cases/{criminalCaseId} {
       function isSignedIn() {
         return request.auth != null;
       }
-      allow get: if true;
-      allow list: if true;
-      allow create: if isSignedIn();
-      allow update: if isSignedIn();
-      allow delete: if isSignedIn();
+
+      allow get, list: if isSignedIn();
+      allow create, update, delete: if isSignedIn();
     }
-     /**
-      * @description Manages admin role assignments, restricting access to authenticated users.
-      * @path /roles_admin/{userId}
-      * @allow (create) Authenticated user creates admin role assignment.
-      *   request.auth != null
-      * @allow (get) Authenticated user gets admin role assignment.
-      *    request.auth != null
-      * @deny (create) Unauthenticated user tries to create admin role assignment.
-      *   request.auth == null
-      * @deny (update) Unauthenticated user tries to update admin role assignment.
-      *   request.auth == null
-      * @deny (delete) Unauthenticated user tries to delete admin role assignment.
-      *   request.auth == null
-      *
-      */
+
+        /**
+         * @description Allows authenticated users to manage admin roles.
+         * @path /roles_admin/{userId}
+         * @allow (create, update, delete) Authenticated users can create, update, or delete admin roles.
+         * @allow (get) Any authenticated user can read an admin role.
+         * @deny (list) No users can list admin roles.
+         * @deny (create, update, delete) Unauthenticated users cannot create, update, or delete admin roles.
+         * @principle Requires authentication for all operations.
+         */
     match /roles_admin/{userId} {
-       function isSignedIn() {
+      function isSignedIn() {
         return request.auth != null;
       }
       allow get: if isSignedIn();
       allow list: if false;
-      allow create: if isSignedIn();
-      allow update: if isSignedIn();
-      allow delete: if isSignedIn();
+      allow create, update, delete: if isSignedIn();
     }
   }
 }
