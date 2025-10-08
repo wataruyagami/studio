@@ -57,22 +57,28 @@ export default function LaporanPolisiPage() {
   }, [firestore, toast]);
 
   const handleGiveAttention = useCallback((caseId: string, caseNumber: string) => {
+    const isAdding = !attentionCases.has(caseId);
+    
     setAttentionCases(prev => {
         const newSet = new Set(prev);
         if (newSet.has(caseId)) {
             newSet.delete(caseId);
-             (() => toast({ title: 'Atensi Dihapus', description: `Atensi untuk perkara ${caseNumber} telah dihapus.` }))();
         } else {
             newSet.add(caseId);
-            (() => toast({
-                variant: 'destructive',
-                title: 'Perkara Diberi Atensi',
-                description: `Perkara dengan nomor ${caseNumber} telah ditandai.`,
-              }))();
         }
         return newSet;
     });
-  }, [toast]);
+
+    if (isAdding) {
+      toast({
+        variant: 'destructive',
+        title: 'Perkara Diberi Atensi',
+        description: `Perkara dengan nomor ${caseNumber} telah ditandai.`,
+      });
+    } else {
+      toast({ title: 'Atensi Dihapus', description: `Atensi untuk perkara ${caseNumber} telah dihapus.` });
+    }
+  }, [toast, attentionCases]);
 
   const stats = React.useMemo(() => {
     const cases = data || [];
@@ -167,6 +173,7 @@ export default function LaporanPolisiPage() {
                   { columnId: "status_perkara", title: "Filter by Status" },
                   { columnId: "unit", title: "Filter by Unit" }
                 ],
+                onAddButtonClick: () => setIsUnitDialogOpen(true),
               }}
               onRowClick={handleRowClick}
               selectedRowId={selectedCase?.id}
