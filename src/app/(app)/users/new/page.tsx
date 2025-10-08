@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -32,8 +33,6 @@ import { setDoc, doc, serverTimestamp } from 'firebase/firestore';
 import { FirebaseError } from 'firebase/app';
 import { cn } from '@/lib/utils';
 import { useState, useEffect } from 'react';
-import { FirestorePermissionError } from '@/firebase/errors';
-import { errorEmitter } from '@/firebase/error-emitter';
 
 const userSchema = z.object({
   name: z.string().min(1, 'Nama lengkap harus diisi'),
@@ -133,34 +132,12 @@ export default function NewUserPage() {
                 createdAt: serverTimestamp(),
             };
 
-            setDoc(userDocRef, payload)
-                .then(() => {
-                    toast({
-                        title: 'Pengguna Dibuat',
-                        description: `Akun untuk ${data.name} berhasil dibuat.`,
-                    });
-                    router.push('/users');
-                })
-                .catch((error) => {
-                    console.error("Error creating user profile in Firestore: ", error);
-                     if (error instanceof FirebaseError && error.code.includes('permission-denied')) {
-                        const permissionError = new FirestorePermissionError({
-                            path: userDocRef.path,
-                            operation: 'create',
-                            requestResourceData: payload,
-                        });
-                        errorEmitter.emit('permission-error', permissionError);
-                    } else {
-                        toast({
-                            variant: "destructive",
-                            title: "Gagal Menyimpan Profil",
-                            description: error.message || "Terjadi kesalahan saat menyimpan profil pengguna.",
-                        });
-                    }
-                })
-                .finally(() => {
-                    setIsSubmitting(false);
-                });
+            await setDoc(userDocRef, payload);
+            toast({
+                title: 'Pengguna Dibuat',
+                description: `Akun untuk ${data.name} berhasil dibuat.`,
+            });
+            router.push('/users');
 
         } catch (error) {
             console.error("Error creating user: ", error);
@@ -168,7 +145,10 @@ export default function NewUserPage() {
             if (error instanceof FirebaseError) {
                 if (error.code === 'auth/email-already-in-use') {
                     description = "Alamat email ini sudah digunakan oleh akun lain.";
-                } else {
+                } else if (error.code.includes('permission-denied')) {
+                    description = "Anda tidak memiliki izin untuk membuat pengguna baru.";
+                }
+                else {
                     description = error.message;
                 }
             }
@@ -177,6 +157,7 @@ export default function NewUserPage() {
                 title: "Gagal Membuat Pengguna",
                 description: description,
             });
+        } finally {
             setIsSubmitting(false);
         }
     }
@@ -371,3 +352,5 @@ export default function NewUserPage() {
     </div>
   );
 }
+
+    
