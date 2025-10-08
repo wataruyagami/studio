@@ -48,7 +48,7 @@ export default function ProfilePage() {
   const { toast } = useToast();
   const { user, isUserLoading } = useUser();
 
-  const profileForm = useForm<ProfileFormValues>({
+  const { reset: resetProfileForm, ...profileForm } = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
     defaultValues: {
         name: '',
@@ -68,9 +68,6 @@ export default function ProfilePage() {
           confirmPassword: '',
       }
   })
-
-  // Destructure reset from profileForm
-  const { reset: resetProfileForm } = profileForm;
 
   useEffect(() => {
     if (user && !isUserLoading) {
