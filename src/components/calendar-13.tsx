@@ -1,22 +1,23 @@
 "use client"
 
 import * as React from "react"
+import { Calendar, type CalendarProps } from "@/components/ui/calendar"
 
-import { Calendar } from "@/components/ui/calendar"
+type Calendar13Props = {
+  date?: Date;
+  onDateChange: (date: Date | undefined) => void;
+};
 
-export default function Calendar13() {
-  const [date, setDate] = React.useState<Date | undefined>()
-
+export default function Calendar13({ date, onDateChange }: Calendar13Props) {
   return (
-    <div className="flex flex-col gap-4">
-      <Calendar
-        mode="single"
-        defaultMonth={date}
-        selected={date}
-        onSelect={setDate}
-        captionLayout="dropdown"
-        className="rounded-lg border shadow-sm"
-      />
-    </div>
+    <Calendar
+      mode="single"
+      selected={date}
+      onSelect={onDateChange}
+      captionLayout="dropdown-nav"
+      fromYear={1990}
+      toYear={new Date().getFullYear()}
+      className="rounded-lg border shadow-sm"
+    />
   )
 }

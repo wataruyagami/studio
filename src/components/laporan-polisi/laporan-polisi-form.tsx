@@ -26,7 +26,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ArrowLeft, CalendarIcon, Loader2, Send } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Calendar } from '@/components/ui/calendar';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -210,37 +209,40 @@ export function LaporanPolisiForm({ unit, onSubmitSuccess, showBackButton = fals
                     )}
                     />
                     <FormField
-                    control={form.control}
-                    name="tanggal_laporan"
-                    render={({ field }) => (
+                      control={form.control}
+                      name="tanggal_laporan"
+                      render={({ field }) => (
                         <FormItem className="flex flex-col pt-2">
-                        <FormLabel>Tanggal Laporan</FormLabel>
-                        <Popover>
+                          <FormLabel>Tanggal Laporan</FormLabel>
+                          <Popover>
                             <PopoverTrigger asChild>
-                            <FormControl>
+                              <FormControl>
                                 <Button
-                                variant={'outline'}
-                                className={cn(
+                                  variant={'outline'}
+                                  className={cn(
                                     'w-full pl-3 text-left font-normal',
                                     !field.value && 'text-muted-foreground'
-                                )}
+                                  )}
                                 >
-                                {field.value ? (
+                                  {field.value ? (
                                     format(field.value, 'PPP')
-                                ) : (
+                                  ) : (
                                     <span>Pilih tanggal</span>
-                                )}
-                                <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                                  )}
+                                  <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
                                 </Button>
-                            </FormControl>
+                              </FormControl>
                             </PopoverTrigger>
                             <PopoverContent className="w-auto p-0" align="start">
-                            <Calendar13 />
+                              <Calendar13
+                                date={field.value}
+                                onDateChange={field.onChange}
+                              />
                             </PopoverContent>
-                        </Popover>
-                        <FormMessage />
+                          </Popover>
+                          <FormMessage />
                         </FormItem>
-                    )}
+                      )}
                     />
                 </CardContent>
                 </Card>
