@@ -72,20 +72,20 @@ export function UserNav() {
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
           <DropdownMenuItem onClick={() => router.push('/profile')}>
-            <UserIcon className="mr-2" />
-            Profile
+            <UserIcon className="mr-2 h-4 w-4" />
+            <span>Profile</span>
           </DropdownMenuItem>
           {user.role === 'Admin' && (
              <DropdownMenuItem onClick={() => router.push('/users')}>
-                <Users className="mr-2" />
-                Manajemen User
+                <Users className="mr-2 h-4 w-4" />
+                <span>Manajemen User</span>
             </DropdownMenuItem>
           )}
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={handleLogout}>
-          <LogOut className="mr-2" />
-          Log out
+          <LogOut className="mr-2 h-4 w-4" />
+          <span>Log out</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
