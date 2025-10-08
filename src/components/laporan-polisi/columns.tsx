@@ -50,19 +50,11 @@ const RowActions = ({ row }: { row: any }) => {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuLabel>Actions</DropdownMenuLabel>
-        <DropdownMenuItem onClick={() => navigator.clipboard.writeText(caseItem.id)}>
-          Copy Case ID
+        <DropdownMenuItem>
+          Beri Atensi
         </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem>View details</DropdownMenuItem>
-        <DropdownMenuItem>Edit</DropdownMenuItem>
-        <DropdownMenuItem
-          className="text-destructive"
-          disabled={user?.role !== 'Admin'}
-          onClick={() => toast({ title: "Action Disabled", description: "Delete action is for administrators only."})}
-        >
-          Delete
+        <DropdownMenuItem>
+          Edit Status
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
