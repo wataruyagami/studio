@@ -3,7 +3,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm, Controller } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import * as z from 'zod';
 import { Button } from '@/components/ui/button';
 import {
@@ -19,13 +19,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { AppLogo } from '@/components/icons';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
-import { ShieldCheck, Phone, KeyRound, User, Mail, Briefcase, Building, Send, ArrowLeft } from 'lucide-react';
-import { useAuth, setDocumentNonBlocking } from '@/firebase';
-import { getAuth, RecaptchaVerifier, signInWithPhoneNumber, ConfirmationResult } from 'firebase/auth';
-import { doc, getFirestore, serverTimestamp } from 'firebase/firestore';
+import { ShieldCheck, KeyRound, Send, ArrowLeft, Loader2 } from 'lucide-react';
+import { useAuth } from '@/firebase';
+import { RecaptchaVerifier, signInWithPhoneNumber, ConfirmationResult, createUserWithEmailAndPassword } from 'firebase/auth';
+import { doc, getFirestore, serverTimestamp, setDoc } from 'firebase/firestore';
 import 'react-phone-number-input/style.css';
 import PhoneInput, { isValidPhoneNumber } from 'react-phone-number-input';
-import { cn } from '@/lib/utils';
+import { FirebaseError } from 'firebase/app';
 
 declare global {
   interface Window {
@@ -49,6 +49,8 @@ const registrationSchema = z.object({
   nrp: z.string().regex(/^[0-9]{8}$/, 'NRP wajib berjumlah 8 angka'),
   pangkat: z.string().min(1, 'Pangkat harus diisi'),
   satuan: z.string().min(1, 'Satuan harus diisi'),
+  email: z.string().email('Alamat email tidak valid'),
+  password: z.string().min(8, 'Password minimal 8 karakter'),
 });
 type RegistrationFormValues = z.infer<typeof registrationSchema>;
 
@@ -84,18 +86,21 @@ export default function RegisterPage() {
         nrp: '',
         pangkat: '',
         satuan: '',
+        email: '',
+        password: '',
     },
   });
 
   useEffect(() => {
     if (!auth) return;
-    window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
-      'size': 'invisible',
-      'callback': (response: any) => {
-        // reCAPTCHA solved, allow signInWithPhoneNumber.
-      }
-    });
-
+    if (!window.recaptchaVerifier) {
+      window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
+        'size': 'invisible',
+        'callback': (response: any) => {
+          // reCAPTCHA solved, allow signInWithPhoneNumber.
+        }
+      });
+    }
     return () => {
       window.recaptchaVerifier?.clear();
     };
@@ -129,9 +134,12 @@ export default function RegisterPage() {
     setIsSubmitting(true);
     try {
       const confirmationResult = window.confirmationResult;
-      if (!confirmationResult) throw new Error('Konfirmasi OTP tidak ditemukan.');
-
+      if (!confirmationResult) throw new Error('Konfirmasi OTP tidak ditemukan. Silakan ulangi dari awal.');
+      
+      // We don't need to await this. Just confirming the OTP is enough to proceed.
+      // The user session from phone auth is temporary. The main account will be email/password.
       await confirmationResult.confirm(data.otp);
+
       setStep(3);
       toast({ title: 'Nomor HP Terverifikasi', description: 'Silakan lanjutkan pendaftaran.' });
     } catch (error: any) {
@@ -150,15 +158,17 @@ export default function RegisterPage() {
     setIsSubmitting(true);
     try {
         if (!auth || !firestore) throw new Error('Layanan tidak tersedia.');
-        const user = auth.currentUser;
-        if (!user) throw new Error('Verifikasi pengguna tidak ditemukan. Silakan ulangi dari awal.');
+        
+        // 1. Create user with Email and Password
+        const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
+        const user = userCredential.user;
 
-        // Create user data object
+        // 2. Prepare user profile data
         const newUserProfile = {
             uid: user.uid,
             name: data.name,
-            email: user.email || '', // Email might be null with phone auth
-            phone: user.phoneNumber,
+            email: data.email,
+            phone: phoneNumber, // Include the verified phone number
             nrp: data.nrp,
             pangkat: data.pangkat,
             satuan: data.satuan,
@@ -168,24 +178,32 @@ export default function RegisterPage() {
             lastLogin: serverTimestamp(),
         };
 
-        // Save user profile to Firestore
+        // 3. Save user profile to Firestore
         const userDocRef = doc(firestore, 'users', user.uid);
-        await setDoc(userDocRef, newUserProfile, { merge: true });
+        await setDoc(userDocRef, newUserProfile);
 
         toast({
             title: 'Registrasi Berhasil',
             description: 'Akun Anda telah dibuat. Anda akan diarahkan ke dashboard.',
         });
 
-        // Redirect to dashboard after a short delay
+        // 4. Redirect to dashboard
         setTimeout(() => router.push('/dashboard'), 2000);
 
     } catch (error: any) {
         console.error("Error during registration:", error);
+        let description = 'Terjadi kesalahan. Silakan coba lagi.';
+        if (error instanceof FirebaseError) {
+          if (error.code === 'auth/email-already-in-use') {
+            description = 'Alamat email ini sudah terdaftar. Silakan gunakan email lain atau login.';
+          } else {
+            description = error.message;
+          }
+        }
         toast({
             variant: 'destructive',
             title: 'Registrasi Gagal',
-            description: error.message || 'Terjadi kesalahan. Silakan coba lagi.',
+            description: description,
         });
     } finally {
         setIsSubmitting(false);
@@ -231,7 +249,8 @@ export default function RegisterPage() {
                   )}
                 />
                 <Button type="submit" className="w-full" disabled={isSubmitting}>
-                  <ShieldCheck className="mr-2" /> Kirim Kode OTP
+                   {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ShieldCheck className="mr-2 h-4 w-4" />}
+                   {isSubmitting ? 'Mengirim...' : 'Kirim Kode OTP'}
                 </Button>
                 <Button type="button" variant="link" className="w-full" onClick={() => router.push('/login')}>Kembali ke Login</Button>
               </form>
@@ -256,7 +275,8 @@ export default function RegisterPage() {
                   )}
                 />
                 <Button type="submit" className="w-full" disabled={isSubmitting}>
-                  <KeyRound className="mr-2" /> Verifikasi OTP
+                  {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <KeyRound className="mr-2 h-4 w-4" />}
+                  {isSubmitting ? 'Memverifikasi...' : 'Verifikasi OTP'}
                 </Button>
                 <Button type="button" variant="link" className="w-full" onClick={() => setStep(1)}>Ubah Nomor HP</Button>
               </form>
@@ -266,7 +286,7 @@ export default function RegisterPage() {
           {step === 3 && (
              <Form {...registrationForm}>
                 <form onSubmit={registrationForm.handleSubmit(onRegister)} className="space-y-4">
-                    <p className="text-sm text-muted-foreground">Langkah 3: Lengkapi data diri Anda. Nomor HP Anda <strong>{phoneNumber}</strong> telah terverifikasi.</p>
+                    <p className="text-sm text-muted-foreground">Langkah 3: Lengkapi data diri dan buat akun Anda. Nomor HP <strong>{phoneNumber}</strong> telah terverifikasi.</p>
                     <FormField
                         control={registrationForm.control}
                         name="name"
@@ -274,6 +294,28 @@ export default function RegisterPage() {
                             <FormItem>
                                 <FormLabel>Nama Lengkap</FormLabel>
                                 <FormControl><Input placeholder="Nama sesuai KTA" {...field} /></FormControl>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                     <FormField
+                        control={registrationForm.control}
+                        name="email"
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Email</FormLabel>
+                                <FormControl><Input type="email" placeholder="contoh@email.com" {...field} /></FormControl>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                     <FormField
+                        control={registrationForm.control}
+                        name="password"
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Password</FormLabel>
+                                <FormControl><Input type="password" placeholder="Min. 8 karakter" {...field} /></FormControl>
                                 <FormMessage />
                             </FormItem>
                         )}
@@ -313,7 +355,7 @@ export default function RegisterPage() {
                     />
                     <div className="pt-2">
                         <Button type="submit" className="w-full" disabled={isSubmitting}>
-                            <Send className="mr-2 h-4 w-4" /> 
+                            {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" /> }
                             {isSubmitting ? 'Menyimpan...' : 'Selesaikan Pendaftaran'}
                         </Button>
                     </div>

@@ -5,6 +5,7 @@ export type User = {
   name: string;
   email: string;
   avatar: string;
+  phone?: string;
   role: 'Admin' | 'Pimpinan' | 'Kanit' | 'Staf' | 'Lapangan';
   subRole?: 'Kapolres' | 'Wakapolres' | 'Kasat';
   nrp?: string;
