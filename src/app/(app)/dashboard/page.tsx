@@ -344,7 +344,7 @@ export default function DashboardPage() {
   if (user?.role === 'Lapangan') {
     return <LapanganDashboard />;
   }
-
+  
   if (user?.role === 'Staf') {
     return null; // or a loading spinner, as redirect is in progress
   }
