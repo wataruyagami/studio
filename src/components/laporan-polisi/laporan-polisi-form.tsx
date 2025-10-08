@@ -34,6 +34,7 @@ import { useRouter } from 'next/navigation';
 import { useFirebase } from '@/firebase';
 import { useUser } from '@/hooks/use-user';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import Calendar13 from '../calendar-13';
 
 const laporanSchema = z.object({
   tanggal_laporan: z.date({
@@ -234,18 +235,7 @@ export function LaporanPolisiForm({ unit, onSubmitSuccess, showBackButton = fals
                             </FormControl>
                             </PopoverTrigger>
                             <PopoverContent className="w-auto p-0" align="start">
-                            <Calendar
-                                mode="single"
-                                selected={field.value}
-                                onSelect={field.onChange}
-                                disabled={(date) =>
-                                date > new Date() || date < new Date('1900-01-01')
-                                }
-                                initialFocus
-                                captionLayout="dropdown-nav"
-                                fromYear={1990}
-                                toYear={new Date().getFullYear()}
-                            />
+                            <Calendar13 />
                             </PopoverContent>
                         </Popover>
                         <FormMessage />
