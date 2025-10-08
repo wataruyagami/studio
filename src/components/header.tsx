@@ -59,38 +59,41 @@ export function Header() {
 
   const [notificationCount, setNotificationCount] = useState(0);
   const [notifications, setNotifications] = useState<Notification[]>([]);
-  const lastNotifCheck = useRef<Timestamp | null>(null);
+  const [lastNotifCheck, setLastNotifCheck] = useState<Timestamp | null>(() => Timestamp.now());
   const [isUnitDialogOpen, setIsUnitDialogOpen] = useState(false);
+  
+  const isInitialLoad = useRef(true);
 
   // --- Listener for ATTENTION CASES ---
   const attentionCasesQuery = useMemoFirebase(() => {
-    if (!firestore || !lastNotifCheck.current || user?.role === 'Lapangan') return null;
+    if (!firestore || !lastNotifCheck || user?.role === 'Lapangan') return null;
     return query(
         collection(firestore, 'criminal_cases'),
-        where('attentionGivenAt', '>', lastNotifCheck.current),
+        where('attentionGivenAt', '>', lastNotifCheck),
         orderBy('attentionGivenAt', 'desc'),
         limit(5)
     );
-  }, [firestore, user?.role, lastNotifCheck.current]);
+  }, [firestore, user?.role, lastNotifCheck]);
 
   const { data: attentionCases } = useCollection<CriminalCase>(attentionCasesQuery);
 
   // --- Listener for STATUS UPDATES ---
   const statusUpdateQuery = useMemoFirebase(() => {
-      if (!firestore || !lastNotifCheck.current || user?.role === 'Lapangan') return null;
+      if (!firestore || !lastNotifCheck || user?.role === 'Lapangan') return null;
       return query(
           collection(firestore, 'criminal_cases'),
-          where('statusUpdatedAt', '>', lastNotifCheck.current),
+          where('statusUpdatedAt', '>', lastNotifCheck),
           orderBy('statusUpdatedAt', 'desc'),
           limit(5)
       );
-  }, [firestore, user?.role, lastNotifCheck.current]);
+  }, [firestore, user?.role, lastNotifCheck]);
   
   const { data: statusUpdateCases } = useCollection<CriminalCase>(statusUpdateQuery);
 
 
   // Effect for Attention Notifications
   useEffect(() => {
+    if (isInitialLoad.current) return;
     if (attentionCases && attentionCases.length > 0) {
        const newAttentionNotifications: Notification[] = attentionCases.map(c => ({
             id: `${c.id}-attention`,
@@ -102,11 +105,13 @@ export function Header() {
         
         setNotifications(prev => [...newAttentionNotifications, ...prev].sort((a,b) => b.timestamp - a.timestamp).slice(0, 10));
         setNotificationCount(prev => prev + newAttentionNotifications.length);
+        setLastNotifCheck(attentionCases[0].attentionGivenAt);
     }
   }, [attentionCases]);
 
   // Effect for Status Change Notifications
   useEffect(() => {
+    if (isInitialLoad.current) return;
     if (statusUpdateCases && statusUpdateCases.length > 0) {
       const newStatusNotifications: Notification[] = statusUpdateCases.map(c => ({
         id: `${c.id}-status`,
@@ -118,19 +123,19 @@ export function Header() {
 
       setNotifications(prev => [...newStatusNotifications, ...prev].sort((a,b) => b.timestamp - a.timestamp).slice(0, 10));
       setNotificationCount(prev => prev + newStatusNotifications.length);
+      setLastNotifCheck(statusUpdateCases[0].statusUpdatedAt);
     }
   }, [statusUpdateCases]);
 
+  // Handle initial load
   useEffect(() => {
-    // Set initial timestamp on mount to avoid fetching old notifications
-    if (lastNotifCheck.current === null) {
-        lastNotifCheck.current = Timestamp.now();
-    }
-  });
-
+      const timer = setTimeout(() => {
+          isInitialLoad.current = false;
+      }, 1000);
+      return () => clearTimeout(timer);
+  }, []);
 
   const handleNotificationClick = () => {
-    // Reset count when dropdown is opened
     if (notificationCount > 0) {
       setNotificationCount(0);
     }

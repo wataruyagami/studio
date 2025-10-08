@@ -56,10 +56,10 @@ function AdminDashboard() {
     
     const processedCases = cases.filter(
       c => !['P21', 'Henti Lidik', 'Henti Sidik'].includes(c.status_perkara)
-    ).length ?? 0;
+    ).length;
     
-    const completedCases = cases.filter(c => c.status_perkara === 'P21').length ?? 0;
-    const attentionCases = cases.filter(c => !!c.attentionGivenAt).length ?? 0;
+    const completedCases = cases.filter(c => c.status_perkara === 'P21').length;
+    const attentionCases = cases.filter(c => !!c.attentionGivenAt).length;
 
     return { totalMinings, totalPlantations, processedCases, completedCases, attentionCases };
   }, [minings, plantations, criminalCases]);
@@ -347,7 +347,8 @@ export default function DashboardPage() {
   if (isUserLoading) {
     return (
       <div className="space-y-4 p-6">
-        <div className="grid gap-4 md:grid-cols-4">
+        <div className="grid gap-4 md:grid-cols-5">
+          <Skeleton className="h-24" />
           <Skeleton className="h-24" />
           <Skeleton className="h-24" />
           <Skeleton className="h-24" />
