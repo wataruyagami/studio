@@ -22,11 +22,11 @@ const chartConfig = {
   },
   p21: {
     label: "P21",
-    color: "hsl(var(--chart-1))",
+    color: "hsl(170, 50%, 70%)", // Pastel Tosca
   },
   henti: {
     label: "Henti",
-    color: "hsl(var(--chart-3))",
+    color: "hsl(0, 60%, 70%)", // Pastel Red
   },
 }
 
@@ -88,8 +88,8 @@ export function RadarChartPerkara({ data }: RadarChartPerkaraProps) {
           <Radar
             name="Lidik"
             dataKey="lidik"
-            stroke="hsl(var(--chart-2))"
-            fill="hsl(var(--chart-2))"
+            stroke="var(--color-lidik)"
+            fill="var(--color-lidik)"
             fillOpacity={0.6}
             dot={{
               r: 4,
@@ -99,8 +99,8 @@ export function RadarChartPerkara({ data }: RadarChartPerkaraProps) {
            <Radar
             name="Sidik"
             dataKey="sidik"
-            stroke="hsl(var(--chart-4))"
-            fill="hsl(var(--chart-4))"
+            stroke="var(--color-sidik)"
+            fill="var(--color-sidik)"
             fillOpacity={0.6}
             dot={{
               r: 4,
@@ -110,8 +110,8 @@ export function RadarChartPerkara({ data }: RadarChartPerkaraProps) {
           <Radar
             name="P21"
             dataKey="p21"
-            stroke="hsl(var(--chart-1))"
-            fill="hsl(var(--chart-1))"
+            stroke="var(--color-p21)"
+            fill="var(--color-p21)"
             fillOpacity={0.6}
             dot={{
               r: 4,
@@ -121,8 +121,8 @@ export function RadarChartPerkara({ data }: RadarChartPerkaraProps) {
           <Radar
             name="Henti"
             dataKey="henti"
-            stroke="hsl(var(--chart-3))"
-            fill="hsl(var(--chart-3))"
+            stroke="var(--color-henti)"
+            fill="var(--color-henti)"
             fillOpacity={0.6}
             dot={{
               r: 4,
