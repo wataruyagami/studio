@@ -31,7 +31,7 @@ import { createUserWithEmailAndPassword } from 'firebase/auth';
 import { setDoc, doc, serverTimestamp } from 'firebase/firestore';
 import { FirebaseError } from 'firebase/app';
 import { cn } from '@/lib/utils';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
 const userSchema = z.object({
   name: z.string().min(1, 'Nama lengkap harus diisi'),
@@ -39,7 +39,7 @@ const userSchema = z.object({
   password: z.string().min(8, 'Password minimal 8 karakter'),
   nrp: z.string().regex(/^[0-9]{8}$/, 'NRP wajib berjumlah 8 angka'),
   pangkat: z.string().min(1, 'Pangkat harus diisi'),
-  unit: z.enum(['Pidum', 'PPA', 'Eksus', 'Tipidter', 'Tipidkor']),
+  unit: z.enum(['Pidum', 'PPA', 'Eksus', 'Tipidter', 'Tipidkor']).optional(),
   role: z.enum(['Pimpinan', 'Kanit', 'Staf', 'Lapangan']),
   subRole: z.enum(['Kapolres', 'Wakapolres', 'Kasat']).optional(),
 }).refine(data => {
@@ -50,6 +50,14 @@ const userSchema = z.object({
 }, {
     message: "Sub Role harus dipilih untuk Pimpinan",
     path: ['subRole'],
+}).refine(data => {
+    if (data.role !== 'Pimpinan' && !data.unit) {
+        return false;
+    }
+    return true;
+}, {
+    message: "Unit harus dipilih",
+    path: ['unit'],
 });
 
 type UserFormValues = z.infer<typeof userSchema>;
@@ -70,6 +78,12 @@ export default function NewUserPage() {
     });
 
     const watchedRole = form.watch('role');
+
+    useEffect(() => {
+        if (watchedRole === 'Pimpinan') {
+            form.setValue('unit', undefined);
+        }
+    }, [watchedRole, form]);
   
     async function onSubmit(data: UserFormValues) {
       setIsSubmitting(true);
@@ -96,7 +110,7 @@ export default function NewUserPage() {
           email: data.email,
           nrp: data.nrp,
           pangkat: data.pangkat,
-          unit: data.unit,
+          unit: data.role === 'Pimpinan' ? null : data.unit,
           role: data.role,
           subRole: data.role === 'Pimpinan' ? data.subRole : null,
           createdAt: serverTimestamp(),
@@ -221,7 +235,7 @@ export default function NewUserPage() {
                             render={({ field }) => (
                             <FormItem>
                                 <FormLabel>Unit</FormLabel>
-                                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                <Select onValueChange={field.onChange} value={field.value} disabled={watchedRole === 'Pimpinan'}>
                                 <FormControl>
                                     <SelectTrigger>
                                     <SelectValue placeholder="Pilih unit" />
@@ -267,7 +281,7 @@ export default function NewUserPage() {
                                     render={({ field }) => (
                                     <FormItem>
                                         <FormLabel>Sub Role</FormLabel>
-                                        <Select onValueChange={field.onChange} defaultValue={field.value} disabled={watchedRole !== 'Pimpinan'}>
+                                        <Select onValueChange={field.onChange} value={field.value} disabled={watchedRole !== 'Pimpinan'}>
                                         <FormControl>
                                             <SelectTrigger>
                                             <SelectValue placeholder="Pilih sub role" />
