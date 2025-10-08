@@ -79,6 +79,11 @@ export default function NewUserPage() {
     const form = useForm<UserFormValues>({
       resolver: zodResolver(userSchema),
       defaultValues: {
+        name: '',
+        email: '',
+        password: '',
+        nrp: '',
+        pangkat: '',
         role: 'Lapangan',
         unit: undefined,
         satuan: '',
@@ -89,7 +94,6 @@ export default function NewUserPage() {
     const watchedRole = form.watch('role');
 
     useEffect(() => {
-        // Reset conditional fields when role changes
         form.setValue('subRole', undefined);
         form.setValue('unit', undefined);
         form.setValue('satuan', '');
@@ -240,54 +244,52 @@ export default function NewUserPage() {
                             </FormItem>
                             )}
                         />
-                         <div className="grid grid-cols-2 gap-4">
-                            <FormField
-                                control={form.control}
-                                name="role"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Role</FormLabel>
-                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                    <FormControl>
-                                        <SelectTrigger>
-                                        <SelectValue placeholder="Pilih peran pengguna" />
-                                        </SelectTrigger>
-                                    </FormControl>
-                                    <SelectContent>
-                                        {['Pimpinan', 'Kanit', 'Staf', 'Lapangan'].map(r => (
-                                            <SelectItem key={r} value={r}>{r}</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                    </Select>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                            <div className={cn("transition-opacity duration-300", watchedRole === 'Pimpinan' ? 'opacity-100' : 'opacity-0 pointer-events-none')}>
-                                <FormField
-                                    control={form.control}
-                                    name="subRole"
-                                    render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Sub Role</FormLabel>
-                                        <Select onValueChange={field.onChange} value={field.value ?? ''} disabled={watchedRole !== 'Pimpinan'}>
-                                        <FormControl>
-                                            <SelectTrigger>
-                                            <SelectValue placeholder="Pilih sub role" />
-                                            </SelectTrigger>
-                                        </FormControl>
-                                        <SelectContent>
-                                            {['Kapolres', 'Wakapolres', 'Kasat'].map(r => (
-                                                <SelectItem key={r} value={r}>{r}</SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                        </Select>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
-                            </div>
-                        </div>
+                         <FormField
+                            control={form.control}
+                            name="role"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Role</FormLabel>
+                                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                <FormControl>
+                                    <SelectTrigger>
+                                    <SelectValue placeholder="Pilih peran pengguna" />
+                                    </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                    {['Pimpinan', 'Kanit', 'Staf', 'Lapangan'].map(r => (
+                                        <SelectItem key={r} value={r}>{r}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                                </Select>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                        
+                        <FormField
+                            control={form.control}
+                            name="subRole"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Sub Role</FormLabel>
+                                <Select onValueChange={field.onChange} value={field.value ?? ''} disabled={watchedRole !== 'Pimpinan'}>
+                                <FormControl>
+                                    <SelectTrigger>
+                                    <SelectValue placeholder="Pilih sub role" />
+                                    </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                    {['Kapolres', 'Wakapolres', 'Kasat'].map(r => (
+                                        <SelectItem key={r} value={r}>{r}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                                </Select>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                       
                          <FormField
                             control={form.control}
                             name="unit"
@@ -310,21 +312,20 @@ export default function NewUserPage() {
                             </FormItem>
                             )}
                         />
-                        <div className={cn("transition-opacity duration-300", watchedRole === 'Lapangan' ? 'opacity-100' : 'opacity-0 pointer-events-none')}>
-                             <FormField
-                                control={form.control}
-                                name="satuan"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Satuan Fungsi</FormLabel>
-                                    <FormControl>
-                                    <Input placeholder="cth: Satreskrim Polres Kukar" {...field} disabled={watchedRole !== 'Lapangan'} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                        </div>
+                        
+                         <FormField
+                            control={form.control}
+                            name="satuan"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Satuan Fungsi</FormLabel>
+                                <FormControl>
+                                <Input placeholder="cth: Satreskrim Polres Kukar" {...field} disabled={watchedRole !== 'Lapangan'} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
 
                     </div>
                     <div className="flex justify-between items-center pt-4 border-t">
@@ -347,5 +348,3 @@ export default function NewUserPage() {
     </div>
   );
 }
-
-    
