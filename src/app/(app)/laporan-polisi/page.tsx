@@ -110,8 +110,6 @@ export default function LaporanPolisiPage() {
               isLoading={isLoading}
               toolbarProps={{
                 filterColumnId: "nomor_laporan",
-                onAddButtonClick: () => setIsUnitDialogOpen(true),
-                addLabel: "Tambah Laporan",
                 filterColumns: [
                   { columnId: "status_perkara", title: "Filter by Status" },
                   { columnId: "unit", title: "Filter by Unit" }
