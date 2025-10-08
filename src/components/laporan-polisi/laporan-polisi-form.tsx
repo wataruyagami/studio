@@ -73,7 +73,8 @@ interface LaporanPolisiFormProps {
 export function LaporanPolisiForm({ unit, onSubmitSuccess, showBackButton = false }: LaporanPolisiFormProps) {
     const { toast } = useToast();
     const router = useRouter();
-    const { firestore, user } = useFirebase();
+    const { firestore } = useFirebase();
+    const { user } = useUser();
     const [isSubmitting, setIsSubmitting] = React.useState(false);
 
     const form = useForm<LaporanFormValues>({
@@ -119,7 +120,7 @@ export function LaporanPolisiForm({ unit, onSubmitSuccess, showBackButton = fals
               name: user.name,
               nrp: user.nrp,
               pangkat: user.pangkat,
-              unit: data.unit,
+              unit: user.unit,
           },
         };
 
