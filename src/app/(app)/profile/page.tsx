@@ -49,7 +49,8 @@ export default function ProfilePage() {
 
   const profileForm = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
-    defaultValues: {
+    // Use `values` to handle async default values, instead of `defaultValues`
+    values: {
         name: user?.name || '',
         email: user?.email || '',
         role: user?.role || '',
@@ -151,7 +152,7 @@ export default function ProfilePage() {
             </CardHeader>
             <CardContent>
                 <Form {...profileForm}>
-                <form onSubmit={profileForm.handleSubmit(onSubmit)} className="space-y-6" key={user.uid}>
+                <form onSubmit={profileForm.handleSubmit(onSubmit)} className="space-y-6">
                     <div className="flex items-center space-x-6">
                          <Avatar className="h-20 w-20">
                             <AvatarImage src={user.avatar} alt={user.name} />
@@ -307,3 +308,5 @@ export default function ProfilePage() {
     </div>
   );
 }
+
+    
