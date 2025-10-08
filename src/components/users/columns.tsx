@@ -119,8 +119,12 @@ export const columns = ({ onDelete }: ColumnsProps): ColumnDef<User>[] => [
     header: 'Pangkat',
   },
   {
-    accessorKey: 'unit',
-    header: 'Unit',
+    header: 'Unit/Satuan',
+    accessorFn: (row) => row.unit || row.satuan,
+    cell: ({ row }) => {
+      const user = row.original as User;
+      return user.unit || user.satuan || <span className="text-muted-foreground">-</span>;
+    }
   },
   {
     accessorKey: 'lastLogin',
