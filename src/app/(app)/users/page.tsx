@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { useFirebase } from '@/firebase';
+import { useFirebase, useMemoFirebase } from '@/firebase';
 import { useUser } from '@/hooks/use-user';
 import { collection, getDocs, query, orderBy, deleteDoc, doc, FirestoreError } from 'firebase/firestore';
 import type { User } from '@/lib/types';
@@ -43,13 +43,17 @@ export default function UsersPage() {
   const [error, setError] = useState<string | null>(null);
   const [userToDelete, setUserToDelete] = useState<User | null>(null);
 
+  const usersQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, 'users'), orderBy('name', 'asc'));
+  }, [firestore]);
+
+
   const fetchUsers = useCallback(async () => {
-    if (!firestore) return;
+    if (!usersQuery) return;
 
     setIsLoading(true);
     setError(null);
-
-    const usersQuery = query(collection(firestore, 'users'), orderBy('name', 'asc'));
     
     getDocs(usersQuery)
       .then(querySnapshot => {
@@ -77,7 +81,7 @@ export default function UsersPage() {
         setIsLoading(false);
       });
 
-  }, [firestore]);
+  }, [usersQuery]);
 
 
   useEffect(() => {
