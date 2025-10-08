@@ -7,7 +7,7 @@ import { MapComponent } from "@/components/map";
 import { useCollection, useMemoFirebase } from "@/firebase";
 import { collection } from "firebase/firestore";
 import type { SectorObject, CriminalCase } from "@/lib/types";
-import { useMemo, useEffect, useState } from "react";
+import { useMemo, useEffect, useState, useCallback } from "react";
 import { useFirebase } from "@/firebase/provider";
 import { useUser } from "@/hooks/use-user";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -62,38 +62,41 @@ function AdminDashboard() {
     return { totalMinings, totalPlantations, processedCases, completedCases };
   }, [minings, plantations, criminalCases]);
 
-  const combinedRecentData = useMemo(() => {
-    const miningData = (minings || []).map(item => ({
-      ...item,
-      itemType: 'Pertambangan',
-      date: item.createdAt,
-    }));
-    const plantationData = (plantations || []).map(item => ({
-      ...item,
-      itemType: 'Perkebunan',
-      date: item.createdAt,
-    }));
-    const caseData = (criminalCases || []).map(item => ({
-      ...item,
-      name: item.nomor_laporan,
-      itemType: 'Perkara',
-      date: item.createdAt,
-    }));
+  const combinedData = useMemo(() => {
+    const miningData = (minings || []).map(item => ({ ...item, itemType: 'Pertambangan' }));
+    const plantationData = (plantations || []).map(item => ({ ...item, itemType: 'Perkebunan' }));
+    const caseData = (criminalCases || []).map(item => ({ ...item, itemType: 'Perkara', name: item.nomor_laporan }));
+    return [...miningData, ...plantationData, ...caseData];
+  }, [minings, plantations, criminalCases]);
 
-    return [...miningData, ...plantationData, ...caseData]
+  const recentActivityData = useMemo(() => {
+    return combinedData
+        .map(item => ({
+            id: item.id,
+            name: item.name,
+            itemType: item.itemType,
+            date: item.createdAt,
+            status_perkara: (item as CriminalCase).status_perkara,
+        }))
         .sort((a, b) => (b.date?.toDate()?.getTime() || 0) - (a.date?.toDate()?.getTime() || 0))
         .slice(0, 20); 
-  }, [minings, plantations, criminalCases]);
+  }, [combinedData]);
 
   const isLoading = isLoadingMinings || isLoadingPlantations || isLoadingCases;
 
-  const handleItemClick = (item: any) => {
-    if (selectedItem && selectedItem.id === item.id) {
-        setSelectedItem(null); // Deselect if the same item is clicked again
-    } else {
-        setSelectedItem(item);
+  const handleItemClick = useCallback((itemId: string | null) => {
+    if (!itemId) {
+      setSelectedItem(null);
+      return;
     }
-  };
+
+    if (selectedItem?.id === itemId) {
+      setSelectedItem(null);
+    } else {
+      const item = combinedData.find(d => d.id === itemId);
+      setSelectedItem(item || null);
+    }
+  }, [selectedItem, combinedData]);
   
   const renderDetailView = () => {
     if (!selectedItem) {
@@ -208,7 +211,7 @@ function AdminDashboard() {
                     </div>
                 ) : (
                     <div className="space-y-1 p-2">
-                        {combinedRecentData.map(item => {
+                        {recentActivityData.map(item => {
                             const Icon = item.itemType === 'Pertambangan' ? Landmark : item.itemType === 'Perkebunan' ? GanttChartSquare : ShieldHalf;
                             const date = item.date?.toDate();
                             const isSelected = selectedItem?.id === item.id;
@@ -216,7 +219,7 @@ function AdminDashboard() {
                                 <div 
                                     key={item.id} 
                                     className={cn("flex items-center p-2 rounded-md hover:bg-muted/50 cursor-pointer", isSelected && "bg-accent text-accent-foreground")}
-                                    onClick={() => handleItemClick(item)}
+                                    onClick={() => handleItemClick(item.id)}
                                 >
                                     <Icon className="h-5 w-5 mr-3 flex-shrink-0" />
                                     <div className="flex-1 overflow-hidden">
@@ -248,7 +251,7 @@ function AdminDashboard() {
                   subType: d.subType,
               }))}
               selectedMarkerId={selectedItem?.id}
-              onMarkerClick={(id) => handleItemClick(combinedRecentData.find(item => item.id === id))}
+              onMarkerClick={handleItemClick}
               center={selectedItem?.latitude && selectedItem?.longitude ? { lat: selectedItem.latitude, lng: selectedItem.longitude } : undefined}
               zoom={selectedItem ? 14 : undefined}
             />
