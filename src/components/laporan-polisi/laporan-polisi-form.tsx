@@ -80,15 +80,15 @@ export function LaporanPolisiForm({ unit, onSubmitSuccess, showBackButton = fals
     const form = useForm<LaporanFormValues>({
       resolver: zodResolver(laporanSchema),
       defaultValues: {
-        pelapor: { nama: '' },
+        pelapor: { nama: '', status: undefined },
         terlapor: { nama: '' },
         status_perkara: 'Lidik',
         unit: unit,
-        pasal: '',
-        keterangan_penyidik: '',
         nomor_laporan: '',
         perkara: '',
         kronologi: '',
+        pasal: '',
+        keterangan_penyidik: '',
       },
     });
 
@@ -131,7 +131,7 @@ export function LaporanPolisiForm({ unit, onSubmitSuccess, showBackButton = fals
         });
         
         form.reset({
-            pelapor: { nama: '' },
+            pelapor: { nama: '', status: undefined },
             terlapor: { nama: '' },
             status_perkara: 'Lidik',
             unit: unit,
