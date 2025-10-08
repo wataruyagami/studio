@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import * as z from 'zod';
@@ -19,20 +19,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { AppLogo } from '@/components/icons';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
-import { ShieldCheck, KeyRound, Send, ArrowLeft, Loader2 } from 'lucide-react';
+import { ShieldCheck, KeyRound, Send, Loader2 } from 'lucide-react';
 import { useAuth } from '@/firebase';
 import { RecaptchaVerifier, signInWithPhoneNumber, ConfirmationResult, createUserWithEmailAndPassword } from 'firebase/auth';
 import { doc, getFirestore, serverTimestamp, setDoc } from 'firebase/firestore';
 import 'react-phone-number-input/style.css';
 import PhoneInput, { isValidPhoneNumber } from 'react-phone-number-input';
 import { FirebaseError } from 'firebase/app';
-
-declare global {
-  interface Window {
-    recaptchaVerifier?: RecaptchaVerifier;
-    confirmationResult?: ConfirmationResult;
-  }
-}
 
 const phoneSchema = z.object({
   phone: z.string().refine(isValidPhoneNumber, { message: 'Nomor telepon tidak valid' }),
@@ -64,6 +57,8 @@ export default function RegisterPage() {
   const [step, setStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [phoneNumber, setPhoneNumber] = useState('');
+  const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
+  const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
   const router = useRouter();
   const { toast } = useToast();
   const auth = useAuth();
@@ -93,16 +88,21 @@ export default function RegisterPage() {
 
   useEffect(() => {
     if (!auth) return;
-    if (!window.recaptchaVerifier) {
-      window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
-        'size': 'invisible',
-        'callback': (response: any) => {
-          // reCAPTCHA solved, allow signInWithPhoneNumber.
-        }
-      });
+
+    if (!recaptchaVerifierRef.current) {
+        recaptchaVerifierRef.current = new RecaptchaVerifier(auth, 'recaptcha-container', {
+            'size': 'invisible',
+            'callback': () => {
+              // reCAPTCHA solved.
+            }
+        });
     }
+
     return () => {
-      window.recaptchaVerifier?.clear();
+        if (recaptchaVerifierRef.current) {
+            recaptchaVerifierRef.current.clear();
+            recaptchaVerifierRef.current = null;
+        }
     };
   }, [auth]);
 
@@ -110,11 +110,11 @@ export default function RegisterPage() {
     setIsSubmitting(true);
     try {
       if (!auth) throw new Error('Layanan autentikasi tidak tersedia.');
-      const appVerifier = window.recaptchaVerifier;
+      const appVerifier = recaptchaVerifierRef.current;
       if (!appVerifier) throw new Error('Recaptcha verifier not initialized.');
 
-      const confirmationResult = await signInWithPhoneNumber(auth, data.phone, appVerifier);
-      window.confirmationResult = confirmationResult;
+      const result = await signInWithPhoneNumber(auth, data.phone, appVerifier);
+      setConfirmationResult(result);
       setPhoneNumber(data.phone);
       setStep(2);
       toast({ title: 'OTP Terkirim', description: 'Silakan cek HP Anda untuk kode verifikasi.' });
@@ -133,11 +133,8 @@ export default function RegisterPage() {
   const onVerifyOtp = async (data: OtpFormValues) => {
     setIsSubmitting(true);
     try {
-      const confirmationResult = window.confirmationResult;
       if (!confirmationResult) throw new Error('Konfirmasi OTP tidak ditemukan. Silakan ulangi dari awal.');
       
-      // We don't need to await this. Just confirming the OTP is enough to proceed.
-      // The user session from phone auth is temporary. The main account will be email/password.
       await confirmationResult.confirm(data.otp);
 
       setStep(3);
@@ -159,26 +156,23 @@ export default function RegisterPage() {
     try {
         if (!auth || !firestore) throw new Error('Layanan tidak tersedia.');
         
-        // 1. Create user with Email and Password
         const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
         const user = userCredential.user;
 
-        // 2. Prepare user profile data
         const newUserProfile = {
             uid: user.uid,
             name: data.name,
             email: data.email,
-            phone: phoneNumber, // Include the verified phone number
+            phone: phoneNumber,
             nrp: data.nrp,
             pangkat: data.pangkat,
             satuan: data.satuan,
-            role: 'Lapangan', // Default role for new registrations
+            role: 'Lapangan',
             avatar: '',
             createdAt: serverTimestamp(),
             lastLogin: serverTimestamp(),
         };
 
-        // 3. Save user profile to Firestore
         const userDocRef = doc(firestore, 'users', user.uid);
         await setDoc(userDocRef, newUserProfile);
 
@@ -187,7 +181,6 @@ export default function RegisterPage() {
             description: 'Akun Anda telah dibuat. Anda akan diarahkan ke dashboard.',
         });
 
-        // 4. Redirect to dashboard
         setTimeout(() => router.push('/dashboard'), 2000);
 
     } catch (error: any) {
@@ -287,35 +280,13 @@ export default function RegisterPage() {
              <Form {...registrationForm}>
                 <form onSubmit={registrationForm.handleSubmit(onRegister)} className="space-y-4">
                     <p className="text-sm text-muted-foreground">Langkah 3: Lengkapi data diri dan buat akun Anda. Nomor HP <strong>{phoneNumber}</strong> telah terverifikasi.</p>
-                    <FormField
+                     <FormField
                         control={registrationForm.control}
                         name="name"
                         render={({ field }) => (
                             <FormItem>
                                 <FormLabel>Nama Lengkap</FormLabel>
                                 <FormControl><Input placeholder="Nama sesuai KTA" {...field} /></FormControl>
-                                <FormMessage />
-                            </FormItem>
-                        )}
-                    />
-                     <FormField
-                        control={registrationForm.control}
-                        name="email"
-                        render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Email</FormLabel>
-                                <FormControl><Input type="email" placeholder="contoh@email.com" {...field} /></FormControl>
-                                <FormMessage />
-                            </FormItem>
-                        )}
-                    />
-                     <FormField
-                        control={registrationForm.control}
-                        name="password"
-                        render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Password</FormLabel>
-                                <FormControl><Input type="password" placeholder="Min. 8 karakter" {...field} /></FormControl>
                                 <FormMessage />
                             </FormItem>
                         )}
@@ -353,6 +324,28 @@ export default function RegisterPage() {
                             </FormItem>
                         )}
                     />
+                     <FormField
+                        control={registrationForm.control}
+                        name="email"
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Email</FormLabel>
+                                <FormControl><Input type="email" placeholder="contoh@email.com" {...field} /></FormControl>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                     <FormField
+                        control={registrationForm.control}
+                        name="password"
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Password</FormLabel>
+                                <FormControl><Input type="password" placeholder="Min. 8 karakter" {...field} /></FormControl>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
                     <div className="pt-2">
                         <Button type="submit" className="w-full" disabled={isSubmitting}>
                             {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" /> }
@@ -368,3 +361,4 @@ export default function RegisterPage() {
     </div>
   );
 }
+
