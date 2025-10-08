@@ -1,4 +1,3 @@
-
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -85,8 +84,8 @@ export default function EditUserPage() {
       }
       
       try {
-        const userDocRef = doc(firestore, 'users', userId);
-        await updateDoc(userDocRef, {
+        const userDocToUpdate = doc(firestore, 'users', userId);
+        await updateDoc(userDocToUpdate, {
             name: data.name,
             pangkat: data.pangkat,
             unit: data.unit,

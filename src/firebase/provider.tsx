@@ -160,7 +160,13 @@ export function useMemoFirebase<T>(factory: () => T, deps: DependencyList): T | 
   const memoized = useMemo(factory, deps);
   
   if(typeof memoized !== 'object' || memoized === null) return memoized;
-  (memoized as MemoFirebase<T>).__memo = true;
+  if(!('__memo' in memoized)) {
+    try {
+      (memoized as MemoFirebase<T>).__memo = true;
+    } catch (e) {
+      // This can happen if the object is frozen. We can't do anything about it.
+    }
+  }
   
   return memoized;
 }
