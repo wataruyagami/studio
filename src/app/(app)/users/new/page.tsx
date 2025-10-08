@@ -40,6 +40,7 @@ const userSchema = z.object({
   nrp: z.string().regex(/^[0-9]{8}$/, 'NRP wajib berjumlah 8 angka'),
   pangkat: z.string().min(1, 'Pangkat harus diisi'),
   unit: z.enum(['Pidum', 'PPA', 'Eksus', 'Tipidter', 'Tipidkor']).optional(),
+  satuan: z.string().optional(),
   role: z.enum(['Pimpinan', 'Kanit', 'Staf', 'Lapangan']),
   subRole: z.enum(['Kapolres', 'Wakapolres', 'Kasat']).optional(),
 }).refine(data => {
@@ -51,13 +52,21 @@ const userSchema = z.object({
     message: "Sub Role harus dipilih untuk Pimpinan",
     path: ['subRole'],
 }).refine(data => {
-    if (data.role !== 'Pimpinan' && !data.unit) {
+    if (['Kanit', 'Staf'].includes(data.role) && !data.unit) {
         return false;
     }
     return true;
 }, {
     message: "Unit harus dipilih",
     path: ['unit'],
+}).refine(data => {
+    if (data.role === 'Lapangan' && (!data.satuan || data.satuan.trim() === '')) {
+        return false;
+    }
+    return true;
+}, {
+    message: "Satuan fungsi harus diisi",
+    path: ['satuan'],
 });
 
 type UserFormValues = z.infer<typeof userSchema>;
@@ -73,7 +82,9 @@ export default function NewUserPage() {
       resolver: zodResolver(userSchema),
       defaultValues: {
         role: 'Lapangan',
-        unit: 'Pidum',
+        unit: undefined,
+        satuan: '',
+        subRole: undefined
       }
     });
 
@@ -82,6 +93,13 @@ export default function NewUserPage() {
     useEffect(() => {
         if (watchedRole === 'Pimpinan') {
             form.setValue('unit', undefined);
+            form.setValue('satuan', '');
+        } else if (watchedRole === 'Lapangan') {
+            form.setValue('unit', undefined);
+            form.setValue('subRole', undefined);
+        } else { // Kanit, Staf
+            form.setValue('subRole', undefined);
+            form.setValue('satuan', '');
         }
     }, [watchedRole, form]);
   
@@ -110,7 +128,8 @@ export default function NewUserPage() {
           email: data.email,
           nrp: data.nrp,
           pangkat: data.pangkat,
-          unit: data.role === 'Pimpinan' ? null : data.unit,
+          unit: data.role === 'Pimpinan' || data.role === 'Lapangan' ? null : data.unit,
+          satuan: data.role === 'Lapangan' ? data.satuan : null,
           role: data.role,
           subRole: data.role === 'Pimpinan' ? data.subRole : null,
           createdAt: serverTimestamp(),
@@ -229,29 +248,7 @@ export default function NewUserPage() {
                             </FormItem>
                             )}
                         />
-                         <FormField
-                            control={form.control}
-                            name="unit"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Unit</FormLabel>
-                                <Select onValueChange={field.onChange} value={field.value} disabled={watchedRole === 'Pimpinan'}>
-                                <FormControl>
-                                    <SelectTrigger>
-                                    <SelectValue placeholder="Pilih unit" />
-                                    </SelectTrigger>
-                                </FormControl>
-                                <SelectContent>
-                                    {['Pidum', 'PPA', 'Eksus', 'Tipidter', 'Tipidkor'].map(u => (
-                                        <SelectItem key={u} value={u}>{u}</SelectItem>
-                                    ))}
-                                </SelectContent>
-                                </Select>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                        <div className="grid grid-cols-2 gap-4">
+                         <div className="grid grid-cols-2 gap-4">
                             <FormField
                                 control={form.control}
                                 name="role"
@@ -299,6 +296,44 @@ export default function NewUserPage() {
                                 />
                             </div>
                         </div>
+                         <FormField
+                            control={form.control}
+                            name="unit"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Unit</FormLabel>
+                                <Select onValueChange={field.onChange} value={field.value} disabled={watchedRole === 'Pimpinan' || watchedRole === 'Lapangan'}>
+                                <FormControl>
+                                    <SelectTrigger>
+                                    <SelectValue placeholder="Pilih unit" />
+                                    </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                    {['Pidum', 'PPA', 'Eksus', 'Tipidter', 'Tipidkor'].map(u => (
+                                        <SelectItem key={u} value={u}>{u}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                                </Select>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                        <div className={cn("transition-opacity duration-300", watchedRole === 'Lapangan' ? 'opacity-100' : 'opacity-0 pointer-events-none')}>
+                             <FormField
+                                control={form.control}
+                                name="satuan"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Satuan Fungsi</FormLabel>
+                                    <FormControl>
+                                    <Input placeholder="cth: Satreskrim Polres Kukar" {...field} disabled={watchedRole !== 'Lapangan'} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        </div>
+
                     </div>
                     <div className="flex justify-between items-center pt-4 border-t">
                         <Button type="button" variant="outline" onClick={() => router.back()} disabled={isSubmitting}>
