@@ -9,6 +9,7 @@ import {
   Bell,
   PlusCircle,
   Users,
+  CheckCheck,
 } from 'lucide-react';
 import { AppLogo } from '@/components/icons';
 import { UserNav } from '@/components/user-nav';
@@ -82,6 +83,12 @@ export function Header() {
     // When the user opens the dropdown, reset the count
     setNotificationCount(0);
   };
+  
+  const handleMarkAllAsRead = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setNotificationCount(0);
+    setNotifications([]);
+  };
 
   const isLapangan = user?.role === 'Lapangan';
   const isStaf = user?.role === 'Staf';
@@ -137,19 +144,26 @@ export function Header() {
                   <DropdownMenuLabel>Notifikasi Terbaru</DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   {notifications.length > 0 ? (
-                    notifications.map(notif => (
-                      <DropdownMenuItem key={notif.id} onSelect={() => router.push('/laporan-polisi')}>
-                        <div className="flex flex-col">
-                           <p className="text-sm font-medium">{notif.perkara}</p>
-                           <p className="text-xs text-muted-foreground">
-                            LP: {notif.nomor_laporan}
-                           </p>
-                           <p className="text-xs text-muted-foreground">
-                            {notif.createdAt?.toDate ? formatDistanceToNow(notif.createdAt.toDate(), { addSuffix: true, locale: id }) : 'Baru saja'}
-                           </p>
-                        </div>
+                    <>
+                      {notifications.map(notif => (
+                        <DropdownMenuItem key={notif.id} onSelect={() => router.push('/laporan-polisi')}>
+                          <div className="flex flex-col">
+                             <p className="text-sm font-medium">{notif.perkara}</p>
+                             <p className="text-xs text-muted-foreground">
+                              LP: {notif.nomor_laporan}
+                             </p>
+                             <p className="text-xs text-muted-foreground">
+                              {notif.createdAt?.toDate ? formatDistanceToNow(notif.createdAt.toDate(), { addSuffix: true, locale: id }) : 'Baru saja'}
+                             </p>
+                          </div>
+                        </DropdownMenuItem>
+                      ))}
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onSelect={(e) => e.preventDefault()} onClick={handleMarkAllAsRead} className="flex items-center justify-center text-xs text-muted-foreground cursor-pointer">
+                        <CheckCheck className="mr-2 h-3 w-3" />
+                        Tandai semua dibaca
                       </DropdownMenuItem>
-                    ))
+                    </>
                   ) : (
                     <div className="px-2 py-4 text-center text-sm text-muted-foreground">
                         Tidak ada notifikasi baru.
