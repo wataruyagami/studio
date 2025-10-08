@@ -25,9 +25,9 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { ArrowLeft, Camera, Loader2, MapPin, Send } from 'lucide-react';
+import { ArrowLeft, Camera, Loader2, MapPin, Send, Upload } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import React from 'react';
+import React, { useRef } from 'react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useRouter } from 'next/navigation';
 import { useFirebase } from '@/firebase';
@@ -55,6 +55,7 @@ export default function NewPerkebunanPage() {
     const [isSubmitting, setIsSubmitting] = React.useState(false);
     const videoRef = React.useRef<HTMLVideoElement>(null);
     const photoRef = React.useRef<HTMLCanvasElement>(null);
+    const fileInputRef = useRef<HTMLInputElement>(null);
     const [hasCameraPermission, setHasCameraPermission] = React.useState(false);
     const [isCameraOpen, setIsCameraOpen] = React.useState(false);
     const [capturedImage, setCapturedImage] = React.useState<string | null>(null);
@@ -128,6 +129,24 @@ export default function NewPerkebunanPage() {
             closeCamera();
         }
         }
+    };
+
+    const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const result = e.target?.result;
+                if (typeof result === 'string') {
+                    setCapturedImage(result);
+                }
+            };
+            reader.readAsDataURL(file);
+        }
+    };
+
+    const handleUploadClick = () => {
+        fileInputRef.current?.click();
     };
 
     const handleSaveImage = () => {
@@ -399,6 +418,13 @@ export default function NewPerkebunanPage() {
                       <CardTitle className="text-base">Foto Objek</CardTitle>
                     </CardHeader>
                     <CardContent>
+                      <input 
+                        type="file" 
+                        ref={fileInputRef} 
+                        onChange={handleFileChange} 
+                        className="hidden" 
+                        accept="image/*"
+                      />
                     {isCameraOpen ? (
                         <div>
                           <video ref={videoRef} className="w-full aspect-video rounded-md bg-muted" autoPlay muted />
@@ -420,7 +446,7 @@ export default function NewPerkebunanPage() {
                       ) : capturedImage ? (
                           <div className="relative aspect-video w-full rounded-md overflow-hidden border">
                               <img src={capturedImage} alt="Captured" className="object-cover w-full h-full" />
-                              <Button variant="outline" size="sm" onClick={openCamera} className="absolute top-2 right-2">Ulangi</Button>
+                              <Button variant="outline" size="sm" onClick={() => setCapturedImage(null)} className="absolute top-2 right-2">Hapus</Button>
                           </div>
                       ) : (
                         <div className="flex flex-col items-center justify-center space-y-2 p-4 bg-muted/50 rounded-md aspect-video">
@@ -432,7 +458,8 @@ export default function NewPerkebunanPage() {
                             <Camera className="mr-2 h-4 w-4" /> Buka Kamera
                           </Button>
                           <span className="text-xs text-muted-foreground">atau</span>
-                          <Button type="button" variant="outline">
+                          <Button type="button" variant="outline" onClick={handleUploadClick}>
+                            <Upload className="mr-2 h-4 w-4" />
                             Unggah File
                           </Button>
                         </div>
@@ -483,3 +510,4 @@ export default function NewPerkebunanPage() {
     
 
     
+
