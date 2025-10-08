@@ -20,7 +20,6 @@ import { useUser } from '@/hooks/use-user';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { KeyRound, Save } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useEffect } from 'react';
 
 const profileSchema = z.object({
   name: z.string().min(1, 'Nama harus diisi'),
@@ -48,15 +47,15 @@ export default function ProfilePage() {
   const { toast } = useToast();
   const { user, isUserLoading } = useUser();
 
-  const { reset: resetProfileForm, ...profileForm } = useForm<ProfileFormValues>({
+  const profileForm = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
     defaultValues: {
-        name: '',
-        email: '',
-        role: '',
-        nrp: '',
-        pangkat: '',
-        satuan: '',
+        name: user?.name || '',
+        email: user?.email || '',
+        role: user?.role || '',
+        nrp: user?.nrp || '',
+        pangkat: user?.pangkat || '',
+        satuan: user?.satuan || '',
     }
   });
 
@@ -68,20 +67,6 @@ export default function ProfilePage() {
           confirmPassword: '',
       }
   })
-
-  useEffect(() => {
-    if (user && !isUserLoading) {
-      resetProfileForm({
-        name: user.name || '',
-        email: user.email || '',
-        role: user.role || '',
-        nrp: user.nrp || '',
-        pangkat: user.pangkat || '',
-        satuan: user.satuan || '',
-      });
-    }
-  }, [user, isUserLoading, resetProfileForm]);
-
 
   function onSubmit(data: ProfileFormValues) {
     // This form is read-only, so this function is not used for saving.
@@ -166,7 +151,7 @@ export default function ProfilePage() {
             </CardHeader>
             <CardContent>
                 <Form {...profileForm}>
-                <form onSubmit={profileForm.handleSubmit(onSubmit)} className="space-y-6">
+                <form onSubmit={profileForm.handleSubmit(onSubmit)} className="space-y-6" key={user.uid}>
                     <div className="flex items-center space-x-6">
                          <Avatar className="h-20 w-20">
                             <AvatarImage src={user.avatar} alt={user.name} />
