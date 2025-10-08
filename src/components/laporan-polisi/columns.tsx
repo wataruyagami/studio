@@ -83,7 +83,17 @@ export const columns: ColumnDef<CriminalCase>[] = [
    {
     accessorKey: 'tanggal_laporan',
     header: 'Tanggal',
-    cell: ({ row }) => format(new Date(row.getValue('tanggal_laporan')), 'dd/MM/yy'),
+    cell: ({ row }) => {
+      const value = row.getValue('tanggal_laporan') as any;
+      if (!value) return null;
+      // Firestore Timestamps have a toDate() method.
+      const date = value.toDate ? value.toDate() : new Date(value);
+      try {
+        return format(date, 'dd/MM/yy');
+      } catch (e) {
+        return "Invalid Date";
+      }
+    },
   },
   {
     accessorKey: 'status_perkara',
