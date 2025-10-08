@@ -35,6 +35,8 @@ import { useFirebase } from '@/firebase';
 import { useUser } from '@/hooks/use-user';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { FirebaseError } from 'firebase/app';
+import { FirestorePermissionError } from '@/firebase/errors';
+import { errorEmitter } from '@/firebase/error-emitter';
 
 const laporanSchema = z.object({
   tanggal_laporan: z.date({
@@ -105,55 +107,62 @@ export function LaporanPolisiForm({ unit, onSubmitSuccess, showBackButton = fals
         return;
       }
       
-      try {
-        const criminalCasesCollection = collection(firestore, 'criminal_cases');
-        
-        await addDoc(criminalCasesCollection, {
-            ...data,
-            createdAt: serverTimestamp(),
-            reportedBy: {
-                uid: user.uid,
-                name: user.name,
-                nrp: user.nrp,
-                pangkat: user.pangkat,
-                unit: data.unit,
-            },
-        });
+      const criminalCasesCollection = collection(firestore, 'criminal_cases');
+      const payload = {
+        ...data,
+        createdAt: serverTimestamp(),
+        reportedBy: {
+            uid: user.uid,
+            name: user.name,
+            nrp: user.nrp,
+            pangkat: user.pangkat,
+            unit: data.unit,
+        },
+      };
 
-        toast({
-          title: 'Data Tersimpan',
-          description: `Laporan perkara "${data.nomor_laporan}" berhasil ditambahkan.`,
-        });
-        
-        form.reset({
-            pelapor: { nama: '' },
-            terlapor: { nama: '' },
-            status_perkara: 'Lidik',
-            unit: unit,
-            nomor_laporan: '',
-            perkara: '',
-            kronologi: '',
-            pasal: '',
-            keterangan_penyidik: '',
-        });
+      addDoc(criminalCasesCollection, payload)
+        .then(() => {
+          toast({
+            title: 'Data Tersimpan',
+            description: `Laporan perkara "${data.nomor_laporan}" berhasil ditambahkan.`,
+          });
+          
+          form.reset({
+              pelapor: { nama: '' },
+              terlapor: { nama: '' },
+              status_perkara: 'Lidik',
+              unit: unit,
+              nomor_laporan: '',
+              perkara: '',
+              kronologi: '',
+              pasal: '',
+              keterangan_penyidik: '',
+          });
 
-        if (onSubmitSuccess) {
-          onSubmitSuccess();
-        }
-      } catch (error) {
-        console.error("Error adding document: ", error);
-        let description = "Terjadi kesalahan saat menyimpan data.";
-        if (error instanceof FirebaseError) {
-          description = error.message;
-        }
-        toast({
-          variant: "destructive",
-          title: "Gagal Menyimpan",
-          description: description,
+          if (onSubmitSuccess) {
+            onSubmitSuccess();
+          }
+        })
+        .catch((error) => {
+            console.error("Error adding document: ", error);
+            if (error instanceof FirebaseError && error.code.includes('permission-denied')) {
+                 const permissionError = new FirestorePermissionError({
+                    path: criminalCasesCollection.path,
+                    operation: 'create',
+                    requestResourceData: payload
+                });
+                errorEmitter.emit('permission-error', permissionError);
+            } else {
+                 toast({
+                    variant: "destructive",
+                    title: "Gagal Menyimpan",
+                    description: error.message || "Terjadi kesalahan saat menyimpan data.",
+                });
+            }
+        })
+        .finally(() => {
+          setIsSubmitting(false);
         });
-      } finally {
-        setIsSubmitting(false);
-      }
     }
   
     return (

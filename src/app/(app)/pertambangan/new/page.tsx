@@ -34,6 +34,8 @@ import { useFirebase } from '@/firebase';
 import { useUser } from '@/hooks/use-user';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { FirebaseError } from 'firebase/app';
+import { FirestorePermissionError } from '@/firebase/errors';
+import { errorEmitter } from '@/firebase/error-emitter';
 
 const pertambanganSchema = z.object({
   nama_perusahaan: z.string().min(1, 'Nama perusahaan harus diisi'),
@@ -165,51 +167,57 @@ export default function NewPertambanganPage() {
         return;
       }
       
-      try {
-        const miningsCollection = collection(firestore, 'minings');
-        
-        await addDoc(miningsCollection, {
-            type: 'Pertambangan',
-            name: data.nama_perusahaan,
-            owner: data.nama_pemilik,
-            subType: data.kategori,
-            latitude: Number(data.latitude) || null,
-            longitude: Number(data.longitude) || null,
-            location: data.alamat,
-            description: data.keterangan,
-            imageUrl: capturedImage,
-            createdAt: serverTimestamp(),
-            submittedBy: {
-                uid: user.uid,
-                name: user.name,
-                nrp: user.nrp,
-                pangkat: user.pangkat,
-                unit: user.unit,
-            },
-        });
+      const miningsCollection = collection(firestore, 'minings');
+      const payload = {
+          type: 'Pertambangan',
+          name: data.nama_perusahaan,
+          owner: data.nama_pemilik,
+          subType: data.kategori,
+          latitude: Number(data.latitude) || null,
+          longitude: Number(data.longitude) || null,
+          location: data.alamat,
+          description: data.keterangan,
+          imageUrl: capturedImage,
+          createdAt: serverTimestamp(),
+          submittedBy: {
+              uid: user.uid,
+              name: user.name,
+              nrp: user.nrp,
+              pangkat: user.pangkat,
+              unit: user.unit,
+          },
+      };
 
-        toast({
-          title: 'Data Tersimpan',
-          description: `Objek pertambangan "${data.nama_perusahaan}" berhasil ditambahkan.`,
+      addDoc(miningsCollection, payload)
+        .then(() => {
+          toast({
+            title: 'Data Tersimpan',
+            description: `Objek pertambangan "${data.nama_perusahaan}" berhasil ditambahkan.`,
+          });
+          
+          form.reset();
+          setCapturedImage(null);
+        })
+        .catch((error) => {
+          console.error("Error adding document: ", error);
+          if (error instanceof FirebaseError && error.code.includes('permission-denied')) {
+               const permissionError = new FirestorePermissionError({
+                  path: miningsCollection.path,
+                  operation: 'create',
+                  requestResourceData: payload
+              });
+              errorEmitter.emit('permission-error', permissionError);
+          } else {
+               toast({
+                  variant: "destructive",
+                  title: "Gagal Menyimpan",
+                  description: error.message || "Terjadi kesalahan saat menyimpan data.",
+              });
+          }
+        })
+        .finally(() => {
+          setIsSubmitting(false);
         });
-        
-        form.reset();
-        setCapturedImage(null);
-
-      } catch (error) {
-        console.error("Error adding document: ", error);
-        let description = "Terjadi kesalahan saat menyimpan data.";
-        if (error instanceof FirebaseError) {
-          description = error.message;
-        }
-        toast({
-          variant: "destructive",
-          title: "Gagal Menyimpan",
-          description: description,
-        });
-      } finally {
-        setIsSubmitting(false);
-      }
     };
     
     const getAddressFromCoordinates = async (lat: number, lng: number) => {

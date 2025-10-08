@@ -32,6 +32,8 @@ import { setDoc, doc, serverTimestamp } from 'firebase/firestore';
 import { FirebaseError } from 'firebase/app';
 import { cn } from '@/lib/utils';
 import { useState, useEffect } from 'react';
+import { FirestorePermissionError } from '@/firebase/errors';
+import { errorEmitter } from '@/firebase/error-emitter';
 
 const userSchema = z.object({
   name: z.string().min(1, 'Nama lengkap harus diisi'),
@@ -100,62 +102,83 @@ export default function NewUserPage() {
     }, [watchedRole, form]);
   
     async function onSubmit(data: UserFormValues) {
-      setIsSubmitting(true);
-      if (!auth || !firestore) {
-        toast({
-            variant: 'destructive',
-            title: 'Error',
-            description: 'Layanan Firebase tidak tersedia.',
-        });
-        setIsSubmitting(false);
-        return;
-      }
-      
-      try {
-        // Create user in Firebase Auth
-        const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
-        const user = userCredential.user;
-
-        // Create user profile in Firestore
-        const userDocRef = doc(firestore, 'users', user.uid);
-        await setDoc(userDocRef, {
-          uid: user.uid,
-          name: data.name,
-          email: data.email,
-          nrp: data.nrp,
-          pangkat: data.pangkat,
-          unit: ['Kanit', 'Staf'].includes(data.role) ? data.unit : null,
-          satuan: data.role === 'Lapangan' ? data.satuan : null,
-          role: data.role,
-          subRole: data.role === 'Pimpinan' ? data.subRole : null,
-          createdAt: serverTimestamp(),
-        });
-
-        toast({
-          title: 'Pengguna Dibuat',
-          description: `Akun untuk ${data.name} berhasil dibuat.`,
-        });
-        
-        router.push('/users');
-
-      } catch (error) {
-        console.error("Error creating user: ", error);
-        let description = "Terjadi kesalahan saat membuat pengguna.";
-        if (error instanceof FirebaseError) {
-          if (error.code === 'auth/email-already-in-use') {
-            description = "Alamat email ini sudah digunakan oleh akun lain.";
-          } else {
-            description = error.message;
-          }
+        setIsSubmitting(true);
+        if (!auth || !firestore) {
+            toast({
+                variant: 'destructive',
+                title: 'Error',
+                description: 'Layanan Firebase tidak tersedia.',
+            });
+            setIsSubmitting(false);
+            return;
         }
-        toast({
-          variant: "destructive",
-          title: "Gagal Membuat Pengguna",
-          description: description,
-        });
-      } finally {
-        setIsSubmitting(false);
-      }
+
+        try {
+            // Create user in Firebase Auth
+            const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
+            const user = userCredential.user;
+
+            // Create user profile in Firestore
+            const userDocRef = doc(firestore, 'users', user.uid);
+            const payload = {
+                uid: user.uid,
+                name: data.name,
+                email: data.email,
+                nrp: data.nrp,
+                pangkat: data.pangkat,
+                unit: ['Kanit', 'Staf'].includes(data.role) ? data.unit : null,
+                satuan: data.role === 'Lapangan' ? data.satuan : null,
+                role: data.role,
+                subRole: data.role === 'Pimpinan' ? data.subRole : null,
+                createdAt: serverTimestamp(),
+            };
+
+            setDoc(userDocRef, payload)
+                .then(() => {
+                    toast({
+                        title: 'Pengguna Dibuat',
+                        description: `Akun untuk ${data.name} berhasil dibuat.`,
+                    });
+                    router.push('/users');
+                })
+                .catch((error) => {
+                    console.error("Error creating user profile in Firestore: ", error);
+                     if (error instanceof FirebaseError && error.code.includes('permission-denied')) {
+                        const permissionError = new FirestorePermissionError({
+                            path: userDocRef.path,
+                            operation: 'create',
+                            requestResourceData: payload,
+                        });
+                        errorEmitter.emit('permission-error', permissionError);
+                    } else {
+                        toast({
+                            variant: "destructive",
+                            title: "Gagal Menyimpan Profil",
+                            description: error.message || "Terjadi kesalahan saat menyimpan profil pengguna.",
+                        });
+                    }
+                })
+                .finally(() => {
+                    setIsSubmitting(false);
+                });
+
+        } catch (error) {
+            console.error("Error creating user: ", error);
+            let description = "Terjadi kesalahan saat membuat pengguna.";
+            if (error instanceof FirebaseError) {
+                if (error.code === 'auth/email-already-in-use') {
+                    description = "Alamat email ini sudah digunakan oleh akun lain.";
+                } else {
+                    description = error.message;
+                }
+            }
+            toast({
+                variant: "destructive",
+                title: "Gagal Membuat Pengguna",
+                description: description,
+            });
+            setIsSubmitting(false);
+        }
     }
 
   return (
