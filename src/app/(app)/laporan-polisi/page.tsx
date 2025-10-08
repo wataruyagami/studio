@@ -61,14 +61,14 @@ export default function LaporanPolisiPage() {
         const newSet = new Set(prev);
         if (newSet.has(caseId)) {
             newSet.delete(caseId);
-             toast({ title: 'Atensi Dihapus', description: `Atensi untuk perkara ${caseNumber} telah dihapus.` });
+             (() => toast({ title: 'Atensi Dihapus', description: `Atensi untuk perkara ${caseNumber} telah dihapus.` }))();
         } else {
             newSet.add(caseId);
-            toast({
+            (() => toast({
                 variant: 'destructive',
                 title: 'Perkara Diberi Atensi',
                 description: `Perkara dengan nomor ${caseNumber} telah ditandai.`,
-              });
+              }))();
         }
         return newSet;
     });
