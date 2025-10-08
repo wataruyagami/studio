@@ -116,6 +116,7 @@ export function LaporanPolisiForm({ unit, onSubmitSuccess, showBackButton = fals
         const payload = {
           ...data,
           createdAt: serverTimestamp(),
+          statusUpdatedAt: serverTimestamp(),
           reportedBy: {
               uid: user.uid,
               name: user.name,
