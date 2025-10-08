@@ -43,30 +43,28 @@ const userSchema = z.object({
   satuan: z.string().optional(),
   role: z.enum(['Pimpinan', 'Kanit', 'Staf', 'Lapangan']),
   subRole: z.enum(['Kapolres', 'Wakapolres', 'Kasat']).optional(),
-}).refine(data => {
+}).superRefine((data, ctx) => {
     if (data.role === 'Pimpinan' && !data.subRole) {
-        return false;
+        ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: "Sub Role harus dipilih untuk Pimpinan",
+            path: ['subRole'],
+        });
     }
-    return true;
-}, {
-    message: "Sub Role harus dipilih untuk Pimpinan",
-    path: ['subRole'],
-}).refine(data => {
     if (['Kanit', 'Staf'].includes(data.role) && !data.unit) {
-        return false;
+        ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: "Unit harus dipilih",
+            path: ['unit'],
+        });
     }
-    return true;
-}, {
-    message: "Unit harus dipilih",
-    path: ['unit'],
-}).refine(data => {
     if (data.role === 'Lapangan' && (!data.satuan || data.satuan.trim() === '')) {
-        return false;
+         ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: "Satuan fungsi harus diisi",
+            path: ['satuan'],
+        });
     }
-    return true;
-}, {
-    message: "Satuan fungsi harus diisi",
-    path: ['satuan'],
 });
 
 type UserFormValues = z.infer<typeof userSchema>;
@@ -91,16 +89,10 @@ export default function NewUserPage() {
     const watchedRole = form.watch('role');
 
     useEffect(() => {
-        if (watchedRole === 'Pimpinan') {
-            form.setValue('unit', undefined);
-            form.setValue('satuan', '');
-        } else if (watchedRole === 'Lapangan') {
-            form.setValue('unit', undefined);
-            form.setValue('subRole', undefined);
-        } else { // Kanit, Staf
-            form.setValue('subRole', undefined);
-            form.setValue('satuan', '');
-        }
+        // Reset conditional fields when role changes
+        form.setValue('subRole', undefined);
+        form.setValue('unit', undefined);
+        form.setValue('satuan', '');
     }, [watchedRole, form]);
   
     async function onSubmit(data: UserFormValues) {
@@ -128,7 +120,7 @@ export default function NewUserPage() {
           email: data.email,
           nrp: data.nrp,
           pangkat: data.pangkat,
-          unit: data.role === 'Pimpinan' || data.role === 'Lapangan' ? null : data.unit,
+          unit: ['Kanit', 'Staf'].includes(data.role) ? data.unit : null,
           satuan: data.role === 'Lapangan' ? data.satuan : null,
           role: data.role,
           subRole: data.role === 'Pimpinan' ? data.subRole : null,
@@ -278,7 +270,7 @@ export default function NewUserPage() {
                                     render={({ field }) => (
                                     <FormItem>
                                         <FormLabel>Sub Role</FormLabel>
-                                        <Select onValueChange={field.onChange} value={field.value} disabled={watchedRole !== 'Pimpinan'}>
+                                        <Select onValueChange={field.onChange} value={field.value ?? ''} disabled={watchedRole !== 'Pimpinan'}>
                                         <FormControl>
                                             <SelectTrigger>
                                             <SelectValue placeholder="Pilih sub role" />
@@ -302,7 +294,7 @@ export default function NewUserPage() {
                             render={({ field }) => (
                             <FormItem>
                                 <FormLabel>Unit</FormLabel>
-                                <Select onValueChange={field.onChange} value={field.value} disabled={watchedRole === 'Pimpinan' || watchedRole === 'Lapangan'}>
+                                <Select onValueChange={field.onChange} value={field.value ?? ''} disabled={!['Kanit', 'Staf'].includes(watchedRole)}>
                                 <FormControl>
                                     <SelectTrigger>
                                     <SelectValue placeholder="Pilih unit" />
