@@ -28,9 +28,10 @@ import { useUser } from '@/hooks/use-user';
 import React, { useEffect, useRef, useState } from 'react';
 import { useFirebase, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy, limit } from 'firebase/firestore';
-import { useToast } from '@/hooks/use-toast';
 import type { CriminalCase } from '@/lib/types';
 import { UnitSelectionDialog } from './laporan-polisi/unit-selection-dialog';
+import { formatDistanceToNow } from 'date-fns';
+import { id } from 'date-fns/locale';
 
 const navItems = [
   { href: '/dashboard', label: 'Dashboard' },
@@ -44,9 +45,9 @@ export function Header() {
   const router = useRouter();
   const { user } = useUser();
   const { firestore } = useFirebase();
-  const { toast } = useToast();
 
-  const [hasNewNotification, setHasNewNotification] = useState(false);
+  const [notificationCount, setNotificationCount] = useState(0);
+  const [notifications, setNotifications] = useState<CriminalCase[]>([]);
   const isInitialLoad = useRef(true);
   const [isUnitDialogOpen, setIsUnitDialogOpen] = useState(false);
 
@@ -55,7 +56,7 @@ export function Header() {
     return query(
       collection(firestore, 'criminal_cases'),
       orderBy('createdAt', 'desc'),
-      limit(1)
+      limit(5) // Get latest 5 for the dropdown
     );
   }, [firestore]);
 
@@ -69,20 +70,17 @@ export function Header() {
 
     if (latestCases && latestCases.length > 0) {
       const latestCase = latestCases[0];
-      // Check if the case is new and not created by the current user
-      if (latestCase && latestCase.reportedBy?.uid !== user?.uid) {
-        toast({
-          title: "Laporan Perkara Baru",
-          description: `Laporan No. ${latestCase.nomor_laporan} telah ditambahkan.`,
-        });
-        setHasNewNotification(true);
+      // Only trigger for new cases not created by the current user
+      if (latestCase && latestCase.reportedBy?.uid !== user?.uid && !notifications.some(n => n.id === latestCase.id)) {
+        setNotifications(prev => [latestCase, ...prev].slice(0, 5));
+        setNotificationCount(prev => prev + 1);
       }
     }
-  }, [latestCases, user, toast]);
+  }, [latestCases, user, notifications]);
 
   const handleNotificationClick = () => {
-    setHasNewNotification(false);
-    // Potentially navigate to a notifications page or show a dropdown
+    // When the user opens the dropdown, reset the count
+    setNotificationCount(0);
   };
 
   const isLapangan = user?.role === 'Lapangan';
@@ -123,13 +121,42 @@ export function Header() {
         <div className={cn("flex items-center justify-end gap-2", !showFullHeader ? "w-auto" : "w-1/4")}>
           {!isLapangan && (
             <>
-              <Button variant="ghost" size="icon" onClick={handleNotificationClick} className="relative">
-                <Bell />
-                {hasNewNotification && (
-                  <span className="absolute top-2 right-2.5 h-2 w-2 rounded-full bg-red-500" />
-                )}
-                <span className="sr-only">Notifications</span>
-              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" onClick={handleNotificationClick} className="relative">
+                    <Bell />
+                    {notificationCount > 0 && (
+                      <span className="absolute top-1.5 right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-xs text-white">
+                        {notificationCount}
+                      </span>
+                    )}
+                    <span className="sr-only">Notifications</span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-80">
+                  <DropdownMenuLabel>Notifikasi Terbaru</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  {notifications.length > 0 ? (
+                    notifications.map(notif => (
+                      <DropdownMenuItem key={notif.id} onSelect={() => router.push('/laporan-polisi')}>
+                        <div className="flex flex-col">
+                           <p className="text-sm font-medium">{notif.perkara}</p>
+                           <p className="text-xs text-muted-foreground">
+                            LP: {notif.nomor_laporan}
+                           </p>
+                           <p className="text-xs text-muted-foreground">
+                            {notif.createdAt?.toDate ? formatDistanceToNow(notif.createdAt.toDate(), { addSuffix: true, locale: id }) : 'Baru saja'}
+                           </p>
+                        </div>
+                      </DropdownMenuItem>
+                    ))
+                  ) : (
+                    <div className="px-2 py-4 text-center text-sm text-muted-foreground">
+                        Tidak ada notifikasi baru.
+                    </div>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
               
               {showFullHeader && (
                 <DropdownMenu>
