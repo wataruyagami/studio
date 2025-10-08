@@ -21,6 +21,7 @@ import { ObjectDetail } from "@/components/pertambangan/object-detail";
 import { ObjectDetailPerkebunan } from "@/components/perkebunan/object-detail-perkebunan";
 import { LaporanPolisiDetail } from "@/components/laporan-polisi/laporan-polisi-detail";
 import { Badge } from "@/components/ui/badge";
+import { RadarChartPerkara } from "@/components/laporan-polisi/radar-chart-perkara";
 
 
 function AdminDashboard() {
@@ -97,18 +98,20 @@ function AdminDashboard() {
   const renderDetailView = () => {
     if (!selectedItem) {
       return (
-        <>
-            <CardHeader className="pb-2">
-                <CardTitle className="text-base flex items-center gap-2">
-                    <FileText className="h-4 w-4" />
-                    Detail Objek
-                </CardTitle>
-            </CardHeader>
-            <CardContent className="flex-1 flex flex-col items-center justify-center text-center p-8">
+        <div className="flex flex-col h-full p-4 space-y-4">
+            <Card className="flex-1 bg-muted/30 flex flex-col">
+                <CardHeader>
+                <CardTitle className="text-base">Distribusi Status Perkara per Unit</CardTitle>
+                </CardHeader>
+                <CardContent className="flex-1">
+                    <RadarChartPerkara data={criminalCases || []} />
+                </CardContent>
+            </Card>
+          <div className="flex flex-col items-center justify-center text-center p-8 rounded-lg bg-muted/30 mt-auto">
               <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
-              <p className="text-sm text-muted-foreground">Pilih item dari "Aktivitas Terbaru" untuk melihat detailnya.</p>
-            </CardContent>
-        </>
+              <p className="text-sm text-muted-foreground">Pilih item dari "Aktivitas Terbaru" untuk melihat detail lengkapnya di sini.</p>
+          </div>
+        </div>
       );
     }
 
