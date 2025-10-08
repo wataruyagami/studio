@@ -5,7 +5,7 @@ import React from 'react';
 import { Table } from '@tanstack/react-table';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { PlusCircle, FileDown, ListFilter, ArrowUpDown } from 'lucide-react';
+import { PlusCircle, FileDown, ListFilter, RefreshCw } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import {
     DropdownMenu,
@@ -27,6 +27,7 @@ interface DataTableToolbarProps<TData> {
   addLabel?: string;
   filterColumns?: FilterColumn[];
   showExport?: boolean;
+  onRefresh?: () => void;
 }
 
 export function DataTableToolbar<TData>({
@@ -36,6 +37,7 @@ export function DataTableToolbar<TData>({
   addLabel,
   filterColumns = [],
   showExport = true,
+  onRefresh,
 }: DataTableToolbarProps<TData>) {
   const router = useRouter();
 
@@ -96,10 +98,12 @@ export function DataTableToolbar<TData>({
               </DropdownMenuContent>
           </DropdownMenu>
         )}
-        <Button variant="outline" size="icon" className="h-8 w-8">
-            <ArrowUpDown className="h-4 w-4" />
-            <span className="sr-only">Sort</span>
-        </Button>
+        {onRefresh && (
+            <Button variant="outline" size="sm" className="h-8" onClick={onRefresh}>
+                <RefreshCw className="mr-2 h-4 w-4" />
+                Refresh
+            </Button>
+        )}
       </div>
       <div className="flex items-center space-x-2">
         {showExport && (

@@ -48,6 +48,7 @@ interface DataTableProps<TData, TValue> {
     addLabel?: string;
     filterColumns?: FilterColumn[];
     showExport?: boolean;
+    onRefresh?: () => void;
   }
   showPagination?: boolean;
   onRowClick?: (row: Row<TData>) => void;
