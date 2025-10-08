@@ -10,19 +10,21 @@ import type { CriminalCase } from '@/lib/types';
 import { LaporanPolisiDetail } from '@/components/laporan-polisi/laporan-polisi-detail';
 import { BookCopy, CheckCircle, FileStack, FolderOpen } from 'lucide-react';
 import { useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where } from 'firebase/firestore';
+import { collection, query, where, doc, updateDoc } from 'firebase/firestore';
 import { useFirebase } from '@/firebase/provider';
 import { useUser } from '@/hooks/use-user';
 import { UnitSelectionDialog } from '@/components/laporan-polisi/unit-selection-dialog';
+import { useToast } from '@/hooks/use-toast';
 
 export default function LaporanPolisiPage() {
   const { firestore } = useFirebase();
   const { user } = useUser();
+  const { toast } = useToast();
   const [isUnitDialogOpen, setIsUnitDialogOpen] = useState(false);
+  const [attentionCases, setAttentionCases] = useState<Set<string>>(new Set());
 
   const criminalCasesQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    // Always fetch all criminal cases, removing the role-based restriction.
     return collection(firestore, 'criminal_cases');
   }, [firestore]);
 
@@ -34,6 +36,43 @@ export default function LaporanPolisiPage() {
     setSelectedCase(prev => (prev && prev.id === clickedCase.id) ? null : clickedCase);
   }, []);
 
+  const handleUpdateStatus = useCallback(async (caseId: string, newStatus: CriminalCase['status_perkara']) => {
+    if (!firestore) return;
+    const caseDocRef = doc(firestore, 'criminal_cases', caseId);
+    try {
+      await updateDoc(caseDocRef, { status_perkara: newStatus });
+      toast({
+        title: 'Status Diperbarui',
+        description: `Status perkara telah diubah menjadi "${newStatus}".`,
+      });
+    } catch (error) {
+      console.error("Error updating status:", error);
+      toast({
+        variant: 'destructive',
+        title: 'Gagal Memperbarui',
+        description: 'Terjadi kesalahan saat mengubah status perkara.',
+      });
+    }
+  }, [firestore, toast]);
+
+  const handleGiveAttention = useCallback((caseId: string, caseNumber: string) => {
+    setAttentionCases(prev => {
+        const newSet = new Set(prev);
+        if (newSet.has(caseId)) {
+            newSet.delete(caseId);
+             toast({ title: 'Atensi Dihapus', description: `Atensi untuk perkara ${caseNumber} telah dihapus.` });
+        } else {
+            newSet.add(caseId);
+            toast({
+                variant: 'destructive',
+                title: 'Perkara Diberi Atensi',
+                description: `Perkara dengan nomor ${caseNumber} telah ditandai.`,
+              });
+        }
+        return newSet;
+    });
+  }, [toast]);
+
   const stats = React.useMemo(() => {
     const cases = data || [];
     const total = cases.length;
@@ -42,6 +81,8 @@ export default function LaporanPolisiPage() {
     const p21 = cases.filter(c => c.status_perkara === 'P21').length;
     return { total, lidik, sidik, p21 };
   }, [data]);
+  
+  const tableColumns = columns({ onUpdateStatus: handleUpdateStatus, onGiveAttention: handleGiveAttention });
 
   return (
     <>
@@ -101,7 +142,7 @@ export default function LaporanPolisiPage() {
           {/* Kolom Kiri - Tabel */}
           <div className="md:col-span-6 flex flex-col h-full overflow-hidden">
              <DataTable
-              columns={columns}
+              columns={tableColumns}
               data={data || []}
               isLoading={isLoading}
               toolbarProps={{
@@ -113,6 +154,7 @@ export default function LaporanPolisiPage() {
               }}
               onRowClick={handleRowClick}
               selectedRowId={selectedCase?.id}
+              attentionRowIds={attentionCases}
             />
           </div>
 

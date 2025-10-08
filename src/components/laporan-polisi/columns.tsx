@@ -11,13 +11,21 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  DropdownMenuSub,
+  DropdownMenuSubTrigger,
+  DropdownMenuSubContent,
+  DropdownMenuPortal,
 } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
-import { MoreHorizontal } from 'lucide-react';
+import { MoreHorizontal, AlertTriangle } from 'lucide-react';
 import { useUser } from '@/hooks/use-user';
-import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
+
+type ColumnsProps = {
+  onUpdateStatus: (caseId: string, newStatus: CriminalCase['status_perkara']) => void;
+  onGiveAttention: (caseId: string, caseNumber: string) => void;
+};
 
 const StatusBadge = ({ status }: { status: CriminalCase['status_perkara'] }) => {
   const variant: 'default' | 'secondary' | 'destructive' | 'outline' =
@@ -36,10 +44,11 @@ const StatusBadge = ({ status }: { status: CriminalCase['status_perkara'] }) => 
   return <Badge variant={variant} className={cn("whitespace-nowrap", statusColor)}>{status}</Badge>;
 };
 
-const RowActions = ({ row }: { row: any }) => {
+const ALL_STATUSES: CriminalCase['status_perkara'][] = ['Lidik', 'Sidik', 'Henti Lidik', 'Henti Sidik', 'HAP 1', 'HAP 2', 'P21', 'Lainnya'];
+
+const RowActions = ({ row, onUpdateStatus, onGiveAttention }: { row: any; onUpdateStatus: ColumnsProps['onUpdateStatus']; onGiveAttention: ColumnsProps['onGiveAttention'] }) => {
   const caseItem = row.original as CriminalCase;
   const { user } = useUser();
-  const { toast } = useToast();
 
   return (
     <DropdownMenu>
@@ -50,18 +59,36 @@ const RowActions = ({ row }: { row: any }) => {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem>
+        <DropdownMenuItem onClick={() => onGiveAttention(caseItem.id, caseItem.nomor_laporan)}>
+          <AlertTriangle className="mr-2 h-4 w-4" />
           Beri Atensi
         </DropdownMenuItem>
-        <DropdownMenuItem>
-          Edit Status
-        </DropdownMenuItem>
+        
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger>
+            <span>Edit Status</span>
+          </DropdownMenuSubTrigger>
+          <DropdownMenuPortal>
+            <DropdownMenuSubContent>
+              {ALL_STATUSES.map(status => (
+                <DropdownMenuItem 
+                  key={status} 
+                  onClick={() => onUpdateStatus(caseItem.id, status)}
+                  disabled={caseItem.status_perkara === status}
+                >
+                  {status}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuSubContent>
+          </DropdownMenuPortal>
+        </DropdownMenuSub>
+
       </DropdownMenuContent>
     </DropdownMenu>
   );
 };
 
-export const columns: ColumnDef<CriminalCase>[] = [
+export const columns = ({ onUpdateStatus, onGiveAttention }: ColumnsProps): ColumnDef<CriminalCase>[] => [
   {
     accessorKey: 'nomor_laporan',
     header: 'Nomor LP',
@@ -78,7 +105,6 @@ export const columns: ColumnDef<CriminalCase>[] = [
     cell: ({ row }) => {
       const value = row.getValue('tanggal_laporan') as any;
       if (!value) return null;
-      // Firestore Timestamps have a toDate() method.
       const date = value.toDate ? value.toDate() : new Date(value);
       try {
         return format(date, 'dd/MM/yy');
@@ -98,6 +124,6 @@ export const columns: ColumnDef<CriminalCase>[] = [
   },
   {
     id: 'actions',
-    cell: ({ row }) => <RowActions row={row} />,
+    cell: ({ row }) => <RowActions row={row} onUpdateStatus={onUpdateStatus} onGiveAttention={onGiveAttention} />,
   },
 ];

@@ -55,6 +55,7 @@ interface DataTableProps<TData, TValue> {
   onRowClick?: (row: Row<TData>) => void;
   selectedRowId?: string;
   onRowHover?: (row: Row<TData> | null) => void;
+  attentionRowIds?: Set<string>;
 }
 
 export function DataTable<TData, TValue>({
@@ -66,6 +67,7 @@ export function DataTable<TData, TValue>({
   onRowClick,
   selectedRowId,
   onRowHover,
+  attentionRowIds = new Set(),
 }: DataTableProps<TData, TValue>) {
   const [rowSelection, setRowSelection] = React.useState({});
   const [columnVisibility, setColumnVisibility] =
@@ -140,7 +142,8 @@ export function DataTable<TData, TValue>({
                     onMouseEnter={() => onRowHover && onRowHover(row)}
                     className={cn(
                       onRowClick ? 'cursor-pointer' : '',
-                      selectedRowId === (row.original as any).id ? 'bg-accent text-accent-foreground' : ''
+                      selectedRowId === (row.original as any).id ? 'bg-accent text-accent-foreground' : '',
+                      attentionRowIds.has((row.original as any).id) ? 'bg-destructive/20 hover:bg-destructive/30' : ''
                     )}
                   >
                     {row.getVisibleCells().map((cell) => (
