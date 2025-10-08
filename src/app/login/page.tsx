@@ -23,6 +23,7 @@ import { useAuth } from '@/firebase';
 import { FirebaseError } from 'firebase/app';
 import { useState } from 'react';
 import { signInWithEmailAndPassword } from 'firebase/auth';
+import { doc, getFirestore, serverTimestamp, updateDoc } from 'firebase/firestore';
 
 const loginSchema = z.object({
   email: z.string().email('Alamat email tidak valid'),
@@ -35,6 +36,7 @@ export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
   const auth = useAuth();
+  const firestore = auth ? getFirestore(auth.app) : null;
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -48,7 +50,7 @@ export default function LoginPage() {
 
   async function onSubmit(data: LoginFormValues) {
     setIsSubmitting(true);
-    if (!auth) {
+    if (!auth || !firestore) {
         toast({
             variant: 'destructive',
             title: 'Error',
@@ -58,7 +60,14 @@ export default function LoginPage() {
         return;
     }
     try {
-        await signInWithEmailAndPassword(auth, data.email, data.password);
+        const userCredential = await signInWithEmailAndPassword(auth, data.email, data.password);
+        
+        // Update last login timestamp
+        const userDocRef = doc(firestore, 'users', userCredential.user.uid);
+        await updateDoc(userDocRef, {
+            lastLogin: serverTimestamp()
+        });
+
         // The redirect is now handled by the main layout effect.
         // We can simply push to dashboard as a client-side navigation.
         router.replace('/dashboard');

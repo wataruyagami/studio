@@ -1,5 +1,4 @@
 
-
 export type User = {
   uid: string;
   name: string;
@@ -12,7 +11,7 @@ export type User = {
   pangkat?: string;
   unit?: 'Pidum' | 'PPA' | 'Eksus' | 'Tipidter' | 'Tipidkor';
   satuan?: string;
-  lastLogin?: Date;
+  lastLogin?: any; // Firestore Timestamp
 };
 
 export type SubmittedBy = {
@@ -64,4 +63,3 @@ export type CriminalCase = {
   attentionGivenAt?: any; // Firestore Timestamp
   statusUpdatedAt?: any; // Firestore Timestamp
 };
-
