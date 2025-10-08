@@ -77,6 +77,9 @@ export default function NewPertambanganPage() {
       defaultValues: {
         nama_perusahaan: '',
         nama_pemilik: '',
+        latitude: '',
+        longitude: '',
+        alamat: '',
         keterangan: '',
       },
     });
@@ -495,3 +498,5 @@ export default function NewPertambanganPage() {
     </div>
   );
 }
+
+    

@@ -65,9 +65,12 @@ export default function NewPerkebunanPage() {
     const form = useForm<PerkebunanFormValues>({
         resolver: zodResolver(perkebunanSchema),
         defaultValues: {
-        nama_perusahaan: '',
-        nama_pemilik: '',
-        keterangan: '',
+            nama_perusahaan: '',
+            nama_pemilik: '',
+            latitude: '',
+            longitude: '',
+            alamat: '',
+            keterangan: '',
         },
     });
 
@@ -481,3 +484,5 @@ export default function NewPerkebunanPage() {
     </div>
   );
 }
+
+    
