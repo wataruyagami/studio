@@ -6,13 +6,21 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { DataTable } from '@/components/data-table/data-table';
 import { columns } from '@/components/laporan-polisi/columns';
-import { criminalCases } from '@/lib/data';
 import type { CriminalCase } from '@/lib/types';
 import { LaporanPolisiDetail } from '@/components/laporan-polisi/laporan-polisi-detail';
 import { BookCopy, CheckCircle, FileStack, FolderOpen } from 'lucide-react';
+import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
+import { collection } from 'firebase/firestore';
 
 export default function LaporanPolisiPage() {
-  const data = criminalCases;
+  const { firestore } = useFirebase();
+
+  const criminalCasesQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'criminal_cases');
+  }, [firestore]);
+
+  const { data, isLoading } = useCollection<CriminalCase>(criminalCasesQuery);
   const [selectedCase, setSelectedCase] = React.useState<CriminalCase | null>(null);
 
   const handleRowClick = (row: any) => {
@@ -25,10 +33,11 @@ export default function LaporanPolisiPage() {
   };
 
   const stats = React.useMemo(() => {
-    const total = data.length;
-    const lidik = data.filter(c => c.status_perkara === 'Lidik').length;
-    const sidik = data.filter(c => c.status_perkara === 'Sidik').length;
-    const p21 = data.filter(c => c.status_perkara === 'P21').length;
+    const cases = data || [];
+    const total = cases.length;
+    const lidik = cases.filter(c => c.status_perkara === 'Lidik').length;
+    const sidik = cases.filter(c => c.status_perkara === 'Sidik').length;
+    const p21 = cases.filter(c => c.status_perkara === 'P21').length;
     return { total, lidik, sidik, p21 };
   }, [data]);
 
@@ -43,7 +52,7 @@ export default function LaporanPolisiPage() {
             <FileStack className="h-4 w-4 text-chart-1" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats.total}</div>
+            <div className="text-2xl font-bold">{isLoading ? '...' : stats.total}</div>
             <p className="text-xs text-muted-foreground">Jumlah semua laporan perkara</p>
           </CardContent>
         </Card>
@@ -55,7 +64,7 @@ export default function LaporanPolisiPage() {
             <FolderOpen className="h-4 w-4 text-chart-2" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats.lidik}</div>
+            <div className="text-2xl font-bold">{isLoading ? '...' : stats.lidik}</div>
              <p className="text-xs text-muted-foreground">Perkara dalam proses lidik</p>
           </CardContent>
         </Card>
@@ -67,7 +76,7 @@ export default function LaporanPolisiPage() {
             <BookCopy className="h-4 w-4 text-chart-4" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats.sidik}</div>
+            <div className="text-2xl font-bold">{isLoading ? '...' : stats.sidik}</div>
              <p className="text-xs text-muted-foreground">Perkara dalam proses sidik</p>
           </CardContent>
         </Card>
@@ -79,7 +88,7 @@ export default function LaporanPolisiPage() {
             <CheckCircle className="h-4 w-4 text-green-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats.p21}</div>
+            <div className="text-2xl font-bold">{isLoading ? '...' : stats.p21}</div>
              <p className="text-xs text-muted-foreground">Perkara dinyatakan lengkap</p>
           </CardContent>
         </Card>
@@ -90,7 +99,8 @@ export default function LaporanPolisiPage() {
         <div className="md:col-span-6 flex flex-col h-full overflow-hidden">
            <DataTable
             columns={columns}
-            data={data}
+            data={data || []}
+            isLoading={isLoading}
             toolbarProps={{
               filterColumnId: "nomor_laporan",
               addHref: "/laporan-polisi/new",
@@ -108,7 +118,7 @@ export default function LaporanPolisiPage() {
         {/* Kolom Kanan - Detail */}
         <Card className="md:col-span-4 flex flex-col h-full overflow-hidden">
             <ScrollArea className="flex-1">
-                <LaporanPolisiDetail caseData={selectedCase} data={data} />
+                <LaporanPolisiDetail caseData={selectedCase} data={data || []} />
             </ScrollArea>
         </Card>
       </div>

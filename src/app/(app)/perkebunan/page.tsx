@@ -8,14 +8,24 @@ import { MapComponent } from "@/components/map";
 import { BarChartPerkebunan } from "@/components/perkebunan/bar-chart-perkebunan";
 import { DataTable } from "@/components/data-table/data-table";
 import { columns } from "@/components/perkebunan/columns";
-import { sectorObjects } from "@/lib/data";
 import type { SectorObject } from '@/lib/types';
 import { ObjectDetailPerkebunan } from '@/components/perkebunan/object-detail-perkebunan';
+import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
+import { collection, query, where } from 'firebase/firestore';
+import { Skeleton } from '@/components/ui/skeleton';
 
 const KUTAI_KARTANEGARA_CENTER = {lat: -0.444, lng: 116.992};
 
 export default function PerkebunanPage() {
-  const data = sectorObjects.filter(obj => obj.type === 'Perkebunan');
+  const { firestore } = useFirebase();
+
+  const plantationsQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, 'plantations'), where('type', '==', 'Perkebunan'));
+  }, [firestore]);
+
+  const { data, isLoading } = useCollection<SectorObject>(plantationsQuery);
+
   const [selectedObject, setSelectedObject] = React.useState<SectorObject | null>(null);
   const [hoveredObject, setHoveredObject] = React.useState<SectorObject | null>(null);
   const [mapCenter, setMapCenter] = React.useState(KUTAI_KARTANEGARA_CENTER);
@@ -41,7 +51,7 @@ export default function PerkebunanPage() {
   };
 
   const handleMarkerClick = (markerId: string) => {
-    const clickedObject = data.find(d => d.id === markerId);
+    const clickedObject = data?.find(d => d.id === markerId);
     if (clickedObject) {
       if (selectedObject && selectedObject.id === clickedObject.id) {
         setSelectedObject(null);
@@ -53,13 +63,13 @@ export default function PerkebunanPage() {
     }
   };
   
-  const markers = data.map(d => ({
+  const markers = data?.map(d => ({
     lat: d.latitude,
     lng: d.longitude,
     id: d.id,
     name: d.name,
     subType: d.subType,
-  }));
+  })) ?? [];
 
   const displayId = selectedObject?.id || hoveredObject?.id;
 
@@ -86,22 +96,32 @@ export default function PerkebunanPage() {
           </Card>
           <Card className="row-span-3 flex flex-col overflow-hidden">
             <CardContent className="p-2 h-full flex flex-col">
-              <DataTable
-                columns={columns}
-                data={data}
-                toolbarProps={{
-                  filterColumnId: "name",
-                  addHref: "/perkebunan/new",
-                  addLabel: "Tambah Objek",
-                  filterColumns: [
-                    { columnId: "subType", title: "Filter by Kategori" },
-                    { columnId: "location", title: "Filter by Lokasi" }
-                  ]
-                }}
-                onRowClick={handleRowClick}
-                selectedRowId={selectedObject?.id}
-                onRowHover={(row) => setHoveredObject(row ? row.original as SectorObject : null)}
-              />
+              {isLoading ? (
+                  <div className="space-y-4 h-full">
+                    <div className="flex justify-between">
+                      <Skeleton className="h-8 w-[200px]" />
+                      <Skeleton className="h-8 w-32" />
+                    </div>
+                    <Skeleton className="h-full w-full" />
+                  </div>
+              ) : (
+                <DataTable
+                  columns={columns}
+                  data={data || []}
+                  toolbarProps={{
+                    filterColumnId: "name",
+                    addHref: "/perkebunan/new",
+                    addLabel: "Tambah Objek",
+                    filterColumns: [
+                      { columnId: "subType", title: "Filter by Kategori" },
+                      { columnId: "location", title: "Filter by Lokasi" }
+                    ]
+                  }}
+                  onRowClick={handleRowClick}
+                  selectedRowId={selectedObject?.id}
+                  onRowHover={(row) => setHoveredObject(row ? row.original as SectorObject : null)}
+                />
+              )}
             </CardContent>
           </Card>
         </div>
@@ -110,7 +130,7 @@ export default function PerkebunanPage() {
         {/* Kolom 3 */}
         <Card className="md:col-span-3 flex flex-col h-full overflow-hidden">
           <ScrollArea className="flex-1">
-            <ObjectDetailPerkebunan object={selectedObject} data={data} hoveredObject={hoveredObject} />
+            <ObjectDetailPerkebunan object={selectedObject} data={data || []} hoveredObject={hoveredObject} />
           </ScrollArea>
         </Card>
       </div>
