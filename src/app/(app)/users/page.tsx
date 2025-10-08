@@ -24,12 +24,15 @@ export default function UsersPage() {
   const { data: usersData, isLoading: isUsersLoading } = useCollection<User>(usersQuery);
 
   useEffect(() => {
-    if (!isUserLoading && user?.role !== 'Admin') {
+    // Only redirect if loading is complete and the user is defined but not an admin
+    if (!isUserLoading && user && user.role !== 'Admin') {
       router.replace('/dashboard');
     }
   }, [user, isUserLoading, router]);
 
-  if (isUserLoading || user?.role !== 'Admin') {
+  // Show skeleton while loading user auth state OR if the user is not an admin (before redirect).
+  // This prevents a brief flash of the user page for non-admin users.
+  if (isUserLoading || (!isUserLoading && user?.role !== 'Admin')) {
     return (
       <div className="space-y-4 h-full flex flex-col p-4 md:p-6">
         <div className="flex items-center justify-between">
@@ -46,6 +49,7 @@ export default function UsersPage() {
     );
   }
 
+  // At this point, user is loaded and is an Admin.
   return (
     <div className="space-y-4 h-full flex flex-col p-4 md:p-6">
       <div className="flex items-center justify-between">
@@ -59,6 +63,7 @@ export default function UsersPage() {
       <DataTable
         columns={columns}
         data={usersData || []}
+        isLoading={isUsersLoading}
         toolbarProps={{
           filterColumnId: "name",
           addHref: "/users/new",

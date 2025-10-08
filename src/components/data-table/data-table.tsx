@@ -31,6 +31,7 @@ import { DataTablePagination } from './data-table-pagination';
 import { DataTableToolbar } from './data-table-toolbar';
 import { ScrollArea } from '../ui/scroll-area';
 import { cn } from '@/lib/utils';
+import { Skeleton } from '../ui/skeleton';
 
 interface FilterColumn {
     columnId: string;
@@ -40,6 +41,7 @@ interface FilterColumn {
 interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[];
   data: TData[];
+  isLoading?: boolean;
   toolbarProps: {
     filterColumnId: string;
     addHref?: string;
@@ -56,6 +58,7 @@ interface DataTableProps<TData, TValue> {
 export function DataTable<TData, TValue>({
   columns,
   data,
+  isLoading,
   toolbarProps,
   showPagination = true,
   onRowClick,
@@ -116,7 +119,17 @@ export function DataTable<TData, TValue>({
               ))}
             </TableHeader>
             <TableBody>
-              {table.getRowModel().rows?.length ? (
+              {isLoading ? (
+                Array.from({ length: 10 }).map((_, i) => (
+                    <TableRow key={`skeleton-${i}`}>
+                        {columns.map((column, j) => (
+                            <TableCell key={`skeleton-cell-${i}-${j}`}>
+                                <Skeleton className="h-6 w-full" />
+                            </TableCell>
+                        ))}
+                    </TableRow>
+                ))
+              ) : table.getRowModel().rows?.length ? (
                 table.getRowModel().rows.map((row) => (
                   <TableRow
                     key={row.id}
