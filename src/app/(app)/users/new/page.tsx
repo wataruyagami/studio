@@ -95,9 +95,9 @@ export default function NewUserPage() {
     const watchedRole = form.watch('role');
 
     useEffect(() => {
-        form.setValue('subRole', undefined);
-        form.setValue('unit', undefined);
-        form.setValue('satuan', '');
+        form.resetField('subRole');
+        form.resetField('unit');
+        form.resetField('satuan', { defaultValue: '' });
     }, [watchedRole, form]);
   
     async function onSubmit(data: UserFormValues) {
@@ -352,5 +352,3 @@ export default function NewUserPage() {
     </div>
   );
 }
-
-    
