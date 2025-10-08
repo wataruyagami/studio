@@ -249,7 +249,7 @@ export default function NewPertambanganPage() {
                 name: user.name,
                 nrp: user.nrp,
                 pangkat: user.pangkat,
-                unit: user.unit,
+                unit: user.satuan || user.unit,
             },
         };
 
