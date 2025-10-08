@@ -19,7 +19,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { AppLogo } from '@/components/icons';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
-import { ShieldCheck, KeyRound, Send, Loader2 } from 'lucide-react';
+import { ShieldCheck, KeyRound, Send, Loader2, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '@/firebase';
 import { RecaptchaVerifier, signInWithPhoneNumber, ConfirmationResult, createUserWithEmailAndPassword } from 'firebase/auth';
 import { doc, getFirestore, serverTimestamp, setDoc } from 'firebase/firestore';
@@ -57,6 +57,7 @@ export default function RegisterPage() {
   const [step, setStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [phoneNumber, setPhoneNumber] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
   const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
   const router = useRouter();
@@ -101,7 +102,6 @@ export default function RegisterPage() {
     return () => {
         if (recaptchaVerifierRef.current) {
             recaptchaVerifierRef.current.clear();
-            recaptchaVerifierRef.current = null;
         }
     };
   }, [auth]);
@@ -341,7 +341,14 @@ export default function RegisterPage() {
                         render={({ field }) => (
                             <FormItem>
                                 <FormLabel>Password</FormLabel>
-                                <FormControl><Input type="password" placeholder="Min. 8 karakter" {...field} /></FormControl>
+                                <div className="relative">
+                                    <FormControl>
+                                        <Input type={showPassword ? 'text' : 'password'} placeholder="Min. 8 karakter" {...field} />
+                                    </FormControl>
+                                    <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute inset-y-0 right-0 flex items-center pr-3">
+                                        {showPassword ? <EyeOff className="h-4 w-4 text-muted-foreground" /> : <Eye className="h-4 w-4 text-muted-foreground" />}
+                                    </button>
+                                </div>
                                 <FormMessage />
                             </FormItem>
                         )}
@@ -362,3 +369,4 @@ export default function RegisterPage() {
   );
 }
 
+    

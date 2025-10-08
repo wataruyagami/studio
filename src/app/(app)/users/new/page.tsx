@@ -22,7 +22,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { ArrowLeft, Loader2, Save } from 'lucide-react';
+import { ArrowLeft, Loader2, Save, Eye, EyeOff } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import React from 'react';
@@ -31,6 +31,7 @@ import { createUserWithEmailAndPassword } from 'firebase/auth';
 import { setDoc, doc, serverTimestamp } from 'firebase/firestore';
 import { FirebaseError } from 'firebase/app';
 import { cn } from '@/lib/utils';
+import { useState } from 'react';
 
 const userSchema = z.object({
   name: z.string().min(1, 'Nama lengkap harus diisi'),
@@ -58,6 +59,7 @@ export default function NewUserPage() {
     const router = useRouter();
     const { auth, firestore } = useFirebase();
     const [isSubmitting, setIsSubmitting] = React.useState(false);
+    const [showPassword, setShowPassword] = useState(false);
 
     const form = useForm<UserFormValues>({
       resolver: zodResolver(userSchema),
@@ -175,9 +177,14 @@ export default function NewUserPage() {
                             render={({ field }) => (
                             <FormItem>
                                 <FormLabel>Password</FormLabel>
+                                <div className="relative">
                                 <FormControl>
-                                <Input type="password" placeholder="Minimal 8 karakter" {...field} />
+                                <Input type={showPassword ? 'text' : 'password'} placeholder="Minimal 8 karakter" {...field} />
                                 </FormControl>
+                                <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute inset-y-0 right-0 flex items-center pr-3">
+                                    {showPassword ? <EyeOff className="h-4 w-4 text-muted-foreground" /> : <Eye className="h-4 w-4 text-muted-foreground" />}
+                                </button>
+                                </div>
                                 <FormMessage />
                             </FormItem>
                             )}
@@ -299,3 +306,5 @@ export default function NewUserPage() {
     </div>
   );
 }
+
+    
