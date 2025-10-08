@@ -21,7 +21,8 @@ import { ObjectDetail } from "@/components/pertambangan/object-detail";
 import { ObjectDetailPerkebunan } from "@/components/perkebunan/object-detail-perkebunan";
 import { LaporanPolisiDetail } from "@/components/laporan-polisi/laporan-polisi-detail";
 import { Badge } from "@/components/ui/badge";
-import { RadarChartPerkara } from "@/components/laporan-polisi/radar-chart-perkara";
+import { ObjectPieChart } from "@/components/dashboard/object-pie-chart";
+import { CaseStatusPieChart } from "@/components/dashboard/case-status-pie-chart";
 
 
 function AdminDashboard() {
@@ -112,16 +113,26 @@ function AdminDashboard() {
         <div className="flex flex-col h-full p-4 space-y-4">
             <Card className="flex-1 bg-muted/30 flex flex-col">
                 <CardHeader>
-                <CardTitle className="text-base">Distribusi Status Perkara per Unit</CardTitle>
+                  <CardTitle className="text-base">Perbandingan Objek</CardTitle>
                 </CardHeader>
-                <CardContent className="flex-1">
-                    <RadarChartPerkara data={criminalCases || []} />
+                <CardContent className="flex-1 -mt-4">
+                    <ObjectPieChart 
+                      miningCount={stats.totalMinings} 
+                      plantationCount={stats.totalPlantations} 
+                    />
                 </CardContent>
             </Card>
-          <div className="flex flex-col items-center justify-center text-center p-8 rounded-lg bg-muted/30 mt-auto">
-              <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
-              <p className="text-sm text-muted-foreground">Pilih item dari "Aktivitas Terbaru" untuk melihat detail lengkapnya di sini.</p>
-          </div>
+            <Card className="flex-1 bg-muted/30 flex flex-col">
+                <CardHeader>
+                  <CardTitle className="text-base">Perbandingan Status Perkara</CardTitle>
+                </CardHeader>
+                <CardContent className="flex-1 -mt-4">
+                    <CaseStatusPieChart
+                      processedCount={stats.processedCases}
+                      completedCount={stats.completedCases}
+                    />
+                </CardContent>
+            </Card>
         </div>
       );
     }
@@ -345,3 +356,5 @@ export default function DashboardPage() {
 
   return <AdminDashboard />;
 }
+
+    
