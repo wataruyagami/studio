@@ -3,11 +3,11 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useFirebase } from '@/firebase';
 import { useUser } from '@/hooks/use-user';
-import { collection, getDocs, query, orderBy } from 'firebase/firestore';
+import { collection, getDocs, query, orderBy, deleteDoc, doc, FirestoreError } from 'firebase/firestore';
 import type { User } from '@/lib/types';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Loader2, ShieldAlert, UserPlus, RefreshCw } from 'lucide-react';
+import { Loader2, ShieldAlert, UserPlus, RefreshCw, Edit, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -18,15 +18,30 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { useToast } from '@/hooks/use-toast';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 export default function UsersPage() {
   const router = useRouter();
   const { firestore } = useFirebase();
   const { user: currentUser, isUserLoading: isAuthLoading } = useUser();
+  const { toast } = useToast();
 
   const [users, setUsers] = useState<User[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [userToDelete, setUserToDelete] = useState<User | null>(null);
 
   const fetchUsers = useCallback(async () => {
     if (!firestore) return;
@@ -34,28 +49,64 @@ export default function UsersPage() {
     setIsLoading(true);
     setError(null);
 
-    try {
-      const usersQuery = query(collection(firestore, 'users'), orderBy('name', 'asc'));
-      const querySnapshot = await getDocs(usersQuery);
-      const usersData = querySnapshot.docs.map(doc => ({
-        ...doc.data(),
-        uid: doc.id,
-      })) as User[];
-      setUsers(usersData);
-    } catch (err) {
-      console.error("Error fetching users:", err);
-      setError("Gagal memuat data pengguna. Silakan coba lagi.");
-    } finally {
-      setIsLoading(false);
-    }
+    const usersQuery = query(collection(firestore, 'users'), orderBy('name', 'asc'));
+    
+    getDocs(usersQuery)
+      .then(querySnapshot => {
+        const usersData = querySnapshot.docs.map(doc => ({
+          ...doc.data(),
+          uid: doc.id,
+        })) as User[];
+        setUsers(usersData);
+        setIsLoading(false);
+      })
+      .catch(err => {
+        // This is the new error handling part
+        if (err instanceof FirestoreError && err.code === 'permission-denied') {
+          const contextualError = new FirestorePermissionError({
+            path: 'users',
+            operation: 'list',
+          });
+          errorEmitter.emit('permission-error', contextualError);
+        } else {
+          // For other types of errors, log them and show a generic message
+          console.error("Error fetching users:", err);
+          setError("Gagal memuat data pengguna. Silakan coba lagi.");
+        }
+        setIsLoading(false);
+      });
+
   }, [firestore]);
 
+
   useEffect(() => {
-    // Hanya fetch data jika user sudah selesai loading dan merupakan admin
     if (!isAuthLoading && currentUser?.role === 'Admin') {
       fetchUsers();
     }
   }, [isAuthLoading, currentUser, fetchUsers]);
+
+  const handleDelete = async () => {
+    if (!userToDelete || !firestore) return;
+
+    const userDocRef = doc(firestore, 'users', userToDelete.uid);
+    try {
+      await deleteDoc(userDocRef);
+      toast({
+        title: 'Pengguna Dihapus',
+        description: `Pengguna ${userToDelete.name} telah berhasil dihapus.`,
+      });
+      setUsers(prevUsers => prevUsers.filter(u => u.uid !== userToDelete.uid));
+    } catch (err) {
+      console.error("Error deleting user:", err);
+      toast({
+        variant: 'destructive',
+        title: 'Gagal Menghapus',
+        description: 'Terjadi kesalahan saat menghapus pengguna.',
+      });
+    } finally {
+      setUserToDelete(null);
+    }
+  };
 
   if (isAuthLoading) {
     return (
@@ -89,14 +140,14 @@ export default function UsersPage() {
           </p>
         </div>
         <div className="flex gap-2">
-            <Button variant="outline" onClick={fetchUsers} disabled={isLoading}>
-                <RefreshCw className={`mr-2 h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
-                Refresh Data
-            </Button>
-            <Button onClick={() => router.push('/users/new')}>
-                <UserPlus className="mr-2 h-4 w-4" />
-                Tambah Pengguna
-            </Button>
+          <Button variant="outline" onClick={fetchUsers} disabled={isLoading}>
+            <RefreshCw className={`mr-2 h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
+            Refresh Data
+          </Button>
+          <Button onClick={() => router.push('/users/new')}>
+            <UserPlus className="mr-2 h-4 w-4" />
+            Tambah Pengguna
+          </Button>
         </div>
       </div>
 
@@ -136,9 +187,12 @@ export default function UsersPage() {
                       <TableCell>{user.unit}</TableCell>
                       <TableCell><Badge>{user.role}</Badge></TableCell>
                       <TableCell className="text-right">
-                         {/* Placeholder for future actions */}
-                        <Button variant="ghost" size="sm" disabled>Edit</Button>
-                        <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" disabled>Hapus</Button>
+                        <Button variant="ghost" size="sm" onClick={() => router.push(`/users/${user.uid}/edit`)}>
+                          <Edit className="h-4 w-4 mr-2" /> Edit
+                        </Button>
+                        <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => setUserToDelete(user)}>
+                          <Trash2 className="h-4 w-4 mr-2" /> Hapus
+                        </Button>
                       </TableCell>
                     </TableRow>
                   ))
@@ -154,6 +208,23 @@ export default function UsersPage() {
           </div>
         </CardContent>
       </Card>
+
+      <AlertDialog open={!!userToDelete} onOpenChange={(open) => !open && setUserToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Anda yakin?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Tindakan ini akan menghapus data pengguna <span className="font-bold">{userToDelete?.name}</span> secara permanen dari database. Tindakan ini tidak dapat dibatalkan.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90">
+              Ya, Hapus
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
