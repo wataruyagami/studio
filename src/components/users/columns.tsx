@@ -13,15 +13,11 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
-import { Edit, MoreHorizontal, Trash2 } from 'lucide-react';
+import { MoreHorizontal } from 'lucide-react';
 import { useUser } from '@/hooks/use-user';
+import { useToast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
 import { id } from 'date-fns/locale';
-import { useRouter } from 'next/navigation';
-
-type ColumnsProps = {
-  onDelete: (user: User) => void;
-};
 
 const RoleBadge = ({ role, subRole }: { role: User['role'], subRole?: User['subRole'] }) => {
   const variant: 'default' | 'secondary' | 'destructive' | 'outline' =
@@ -36,14 +32,11 @@ const RoleBadge = ({ role, subRole }: { role: User['role'], subRole?: User['subR
   return <Badge variant={variant} className="capitalize">{displayRole}</Badge>;
 };
 
-const RowActions = ({ user, onDelete }: { user: User, onDelete: (user: User) => void }) => {
+const RowActions = ({ row }: { row: any }) => {
+  const item = row.original as User;
   const { user: currentUser } = useUser();
-  const router = useRouter();
+  const { toast } = useToast();
 
-  const handleEdit = () => {
-    router.push(`/users/${user.uid}/edit`);
-  };
-  
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -53,26 +46,25 @@ const RowActions = ({ user, onDelete }: { user: User, onDelete: (user: User) => 
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuLabel>Aksi</DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={handleEdit}>
-          <Edit className="mr-2 h-4 w-4" />
-          Edit
+        <DropdownMenuLabel>Actions</DropdownMenuLabel>
+        <DropdownMenuItem onClick={() => navigator.clipboard.writeText(item.email)}>
+          Copy Email
         </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem>Edit</DropdownMenuItem>
         <DropdownMenuItem
           className="text-destructive"
-          disabled={currentUser?.role !== 'Admin' || currentUser?.uid === user.uid}
-          onClick={() => onDelete(user)}
+          disabled={currentUser?.role !== 'Admin'}
+          onClick={() => toast({ title: "Action Disabled", description: "Delete action is for administrators only."})}
         >
-          <Trash2 className="mr-2 h-4 w-4" />
-          Hapus
+          Delete
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
 };
 
-export const columns = ({ onDelete }: ColumnsProps): ColumnDef<User>[] => [
+export const columns: ColumnDef<User>[] = [
   {
     accessorKey: 'name',
     header: 'Nama',
@@ -103,21 +95,15 @@ export const columns = ({ onDelete }: ColumnsProps): ColumnDef<User>[] => [
   },
   {
     accessorKey: 'lastLogin',
-    header: 'Login Terakhir',
+    header: 'Last Login',
     cell: ({ row }) => {
-        const lastLoginValue = row.getValue('lastLogin');
-        if (!lastLoginValue) return <span className="text-muted-foreground">-</span>;
-        
-        // Firestore Timestamps can be objects, so we need to convert them
-        const lastLogin = (lastLoginValue as any).toDate ? (lastLoginValue as any).toDate() : new Date(lastLoginValue as string);
-        
-        if (isNaN(lastLogin.getTime())) return <span className="text-muted-foreground">-</span>;
-
-        return format(lastLogin, 'dd MMM yyyy, HH:mm', { locale: id });
+        const lastLogin = row.getValue('lastLogin') as Date | undefined;
+        if (!lastLogin) return <span className="text-muted-foreground">-</span>;
+        return format(new Date(lastLogin), 'dd MMM yyyy, HH:mm', { locale: id });
     }
   },
   {
     id: 'actions',
-    cell: ({ row }) => <RowActions user={row.original} onDelete={onDelete} />,
+    cell: ({ row }) => <RowActions row={row} />,
   },
 ];

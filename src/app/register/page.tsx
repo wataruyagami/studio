@@ -22,7 +22,7 @@ import { useToast } from '@/hooks/use-toast';
 import { ShieldCheck, Phone, KeyRound, User, Mail, Briefcase, Building, Send, ArrowLeft } from 'lucide-react';
 import { useAuth, setDocumentNonBlocking } from '@/firebase';
 import { getAuth, RecaptchaVerifier, signInWithPhoneNumber, ConfirmationResult } from 'firebase/auth';
-import { doc, getFirestore } from 'firebase/firestore';
+import { doc, getFirestore, serverTimestamp } from 'firebase/firestore';
 import 'react-phone-number-input/style.css';
 import PhoneInput, { isValidPhoneNumber } from 'react-phone-number-input';
 import { cn } from '@/lib/utils';
@@ -46,11 +46,9 @@ type OtpFormValues = z.infer<typeof otpSchema>;
 
 const registrationSchema = z.object({
   name: z.string().min(1, 'Nama harus diisi'),
-  email: z.string().email('Email tidak valid'),
   nrp: z.string().regex(/^[0-9]{8}$/, 'NRP wajib berjumlah 8 angka'),
   pangkat: z.string().min(1, 'Pangkat harus diisi'),
   satuan: z.string().min(1, 'Satuan harus diisi'),
-  password: z.string().min(8, 'Password minimal 8 karakter').regex(/^(?=.*[A-Za-z])(?=.*\d)/, 'Password harus terdiri dari huruf dan angka'),
 });
 type RegistrationFormValues = z.infer<typeof registrationSchema>;
 
@@ -67,7 +65,7 @@ export default function RegisterPage() {
   const router = useRouter();
   const { toast } = useToast();
   const auth = useAuth();
-  const firestore = getFirestore(auth.app);
+  const firestore = auth ? getFirestore(auth.app) : null;
 
   const phoneForm = useForm<PhoneFormValues>({
     resolver: zodResolver(phoneSchema),
@@ -83,11 +81,9 @@ export default function RegisterPage() {
     resolver: zodResolver(registrationSchema),
     defaultValues: {
         name: '',
-        email: '',
         nrp: '',
         pangkat: '',
         satuan: '',
-        password: '',
     },
   });
 
@@ -108,6 +104,7 @@ export default function RegisterPage() {
   const onSendOtp = async (data: PhoneFormValues) => {
     setIsSubmitting(true);
     try {
+      if (!auth) throw new Error('Layanan autentikasi tidak tersedia.');
       const appVerifier = window.recaptchaVerifier;
       if (!appVerifier) throw new Error('Recaptcha verifier not initialized.');
 
@@ -152,29 +149,28 @@ export default function RegisterPage() {
   const onRegister = async (data: RegistrationFormValues) => {
     setIsSubmitting(true);
     try {
+        if (!auth || !firestore) throw new Error('Layanan tidak tersedia.');
         const user = auth.currentUser;
-        if (!user) throw new Error('Verifikasi pengguna tidak ditemukan.');
+        if (!user) throw new Error('Verifikasi pengguna tidak ditemukan. Silakan ulangi dari awal.');
 
-        // 1. Create user data object
+        // Create user data object
         const newUserProfile = {
             uid: user.uid,
             name: data.name,
-            email: data.email,
+            email: user.email || '', // Email might be null with phone auth
+            phone: user.phoneNumber,
             nrp: data.nrp,
             pangkat: data.pangkat,
             satuan: data.satuan,
-            role: 'Lapangan',
+            role: 'Lapangan', // Default role for new registrations
             avatar: '',
-            lastLogin: new Date(),
+            createdAt: serverTimestamp(),
+            lastLogin: serverTimestamp(),
         };
 
-        // 2. Save user profile to Firestore
+        // Save user profile to Firestore
         const userDocRef = doc(firestore, 'users', user.uid);
-        setDocumentNonBlocking(userDocRef, newUserProfile, { merge: true });
-
-        // NOTE: We don't need to create a password here as the user is already
-        // authenticated with their phone number. For a full app, you might want to
-        // link the email/password credential here, but for this flow, phone auth is sufficient.
+        await setDoc(userDocRef, newUserProfile, { merge: true });
 
         toast({
             title: 'Registrasi Berhasil',
@@ -315,31 +311,12 @@ export default function RegisterPage() {
                             </FormItem>
                         )}
                     />
-                    <FormField
-                        control={registrationForm.control}
-                        name="email"
-                        render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Email</FormLabel>
-                                <FormControl><Input type="email" placeholder="email@contoh.com" {...field} /></FormControl>
-                                <FormMessage />
-                            </FormItem>
-                        )}
-                    />
-                    <FormField
-                        control={registrationForm.control}
-                        name="password"
-                        render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Password</FormLabel>
-                                <FormControl><Input type="password" placeholder="Min. 8 karakter (huruf & angka)" {...field} /></FormControl>
-                                <FormMessage />
-                            </FormItem>
-                        )}
-                    />
-                    <Button type="submit" className="w-full" disabled={isSubmitting}>
-                        <Send className="mr-2" /> Selesaikan Pendaftaran
-                    </Button>
+                    <div className="pt-2">
+                        <Button type="submit" className="w-full" disabled={isSubmitting}>
+                            <Send className="mr-2 h-4 w-4" /> 
+                            {isSubmitting ? 'Menyimpan...' : 'Selesaikan Pendaftaran'}
+                        </Button>
+                    </div>
                 </form>
              </Form>
           )}
@@ -349,5 +326,3 @@ export default function RegisterPage() {
     </div>
   );
 }
-
-    
