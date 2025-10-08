@@ -21,16 +21,9 @@ export default function LaporanPolisiPage() {
 
   const criminalCasesQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-
-    const baseQuery = collection(firestore, 'criminal_cases');
-    
-    // Staf only sees their unit's cases. Others see all.
-    if (user?.role === 'Staf' && user.unit) {
-      return query(baseQuery, where('unit', '==', user.unit));
-    }
-    
-    return baseQuery;
-  }, [firestore, user]);
+    // Always fetch all criminal cases, removing the role-based restriction.
+    return collection(firestore, 'criminal_cases');
+  }, [firestore]);
 
   const { data, isLoading } = useCollection<CriminalCase>(criminalCasesQuery);
   const [selectedCase, setSelectedCase] = React.useState<CriminalCase | null>(null);
