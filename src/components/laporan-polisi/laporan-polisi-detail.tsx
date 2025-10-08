@@ -6,7 +6,7 @@ import { CriminalCase } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { Badge } from "../ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
-import { FileText, User as UserIcon, Calendar, ShieldQuestion, FileInput, Fingerprint, Gavel, Scale, Info, Users, Briefcase, Clock } from "lucide-react";
+import { FileText, User as UserIcon, Calendar, ShieldQuestion, FileInput, Fingerprint, Gavel, Scale, Info, Users, Briefcase, Clock, Microscope } from "lucide-react";
 import { useMemo } from "react";
 import { cn } from '@/lib/utils';
 import { ScrollArea } from '../ui/scroll-area';
@@ -85,6 +85,7 @@ export function LaporanPolisiDetail({ caseData, data }: DetailProps) {
                          <DetailRow icon={Gavel} label="Perkara" value={caseData.perkara} />
                          <DetailRow icon={Scale} label="Pasal" value={caseData.pasal || "-"} />
                          <DetailRow icon={Briefcase} label="Status" value={<Badge variant={caseData.status_perkara === 'P21' ? 'default' : ['Lidik', 'Sidik'].includes(caseData.status_perkara) ? 'outline' : 'destructive'} className={cn(caseData.status_perkara === 'P21' ? 'bg-green-500 hover:bg-green-600' : '', caseData.status_perkara === 'Sidik' ? 'border-amber-500 text-amber-500' : '')}>{caseData.status_perkara}</Badge>} />
+                         <DetailRow icon={Microscope} label="Unit" value={caseData.unit} />
                     </CardContent>
                 </Card>
 
@@ -148,5 +149,3 @@ export function LaporanPolisiDetail({ caseData, data }: DetailProps) {
     </div>
   );
 }
-
-    
