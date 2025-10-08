@@ -17,6 +17,7 @@ import { MoreHorizontal } from 'lucide-react';
 import { useUser } from '@/hooks/use-user';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
+import { format } from 'date-fns';
 
 const StatusBadge = ({ status }: { status: CriminalCase['status_perkara'] }) => {
   const variant: 'default' | 'secondary' | 'destructive' | 'outline' =
@@ -32,7 +33,7 @@ const StatusBadge = ({ status }: { status: CriminalCase['status_perkara'] }) => 
                       status === 'Sidik' ? 'border-amber-500 text-amber-500' :
                       '';
 
-  return <Badge variant={variant} className={cn(statusColor)}>{status}</Badge>;
+  return <Badge variant={variant} className={cn("whitespace-nowrap", statusColor)}>{status}</Badge>;
 };
 
 const RowActions = ({ row }: { row: any }) => {
@@ -72,19 +73,17 @@ export const columns: ColumnDef<CriminalCase>[] = [
   {
     accessorKey: 'nomor_laporan',
     header: 'Nomor LP',
+    cell: ({ row }) => <div className="truncate w-32">{row.getValue('nomor_laporan')}</div>
   },
   {
+    accessorKey: 'perkara',
+    header: 'Perkara',
+    cell: ({ row }) => <div className="truncate w-48">{row.getValue('perkara')}</div>
+  },
+   {
     accessorKey: 'tanggal_laporan',
     header: 'Tanggal',
-    cell: ({ row }) => new Date(row.getValue('tanggal_laporan')).toLocaleDateString('id-ID'),
-  },
-  {
-    accessorKey: 'pelapor.nama',
-    header: 'Pelapor',
-  },
-  {
-    accessorKey: 'terlapor.nama',
-    header: 'Terlapor',
+    cell: ({ row }) => format(new Date(row.getValue('tanggal_laporan')), 'dd/MM/yy'),
   },
   {
     accessorKey: 'status_perkara',
@@ -100,5 +99,3 @@ export const columns: ColumnDef<CriminalCase>[] = [
     cell: ({ row }) => <RowActions row={row} />,
   },
 ];
-
-    
