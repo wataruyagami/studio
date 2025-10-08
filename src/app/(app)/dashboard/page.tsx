@@ -2,7 +2,7 @@
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Landmark, GanttChartSquare, FolderGit2, CheckCircle, List, FileText } from "lucide-react";
+import { Landmark, GanttChartSquare, FolderGit2, CheckCircle, List, FileText, ShieldHalf } from "lucide-react";
 import { MapComponent } from "@/components/map";
 import { useCollection, useMemoFirebase } from "@/firebase";
 import { collection } from "firebase/firestore";
@@ -13,6 +13,9 @@ import { useUser } from "@/hooks/use-user";
 import { Skeleton } from "@/components/ui/skeleton";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { formatDistanceToNow } from 'date-fns';
+import { id } from 'date-fns/locale';
 
 function AdminDashboard() {
   const { firestore } = useFirebase();
@@ -49,6 +52,31 @@ function AdminDashboard() {
     const completedCases = cases.filter(c => c.status_perkara === 'P21').length ?? 0;
 
     return { totalMinings, totalPlantations, processedCases, completedCases };
+  }, [minings, plantations, criminalCases]);
+
+  const combinedRecentData = useMemo(() => {
+    const miningData = (minings || []).map(item => ({
+      id: item.id,
+      name: item.name,
+      type: 'Pertambangan',
+      date: item.createdAt,
+    }));
+    const plantationData = (plantations || []).map(item => ({
+      id: item.id,
+      name: item.name,
+      type: 'Perkebunan',
+      date: item.createdAt,
+    }));
+    const caseData = (criminalCases || []).map(item => ({
+      id: item.id,
+      name: item.nomor_laporan,
+      type: 'Perkara',
+      date: item.createdAt,
+    }));
+
+    return [...miningData, ...plantationData, ...caseData]
+        .sort((a, b) => (b.date?.toDate()?.getTime() || 0) - (a.date?.toDate()?.getTime() || 0))
+        .slice(0, 20); // show latest 20 items
   }, [minings, plantations, criminalCases]);
 
   const isLoading = isLoadingMinings || isLoadingPlantations || isLoadingCases;
@@ -102,15 +130,39 @@ function AdminDashboard() {
         </Card>
       </div>
       <div className="grid lg:grid-cols-4 gap-4 flex-[5]">
-        <Card className="lg:col-span-1 flex flex-col">
+        <Card className="lg:col-span-1 flex flex-col overflow-hidden">
           <CardHeader className="pb-2">
             <CardTitle className="text-base flex items-center gap-2">
               <List className="h-4 w-4" />
-              Daftar Objek
+              Aktivitas Terbaru
             </CardTitle>
           </CardHeader>
-          <CardContent className="flex-1 text-sm text-muted-foreground">
-            <p>Daftar data objek akan ditampilkan di sini. Pengguna dapat memilih item untuk melihat detailnya.</p>
+          <CardContent className="p-0 flex-1">
+             <ScrollArea className="h-full">
+                {isLoading ? (
+                    <div className="p-4 space-y-4">
+                        {Array(5).fill(0).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
+                    </div>
+                ) : (
+                    <div className="space-y-1 p-2">
+                        {combinedRecentData.map(item => {
+                            const Icon = item.type === 'Pertambangan' ? Landmark : item.type === 'Perkebunan' ? GanttChartSquare : ShieldHalf;
+                            const date = item.date?.toDate();
+                            return (
+                                <div key={item.id} className="flex items-center p-2 rounded-md hover:bg-muted/50">
+                                    <Icon className="h-5 w-5 mr-3 flex-shrink-0 text-accent" />
+                                    <div className="flex-1 overflow-hidden">
+                                        <p className="text-sm font-medium truncate">{item.name}</p>
+                                        <p className="text-xs text-muted-foreground">
+                                            {item.type} &middot; {date ? formatDistanceToNow(date, { addSuffix: true, locale: id }) : 'Baru saja'}
+                                        </p>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                )}
+            </ScrollArea>
           </CardContent>
         </Card>
         <div className="lg:col-span-2">
