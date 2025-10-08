@@ -27,7 +27,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { ArrowLeft, Camera, Loader2, MapPin, Send } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import React from 'react';
+import React, { useCallback, useEffect } from 'react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useRouter } from 'next/navigation';
 import { useFirebase } from '@/firebase';
@@ -82,6 +82,50 @@ export default function NewPertambanganPage() {
         keterangan: '',
       },
     });
+
+    const getAddressFromCoordinates = useCallback(async (lat: number, lng: number) => {
+        try {
+            const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+            if (!apiKey) {
+                toast({
+                    variant: 'destructive',
+                    title: 'API Key Error',
+                    description: 'Google Maps API Key tidak ditemukan.',
+                });
+                return;
+            }
+            const response = await fetch(`https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${apiKey}`);
+            const data = await response.json();
+            if (data.status === 'OK' && data.results[0]) {
+                form.setValue('alamat', data.results[0].formatted_address);
+            } else {
+                 toast({
+                    variant: 'destructive',
+                    title: 'Gagal Mendapatkan Alamat',
+                    description: data.error_message || 'Tidak dapat menemukan alamat untuk koordinat ini.',
+                });
+            }
+        } catch (error) {
+            console.error('Error fetching address:', error);
+            toast({
+                variant: 'destructive',
+                title: 'Gagal Mendapatkan Alamat',
+                description: 'Terjadi kesalahan saat menghubungi layanan geocoding.',
+            });
+        }
+    }, [form, toast]);
+
+    const watchedLat = form.watch('latitude');
+    const watchedLng = form.watch('longitude');
+
+    useEffect(() => {
+        const lat = parseFloat(watchedLat || '');
+        const lng = parseFloat(watchedLng || '');
+        
+        if (!isNaN(lat) && !isNaN(lng)) {
+            getAddressFromCoordinates(lat, lng);
+        }
+    }, [watchedLat, watchedLng, getAddressFromCoordinates]);
   
     const getCameraPermission = async () => {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -207,38 +251,6 @@ export default function NewPertambanganPage() {
       }
     };
     
-    const getAddressFromCoordinates = async (lat: number, lng: number) => {
-        try {
-            const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
-            if (!apiKey) {
-                toast({
-                    variant: 'destructive',
-                    title: 'API Key Error',
-                    description: 'Google Maps API Key tidak ditemukan.',
-                });
-                return;
-            }
-            const response = await fetch(`https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${apiKey}`);
-            const data = await response.json();
-            if (data.status === 'OK' && data.results[0]) {
-                form.setValue('alamat', data.results[0].formatted_address);
-            } else {
-                 toast({
-                    variant: 'destructive',
-                    title: 'Gagal Mendapatkan Alamat',
-                    description: data.error_message || 'Tidak dapat menemukan alamat untuk koordinat ini.',
-                });
-            }
-        } catch (error) {
-            console.error('Error fetching address:', error);
-            toast({
-                variant: 'destructive',
-                title: 'Gagal Mendapatkan Alamat',
-                description: 'Terjadi kesalahan saat menghubungi layanan geocoding.',
-            });
-        }
-    }
-
     const getCurrentLocation = () => {
       if (navigator.geolocation) {
         navigator.geolocation.getCurrentPosition(
@@ -250,7 +262,7 @@ export default function NewPertambanganPage() {
               title: "Lokasi Ditemukan",
               description: "Koordinat telah diisi. Mengambil alamat...",
             });
-            getAddressFromCoordinates(latitude, longitude);
+            // Alamat akan diambil oleh useEffect
           },
           (error) => {
             console.error("Error getting location:", error);
@@ -497,3 +509,4 @@ export default function NewPertambanganPage() {
     
 
     
+
