@@ -140,10 +140,6 @@ export default function UsersPage() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={fetchUsers} disabled={isLoading}>
-            <RefreshCw className={`mr-2 h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
-            Refresh Data
-          </Button>
           <Button onClick={() => router.push('/users/new')}>
             <UserPlus className="mr-2 h-4 w-4" />
             Tambah Pengguna
