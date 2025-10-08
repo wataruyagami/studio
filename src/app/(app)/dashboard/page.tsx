@@ -68,7 +68,7 @@ function AdminDashboard() {
     const caseData = (criminalCases || []).map(item => ({ ...item, itemType: 'Perkara', name: item.nomor_laporan }));
     return [...miningData, ...plantationData, ...caseData];
   }, [minings, plantations, criminalCases]);
-
+  
   const recentActivityData = useMemo(() => {
     return combinedData
         .map(item => ({
@@ -89,12 +89,22 @@ function AdminDashboard() {
       setSelectedItem(null);
       return;
     }
-
+  
     if (selectedItem?.id === itemId) {
-      setSelectedItem(null);
+      setSelectedItem(null); // Deselect if clicking the same item
     } else {
+      // Find the item from the stable combinedData
       const item = combinedData.find(d => d.id === itemId);
       setSelectedItem(item || null);
+    }
+  }, [selectedItem, combinedData]); // Depend on selectedItem to toggle correctly, and combinedData to find items
+
+  useEffect(() => {
+    if (selectedItem) {
+        const itemExists = combinedData.some(item => item.id === selectedItem.id);
+        if (!itemExists) {
+            setSelectedItem(null);
+        }
     }
   }, [selectedItem, combinedData]);
   
