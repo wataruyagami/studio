@@ -14,6 +14,10 @@ export default function StafPage() {
                 <Skeleton className="h-8 w-1/2" />
                 <Skeleton className="h-4 w-1/3 mt-2" />
              </div>
+             <div className="flex-1 grid grid-cols-4 gap-4">
+                <Skeleton className="col-span-3 h-full" />
+                <Skeleton className="col-span-1 h-full" />
+             </div>
         </div>
     )
   }
@@ -29,14 +33,26 @@ export default function StafPage() {
         </p>
       </div>
 
-       <div className="flex-1 flex items-center justify-center rounded-lg border border-dashed shadow-sm">
-        <div className="flex flex-col items-center gap-1 text-center">
-          <h3 className="text-2xl font-bold tracking-tight">
-            Area Kerja Staf
-          </h3>
-          <p className="text-sm text-muted-foreground">
-            Fitur-fitur khusus untuk Anda akan ditampilkan di sini.
-          </p>
+       <div className="flex-1 grid grid-cols-4 gap-4">
+        <div className="col-span-3 rounded-lg border border-dashed shadow-sm flex items-center justify-center">
+            <div className="text-center p-8">
+                <h3 className="text-xl font-bold tracking-tight">
+                    Kolom Utama
+                </h3>
+                <p className="text-sm text-muted-foreground">
+                    Area ini akan berisi formulir input data.
+                </p>
+            </div>
+        </div>
+        <div className="col-span-1 rounded-lg border border-dashed shadow-sm flex items-center justify-center">
+             <div className="text-center p-8">
+                <h3 className="text-xl font-bold tracking-tight">
+                    Kolom Samping
+                </h3>
+                <p className="text-sm text-muted-foreground">
+                    Area ini akan berisi daftar data.
+                </p>
+            </div>
         </div>
       </div>
     </div>
