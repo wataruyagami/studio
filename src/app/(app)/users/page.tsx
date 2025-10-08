@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useEffect, useState } from 'react';
@@ -8,10 +9,10 @@ import { collection, getDocs, deleteDoc, doc } from 'firebase/firestore';
 import type { User } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Badge } from '@/components/ui/badge';
-import { PlusCircle, Edit, Trash2, RefreshCw } from 'lucide-react';
+import { PlusCircle, RefreshCw } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { DataTable } from '@/components/data-table/data-table';
+import { columns as getUsersColumns } from '@/components/users/columns';
 
 export default function UsersPage() {
   const { user: currentUser, isUserLoading: isAuthLoading } = useUser();
@@ -42,16 +43,6 @@ export default function UsersPage() {
     }
   };
 
-  useEffect(() => {
-    if (!isAuthLoading) {
-      if (currentUser?.role !== 'Admin') {
-        router.replace('/dashboard');
-      } else {
-        fetchUsers();
-      }
-    }
-  }, [currentUser, isAuthLoading, router]);
-
   const handleDelete = async (userToDelete: User) => {
     if (!firestore) return;
     if (currentUser?.uid === userToDelete.uid) {
@@ -80,6 +71,19 @@ export default function UsersPage() {
       }
     }
   };
+
+  useEffect(() => {
+    if (!isAuthLoading) {
+      if (currentUser?.role !== 'Admin') {
+        router.replace('/dashboard');
+      } else {
+        fetchUsers();
+      }
+    }
+  }, [currentUser, isAuthLoading, router]);
+  
+  const userColumns = getUsersColumns({ handleDelete });
+
 
   if (isAuthLoading || currentUser?.role !== 'Admin') {
     return (
@@ -118,60 +122,16 @@ export default function UsersPage() {
             </Button>
         </div>
       </div>
-      <div className="flex-1 h-full overflow-hidden rounded-md border">
-        <div className="relative w-full overflow-auto h-full">
-            <Table>
-            <TableHeader className="sticky top-0 bg-muted">
-                <TableRow>
-                <TableHead>Nama</TableHead>
-                <TableHead>Email</TableHead>
-                <TableHead>NRP</TableHead>
-                <TableHead>Pangkat</TableHead>
-                <TableHead>Unit</TableHead>
-                <TableHead>Role</TableHead>
-                <TableHead className="text-right">Aksi</TableHead>
-                </TableRow>
-            </TableHeader>
-            <TableBody>
-                {isLoading ? (
-                Array.from({ length: 5 }).map((_, i) => (
-                    <TableRow key={`skeleton-${i}`}>
-                    <TableCell colSpan={7}>
-                        <Skeleton className="h-8 w-full" />
-                    </TableCell>
-                    </TableRow>
-                ))
-                ) : usersData.length > 0 ? (
-                usersData.map((user) => (
-                    <TableRow key={user.uid}>
-                    <TableCell className="font-medium">{user.name}</TableCell>
-                    <TableCell>{user.email}</TableCell>
-                    <TableCell>{user.nrp}</TableCell>
-                    <TableCell>{user.pangkat}</TableCell>
-                    <TableCell>{user.unit}</TableCell>
-                    <TableCell>
-                        <Badge>{user.role}</Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                        <Button variant="ghost" size="icon" onClick={() => router.push(`/users/${user.uid}/edit`)}>
-                            <Edit className="h-4 w-4" />
-                        </Button>
-                        <Button variant="ghost" size="icon" onClick={() => handleDelete(user)}>
-                            <Trash2 className="h-4 w-4 text-destructive" />
-                        </Button>
-                    </TableCell>
-                    </TableRow>
-                ))
-                ) : (
-                <TableRow>
-                    <TableCell colSpan={7} className="h-24 text-center">
-                    Tidak ada data pengguna.
-                    </TableCell>
-                </TableRow>
-                )}
-            </TableBody>
-            </Table>
-        </div>
+      <div className="flex-1 h-full overflow-hidden">
+        <DataTable
+            columns={userColumns}
+            data={usersData}
+            isLoading={isLoading}
+            toolbarProps={{
+                filterColumnId: "name",
+                showExport: false
+            }}
+          />
       </div>
     </div>
   );
