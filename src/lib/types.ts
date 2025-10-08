@@ -6,14 +6,13 @@ export type User = {
   email: string;
   avatar: string;
   phone?: string;
-  role: 'Pimpinan' | 'Kanit' | 'Staf' | 'Lapangan';
+  role: 'Pimpinan' | 'Kanit' | 'Staf' | 'Lapangan' | 'Admin';
   subRole?: 'Kapolres' | 'Wakapolres' | 'Kasat';
   nrp?: string;
   pangkat?: string;
   unit?: 'Pidum' | 'PPA' | 'Eksus' | 'Tipidter' | 'Tipidkor';
   satuan?: string;
   lastLogin?: Date;
-  // Admin role is managed directly in Firebase, not assignable from UI
 };
 
 export type SectorObject = {
@@ -51,11 +50,13 @@ export type CriminalCase = {
   kronologi: string;
   status_perkara: 'Lidik' | 'Sidik' | 'Henti Lidik' | 'Henti Sidik' | 'HAP 1' | 'HAP 2' | 'P21' | 'Lainnya';
   keterangan_penyidik?: string;
+  unit: 'Pidum' | 'PPA' | 'Eksus' | 'Tipidter' | 'Tipidkor';
   reportedBy: {
       uid: string;
       name: string;
       nrp: string;
       pangkat: string;
-      unit: string;
   };
 };
+
+    

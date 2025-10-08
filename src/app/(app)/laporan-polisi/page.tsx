@@ -9,16 +9,26 @@ import type { CriminalCase } from '@/lib/types';
 import { LaporanPolisiDetail } from '@/components/laporan-polisi/laporan-polisi-detail';
 import { BookCopy, CheckCircle, FileStack, FolderOpen } from 'lucide-react';
 import { useCollection, useMemoFirebase } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { collection, query, where } from 'firebase/firestore';
 import { useFirebase } from '@/firebase/provider';
+import { useUser } from '@/hooks/use-user';
 
 export default function LaporanPolisiPage() {
   const { firestore } = useFirebase();
+  const { user } = useUser();
 
   const criminalCasesQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return collection(firestore, 'criminal_cases');
-  }, [firestore]);
+
+    const baseQuery = collection(firestore, 'criminal_cases');
+    
+    // Staf only sees their unit's cases. Others see all.
+    if (user?.role === 'Staf' && user.unit) {
+      return query(baseQuery, where('unit', '==', user.unit));
+    }
+    
+    return baseQuery;
+  }, [firestore, user]);
 
   const { data, isLoading } = useCollection<CriminalCase>(criminalCasesQuery);
   const [selectedCase, setSelectedCase] = React.useState<CriminalCase | null>(null);
@@ -103,11 +113,11 @@ export default function LaporanPolisiPage() {
             isLoading={isLoading}
             toolbarProps={{
               filterColumnId: "nomor_laporan",
-              addHref: "/laporan-polisi/new",
+              addHref: "/laporan-polisi/select-unit",
               addLabel: "Tambah Laporan",
               filterColumns: [
                 { columnId: "status_perkara", title: "Filter by Status" },
-                { columnId: "reportedBy.unit", title: "Filter by Unit" }
+                { columnId: "unit", title: "Filter by Unit" }
               ]
             }}
             onRowClick={handleRowClick}
@@ -125,3 +135,5 @@ export default function LaporanPolisiPage() {
     </div>
   );
 }
+
+    

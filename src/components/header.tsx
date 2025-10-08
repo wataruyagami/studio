@@ -148,7 +148,7 @@ export function Header() {
                     <span>Objek Perkebunan</span>
                   </DropdownMenuItem>
                   <DropdownMenuItem
-                    onClick={() => router.push('/laporan-polisi/new')}
+                    onClick={() => router.push('/laporan-polisi/select-unit')}
                   >
                     <ShieldHalf className="mr-2" />
                     <span>Laporan Perkara</span>
@@ -163,3 +163,5 @@ export function Header() {
     </header>
   );
 }
+
+    
