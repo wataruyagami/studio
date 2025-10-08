@@ -83,6 +83,11 @@ export function LaporanPolisiForm({ unit, onSubmitSuccess, showBackButton = fals
         terlapor: { nama: '' },
         status_perkara: 'Lidik',
         unit: unit,
+        pasal: '',
+        keterangan_penyidik: '',
+        nomor_laporan: '',
+        perkara: '',
+        kronologi: '',
       },
     });
 
@@ -440,5 +445,3 @@ export function LaporanPolisiForm({ unit, onSubmitSuccess, showBackButton = fals
         </Form>
     );
 }
-
-    
