@@ -181,6 +181,10 @@ export function Header() {
                       <ShieldHalf className="mr-2" />
                       <span>Laporan Perkara</span>
                     </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => router.push('/users/new')}>
+                      <Users className="mr-2" />
+                      <span>Manajemen Pengguna</span>
+                    </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
