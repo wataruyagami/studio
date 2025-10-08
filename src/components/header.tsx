@@ -67,7 +67,7 @@ export function Header() {
     if (latestCases && latestCases.length > 0) {
       const latestCase = latestCases[0];
       // Check if the case is new and not created by the current user
-      if (latestCase && latestCase.reportedBy.uid !== user?.uid) {
+      if (latestCase && latestCase.reportedBy?.uid !== user?.uid) {
         toast({
           title: "Laporan Perkara Baru",
           description: `Laporan No. ${latestCase.nomor_laporan} telah ditambahkan.`,
@@ -108,6 +108,19 @@ export function Header() {
               {item.label}
             </Link>
           ))}
+           {user?.role === 'Admin' && (
+            <Link
+              href="/users"
+              className={cn(
+                'rounded-full px-4 py-1.5 text-sm font-medium transition-colors hover:bg-muted whitespace-nowrap',
+                pathname.startsWith('/users')
+                  ? 'bg-accent text-accent-foreground'
+                  : 'text-muted-foreground'
+              )}
+            >
+              Manajemen User
+            </Link>
+          )}
       </nav>
 
       <div className="flex w-1/4 items-center justify-end gap-2">

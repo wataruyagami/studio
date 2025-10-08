@@ -1,4 +1,3 @@
-
 'use client';
 
 import { ColumnDef } from '@tanstack/react-table';
@@ -18,12 +17,14 @@ import { useUser } from '@/hooks/use-user';
 import { useToast } from '@/hooks/use-toast';
 import { useFirebase } from '@/firebase';
 import { deleteDoc, doc } from 'firebase/firestore';
+import { useRouter } from 'next/navigation';
 
 const RowActions = ({ row }: { row: { original: User } }) => {
   const userItem = row.original;
   const { user: currentUser } = useUser();
   const { toast } = useToast();
   const { firestore } = useFirebase();
+  const router = useRouter();
 
   const handleDelete = async () => {
     if (!firestore || !userItem.uid) return;
@@ -37,21 +38,27 @@ const RowActions = ({ row }: { row: { original: User } }) => {
     }
     
     try {
+        // This only deletes the Firestore document, not the Auth user.
+        // For a full implementation, you'd need a server-side function to delete the Auth user.
         const userDocRef = doc(firestore, 'users', userItem.uid);
         await deleteDoc(userDocRef);
         toast({
             title: "Pengguna Dihapus",
-            description: `Pengguna ${userItem.name} telah berhasil dihapus.`,
+            description: `Data profil untuk ${userItem.name} telah berhasil dihapus.`,
         });
     } catch (error) {
-        console.error("Error deleting user:", error);
+        console.error("Error deleting user document:", error);
         toast({
             variant: "destructive",
             title: "Gagal Menghapus",
-            description: "Terjadi kesalahan saat menghapus pengguna.",
+            description: "Terjadi kesalahan saat menghapus data pengguna.",
         });
     }
   };
+
+  const handleEdit = () => {
+    router.push(`/users/${userItem.uid}/edit`);
+  }
 
   return (
     <DropdownMenu>
@@ -67,7 +74,7 @@ const RowActions = ({ row }: { row: { original: User } }) => {
           Salin User ID
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem>Edit Pengguna</DropdownMenuItem>
+        <DropdownMenuItem onClick={handleEdit}>Edit Pengguna</DropdownMenuItem>
         <DropdownMenuItem
           className="text-destructive"
           onClick={handleDelete}
