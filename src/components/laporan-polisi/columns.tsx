@@ -92,7 +92,7 @@ export const columns: ColumnDef<CriminalCase>[] = [
     cell: ({ row }) => <StatusBadge status={row.getValue('status_perkara')} />,
   },
   {
-    accessorKey: 'reportedBy.unit',
+    accessorKey: 'unit',
     header: 'Unit',
   },
   {
