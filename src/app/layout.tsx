@@ -37,7 +37,7 @@ function AppBody({ children }: { children: React.ReactNode }) {
     if (user && isPublicRoute) {
       router.replace('/dashboard');
     }
-  }, [user, isUserLoading, isPublicRoute, router, pathname]);
+  }, [user, isUserLoading, isPublicRoute, router]);
 
   if (isUserLoading && !isPublicRoute) {
     return (
