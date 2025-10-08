@@ -43,8 +43,8 @@ export interface InternalQuery extends Query<DocumentData> {
  * 
  *
  * IMPORTANT! YOU MUST MEMOIZE the inputted memoizedTargetRefOrQuery or BAD THINGS WILL HAPPEN
- * use useMemo to memoize it per React guidence.  Also make sure that it's dependencies are stable
- * references
+ * use useMemo to memoize it per React guidence.  Also make sure that it's a stable
+ * reference
  *  
  * @template T Optional type for document data. Defaults to any.
  * @param {CollectionReference<DocumentData> | Query<DocumentData> | null | undefined} targetRefOrQuery -
@@ -85,23 +85,28 @@ export function useCollection<T = any>(
         setIsLoading(false);
       },
       (error: FirestoreError) => {
-        // This logic extracts the path from either a ref or a query
-        const path: string =
-          memoizedTargetRefOrQuery.type === 'collection'
-            ? (memoizedTargetRefOrQuery as CollectionReference).path
-            : (memoizedTargetRefOrQuery as unknown as InternalQuery)._query.path.canonicalString()
+        // If the error is a permission error, create a detailed contextual error for debugging security rules.
+        if (error.code === 'permission-denied') {
+            const path: string =
+            memoizedTargetRefOrQuery.type === 'collection'
+                ? (memoizedTargetRefOrQuery as CollectionReference).path
+                : (memoizedTargetRefOrQuery as unknown as InternalQuery)._query.path.canonicalString()
 
-        const contextualError = new FirestorePermissionError({
-          operation: 'list',
-          path,
-        })
-
-        setError(contextualError)
-        setData(null)
-        setIsLoading(false)
-
-        // trigger global error propagation
-        errorEmitter.emit('permission-error', contextualError);
+            const contextualError = new FirestorePermissionError({
+                operation: 'list',
+                path,
+            });
+            setError(contextualError);
+            // Globally emit for developer overlay
+            errorEmitter.emit('permission-error', contextualError);
+        } else {
+            // For other errors (like network issues), just set the error state.
+            // The Firestore SDK will attempt to reconnect automatically.
+            console.error("Firestore listener error:", error);
+            setError(error);
+        }
+        setData(null);
+        setIsLoading(false);
       }
     );
 
