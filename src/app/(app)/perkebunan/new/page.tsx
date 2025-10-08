@@ -25,14 +25,20 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { ArrowLeft, Camera, Loader2, MapPin, Send, Upload } from 'lucide-react';
+import { ArrowLeft, Camera, Loader2, MapPin, Send, Upload, Crop } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import React, { useRef } from 'react';
+import React, { useRef, useState, useCallback, useEffect } from 'react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useRouter } from 'next/navigation';
 import { useFirebase } from '@/firebase';
 import { useUser } from '@/hooks/use-user';
-import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { doc, collection, serverTimestamp, setDoc } from 'firebase/firestore';
+import { getStorage, ref as storageRef, uploadString, getDownloadURL } from 'firebase/storage';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import Cropper, { Area } from 'react-easy-crop';
+import { getCroppedImg } from '@/lib/cropImage';
+import { Slider } from '@/components/ui/slider';
+
 
 const perkebunanSchema = z.object({
   nama_perusahaan: z.string().min(1, 'Nama perusahaan harus diisi'),
@@ -59,7 +65,13 @@ export default function NewPerkebunanPage() {
     const [hasCameraPermission, setHasCameraPermission] = React.useState(false);
     const [isCameraOpen, setIsCameraOpen] = React.useState(false);
     const [capturedImage, setCapturedImage] = React.useState<string | null>(null);
-    const [previewImage, setPreviewImage] = React.useState<string | null>(null);
+    const [originalImage, setOriginalImage] = React.useState<string | null>(null);
+
+    // Crop states
+    const [isCropDialogOpen, setIsCropDialogOpen] = useState(false);
+    const [crop, setCrop] = useState({ x: 0, y: 0 });
+    const [zoom, setZoom] = useState(1);
+    const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null);
 
 
     const form = useForm<PerkebunanFormValues>({
@@ -73,6 +85,56 @@ export default function NewPerkebunanPage() {
             keterangan: '',
         },
     });
+
+    const getAddressFromCoordinates = useCallback(async (lat: number, lng: number) => {
+        try {
+            const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+            if (!apiKey) {
+                toast({
+                    variant: 'destructive',
+                    title: 'API Key Error',
+                    description: 'Google Maps API Key tidak ditemukan.',
+                });
+                return;
+            }
+            const response = await fetch(`https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${apiKey}`);
+            const data = await response.json();
+            if (data.status === 'OK' && data.results[0]) {
+                form.setValue('alamat', data.results[0].formatted_address);
+            } else {
+                toast({
+                    variant: 'destructive',
+                    title: 'Gagal Mendapatkan Alamat',
+                    description: data.error_message || 'Tidak dapat menemukan alamat untuk koordinat ini.',
+                });
+            }
+        } catch (error) {
+            console.error('Error fetching address:', error);
+            toast({
+                variant: 'destructive',
+                title: 'Gagal Mendapatkan Alamat',
+                description: 'Terjadi kesalahan saat menghubungi layanan geocoding.',
+            });
+        }
+    }, [form, toast]);
+
+    const watchedLat = form.watch('latitude');
+    const watchedLng = form.watch('longitude');
+
+    useEffect(() => {
+        const lat = parseFloat(watchedLat || '');
+        const lng = parseFloat(watchedLng || '');
+        
+        const handler = setTimeout(() => {
+            if (!isNaN(lat) && !isNaN(lng)) {
+                getAddressFromCoordinates(lat, lng);
+            }
+        }, 500);
+
+        return () => {
+            clearTimeout(handler);
+        };
+    }, [watchedLat, watchedLng, getAddressFromCoordinates]);
 
     const getCameraPermission = async () => {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -103,7 +165,7 @@ export default function NewPerkebunanPage() {
 
     const openCamera = () => {
         setCapturedImage(null);
-        setPreviewImage(null);
+        setOriginalImage(null);
         setIsCameraOpen(true);
         getCameraPermission();
     };
@@ -125,8 +187,11 @@ export default function NewPerkebunanPage() {
             photo.width = video.videoWidth;
             photo.height = video.videoHeight;
             context.drawImage(video, 0, 0, video.videoWidth, video.videoHeight);
-            setPreviewImage(photo.toDataURL('image/jpeg'));
+            const imageDataUrl = photo.toDataURL('image/jpeg');
+            setOriginalImage(imageDataUrl);
+            setCapturedImage(imageDataUrl);
             closeCamera();
+            setIsCropDialogOpen(true);
         }
         }
     };
@@ -138,7 +203,9 @@ export default function NewPerkebunanPage() {
             reader.onload = (e) => {
                 const result = e.target?.result;
                 if (typeof result === 'string') {
+                    setOriginalImage(result);
                     setCapturedImage(result);
+                    setIsCropDialogOpen(true);
                 }
             };
             reader.readAsDataURL(file);
@@ -149,17 +216,25 @@ export default function NewPerkebunanPage() {
         fileInputRef.current?.click();
     };
 
-    const handleSaveImage = () => {
-        if (previewImage) {
-            setCapturedImage(previewImage);
-            setPreviewImage(null);
-        }
-    }
+    const onCropComplete = useCallback((croppedArea: Area, croppedAreaPixels: Area) => {
+        setCroppedAreaPixels(croppedAreaPixels);
+    }, []);
 
-    const handleRetake = () => {
-        setPreviewImage(null);
-        openCamera();
-    }
+    const showCroppedImage = useCallback(async () => {
+        if (!originalImage || !croppedAreaPixels) return;
+        try {
+            const croppedImage = await getCroppedImg(originalImage, croppedAreaPixels);
+            setCapturedImage(croppedImage);
+            setIsCropDialogOpen(false);
+        } catch (e) {
+            console.error(e);
+            toast({
+                variant: 'destructive',
+                title: 'Gagal Memotong Gambar',
+                description: 'Terjadi kesalahan saat memproses gambar.',
+            });
+        }
+    }, [originalImage, croppedAreaPixels, toast]);
 
     async function onSubmit(data: PerkebunanFormValues) {
         setIsSubmitting(true);
@@ -174,8 +249,19 @@ export default function NewPerkebunanPage() {
         }
         
         try {
-          const plantationsCollection = collection(firestore, 'plantations');
+          let imageUrl = '';
+          const storage = getStorage();
+          const newPlantationRef = doc(collection(firestore, "plantations"));
+
+          if (capturedImage) {
+            const imagePath = `plantations/${newPlantationRef.id}/photo.jpg`;
+            const imageStorageRef = storageRef(storage, imagePath);
+            await uploadString(imageStorageRef, capturedImage, 'data_url');
+            imageUrl = await getDownloadURL(imageStorageRef);
+          }
+
           const payload = {
+              id: newPlantationRef.id,
               type: 'Perkebunan',
               name: data.nama_perusahaan,
               owner: data.nama_pemilik,
@@ -184,7 +270,7 @@ export default function NewPerkebunanPage() {
               longitude: Number(data.longitude) || null,
               location: data.alamat,
               description: data.keterangan,
-              imageUrl: capturedImage,
+              imageUrl: imageUrl,
               createdAt: serverTimestamp(),
               submittedBy: {
                   uid: user.uid,
@@ -195,7 +281,7 @@ export default function NewPerkebunanPage() {
               },
           };
         
-          await addDoc(plantationsCollection, payload);
+          await setDoc(newPlantationRef, payload);
           toast({
             title: 'Data Tersimpan',
             description: `Objek perkebunan "${data.nama_perusahaan}" berhasil ditambahkan.`,
@@ -203,6 +289,7 @@ export default function NewPerkebunanPage() {
           
           form.reset();
           setCapturedImage(null);
+          setOriginalImage(null);
 
         } catch (error: any) {
            console.error("Error adding document: ", error);
@@ -216,38 +303,6 @@ export default function NewPerkebunanPage() {
         }
       };
     
-    const getAddressFromCoordinates = async (lat: number, lng: number) => {
-        try {
-            const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
-            if (!apiKey) {
-                toast({
-                    variant: 'destructive',
-                    title: 'API Key Error',
-                    description: 'Google Maps API Key tidak ditemukan.',
-                });
-                return;
-            }
-            const response = await fetch(`https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${apiKey}`);
-            const data = await response.json();
-            if (data.status === 'OK' && data.results[0]) {
-                form.setValue('alamat', data.results[0].formatted_address);
-            } else {
-                toast({
-                    variant: 'destructive',
-                    title: 'Gagal Mendapatkan Alamat',
-                    description: data.error_message || 'Tidak dapat menemukan alamat untuk koordinat ini.',
-                });
-            }
-        } catch (error) {
-            console.error('Error fetching address:', error);
-            toast({
-                variant: 'destructive',
-                title: 'Gagal Mendapatkan Alamat',
-                description: 'Terjadi kesalahan saat menghubungi layanan geocoding.',
-            });
-        }
-    }
-
     const getCurrentLocation = () => {
         if (navigator.geolocation) {
         navigator.geolocation.getCurrentPosition(
@@ -259,7 +314,6 @@ export default function NewPerkebunanPage() {
                 title: "Lokasi Ditemukan",
                 description: "Koordinat telah diisi. Mengambil alamat...",
             });
-            getAddressFromCoordinates(latitude, longitude);
             },
             (error) => {
             console.error("Error getting location:", error);
@@ -280,6 +334,7 @@ export default function NewPerkebunanPage() {
     };
 
   return (
+    <>
     <div className="h-page flex flex-col p-4 md:p-6 space-y-4">
       <div>
         <h2 className="text-2xl font-bold tracking-tight font-headline">
@@ -433,20 +488,15 @@ export default function NewPerkebunanPage() {
                             <Button variant="outline" onClick={closeCamera} className="w-full">Batal</Button>
                           </div>
                         </div>
-                      ) : previewImage ? (
-                        <div>
-                           <div className="relative aspect-video w-full rounded-md overflow-hidden border">
-                              <img src={previewImage} alt="Preview" className="object-cover w-full h-full" />
-                           </div>
-                           <div className="mt-2 flex gap-2">
-                            <Button onClick={handleSaveImage} className="w-full">Simpan</Button>
-                            <Button variant="outline" onClick={handleRetake} className="w-full">Ulangi</Button>
-                          </div>
-                        </div>
                       ) : capturedImage ? (
-                          <div className="relative aspect-video w-full rounded-md overflow-hidden border">
+                          <div className="relative aspect-video w-full rounded-md overflow-hidden border bg-muted group">
                               <img src={capturedImage} alt="Captured" className="object-cover w-full h-full" />
-                              <Button variant="outline" size="sm" onClick={() => setCapturedImage(null)} className="absolute top-2 right-2">Hapus</Button>
+                              <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                <Button variant="outline" size="sm" onClick={() => setIsCropDialogOpen(true)}>
+                                    <Crop className="mr-2 h-4 w-4" />
+                                    Edit Foto
+                                </Button>
+                              </div>
                           </div>
                       ) : (
                         <div className="flex flex-col items-center justify-center space-y-2 p-4 bg-muted/50 rounded-md aspect-video">
@@ -504,13 +554,42 @@ export default function NewPerkebunanPage() {
         </form>
       </Form>
     </div>
+
+    {isCropDialogOpen && originalImage && (
+        <Dialog open={isCropDialogOpen} onOpenChange={setIsCropDialogOpen}>
+            <DialogContent className="max-w-4xl h-[80vh] flex flex-col">
+                <DialogHeader>
+                    <DialogTitle>Sesuaikan Foto</DialogTitle>
+                </DialogHeader>
+                <div className="relative flex-1">
+                    <Cropper
+                        image={originalImage}
+                        crop={crop}
+                        zoom={zoom}
+                        aspect={16 / 9}
+                        onCropChange={setCrop}
+                        onZoomChange={setZoom}
+                        onCropComplete={onCropComplete}
+                    />
+                </div>
+                <div className="flex items-center gap-4">
+                    <span className="text-sm">Zoom</span>
+                    <Slider
+                        value={[zoom]}
+                        min={1}
+                        max={3}
+                        step={0.1}
+                        onValueChange={(value) => setZoom(value[0])}
+                        className="flex-1"
+                    />
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" onClick={() => setIsCropDialogOpen(false)}>Batal</Button>
+                    <Button onClick={showCroppedImage}>Simpan Perubahan</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    )}
+    </>
   );
 }
-
-    
-
-    
-
-
-
-    
