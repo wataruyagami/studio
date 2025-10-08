@@ -28,6 +28,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
+import { id } from 'date-fns/locale';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useRouter } from 'next/navigation';
 import { useFirebase } from '@/firebase';
@@ -225,7 +226,7 @@ export function LaporanPolisiForm({ unit, onSubmitSuccess, showBackButton = fals
                                   )}
                                 >
                                   {field.value ? (
-                                    format(field.value, 'PPP')
+                                    format(field.value, 'PPP', { locale: id })
                                   ) : (
                                     <span>Pilih tanggal</span>
                                   )}
