@@ -1,4 +1,3 @@
-
 'use client';
 
 import {
@@ -71,7 +70,7 @@ export function Header() {
         orderBy('attentionGivenAt', 'desc'),
         limit(5)
     );
-  }, [firestore, user?.role]);
+  }, [firestore, user?.role, lastNotifCheck.current]);
 
   const { data: attentionCases } = useCollection<CriminalCase>(attentionCasesQuery);
 
@@ -84,7 +83,7 @@ export function Header() {
           orderBy('statusUpdatedAt', 'desc'),
           limit(5)
       );
-  }, [firestore, user?.role]);
+  }, [firestore, user?.role, lastNotifCheck.current]);
   
   const { data: statusUpdateCases } = useCollection<CriminalCase>(statusUpdateQuery);
 
