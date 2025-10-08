@@ -7,7 +7,7 @@ import { collection, getDocs, query, orderBy, deleteDoc, doc, FirestoreError } f
 import type { User } from '@/lib/types';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Loader2, ShieldAlert, UserPlus, RefreshCw, Edit, Trash2 } from 'lucide-react';
+import { Loader2, ShieldAlert, UserPlus, Edit, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -58,10 +58,8 @@ export default function UsersPage() {
           uid: doc.id,
         })) as User[];
         setUsers(usersData);
-        setIsLoading(false);
       })
       .catch(err => {
-        // This is the new error handling part
         if (err instanceof FirestoreError && err.code === 'permission-denied') {
           const contextualError = new FirestorePermissionError({
             path: 'users',
@@ -69,10 +67,11 @@ export default function UsersPage() {
           });
           errorEmitter.emit('permission-error', contextualError);
         } else {
-          // For other types of errors, log them and show a generic message
           console.error("Error fetching users:", err);
           setError("Gagal memuat data pengguna. Silakan coba lagi.");
         }
+      })
+      .finally(() => {
         setIsLoading(false);
       });
 
@@ -98,10 +97,12 @@ export default function UsersPage() {
       setUsers(prevUsers => prevUsers.filter(u => u.uid !== userToDelete.uid));
     } catch (err) {
       console.error("Error deleting user:", err);
+      // NOTE: Deleting the Firestore doc doesn't delete the Firebase Auth user.
+      // A more robust solution would use a Firebase Function to handle this.
       toast({
         variant: 'destructive',
         title: 'Gagal Menghapus',
-        description: 'Terjadi kesalahan saat menghapus pengguna.',
+        description: 'Terjadi kesalahan saat menghapus data pengguna dari database.',
       });
     } finally {
       setUserToDelete(null);
@@ -182,7 +183,7 @@ export default function UsersPage() {
                       <TableCell>{user.pangkat}</TableCell>
                       <TableCell>{user.unit}</TableCell>
                       <TableCell><Badge>{user.role}</Badge></TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-right space-x-2">
                         <Button variant="ghost" size="sm" onClick={() => router.push(`/users/${user.uid}/edit`)}>
                           <Edit className="h-4 w-4 mr-2" /> Edit
                         </Button>
@@ -210,7 +211,7 @@ export default function UsersPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Anda yakin?</AlertDialogTitle>
             <AlertDialogDescription>
-              Tindakan ini akan menghapus data pengguna <span className="font-bold">{userToDelete?.name}</span> secara permanen dari database. Tindakan ini tidak dapat dibatalkan.
+              Tindakan ini akan menghapus data pengguna <span className="font-bold">{userToDelete?.name}</span> dari database. Akun login pengguna tidak akan terhapus. Tindakan ini tidak dapat dibatalkan.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
