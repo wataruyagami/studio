@@ -69,9 +69,12 @@ export default function ProfilePage() {
       }
   })
 
+  // Destructure reset from profileForm
+  const { reset: resetProfileForm } = profileForm;
+
   useEffect(() => {
     if (user && !isUserLoading) {
-      profileForm.reset({
+      resetProfileForm({
         name: user.name || '',
         email: user.email || '',
         role: user.role || '',
@@ -80,7 +83,7 @@ export default function ProfilePage() {
         satuan: user.satuan || '',
       });
     }
-  }, [user, isUserLoading, profileForm]);
+  }, [user, isUserLoading, resetProfileForm]);
 
 
   function onSubmit(data: ProfileFormValues) {
