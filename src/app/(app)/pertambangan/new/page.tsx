@@ -25,14 +25,16 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { ArrowLeft, Camera, Loader2, MapPin, Send, Upload } from 'lucide-react';
+import { ArrowLeft, Camera, Loader2, MapPin, Send, Upload, Move, Crop } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useRouter } from 'next/navigation';
 import { useFirebase } from '@/firebase';
 import { useUser } from '@/hooks/use-user';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { cn } from '@/lib/utils';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 const pertambanganSchema = z.object({
   nama_perusahaan: z.string().min(1, 'Nama perusahaan harus diisi'),
@@ -56,6 +58,7 @@ const pertambanganSchema = z.object({
 });
 
 type PertambanganFormValues = z.infer<typeof pertambanganSchema>;
+type ImagePosition = 'object-center' | 'object-top' | 'object-bottom' | 'object-left' | 'object-right';
 
 
 export default function NewPertambanganPage() {
@@ -71,6 +74,7 @@ export default function NewPertambanganPage() {
     const [isCameraOpen, setIsCameraOpen] = React.useState(false);
     const [capturedImage, setCapturedImage] = React.useState<string | null>(null);
     const [previewImage, setPreviewImage] = React.useState<string | null>(null);
+    const [imagePosition, setImagePosition] = useState<ImagePosition>('object-center');
   
     const form = useForm<PertambanganFormValues>({
       resolver: zodResolver(pertambanganSchema),
@@ -300,6 +304,41 @@ export default function NewPertambanganPage() {
         });
       }
     };
+    
+    const ImagePositionControls = () => (
+      <TooltipProvider delayDuration={200}>
+        <div className="absolute top-2 left-2 z-10 flex items-center gap-1 rounded-full bg-black/50 p-1">
+          {([
+            { pos: 'object-left', label: 'Geser Kiri' },
+            { pos: 'object-center', label: 'Tengah' },
+            { pos: 'object-right', label: 'Geser Kanan' },
+            { pos: 'object-top', label: 'Geser Atas' },
+            { pos: 'object-bottom', label: 'Geser Bawah' },
+          ] as { pos: ImagePosition; label: string }[]).map(({ pos, label }) => (
+            <Tooltip key={pos}>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className={cn(
+                    "h-6 w-6 rounded-full text-white hover:bg-white/20 hover:text-white",
+                    imagePosition === pos && 'bg-white/30'
+                  )}
+                  onClick={() => setImagePosition(pos)}
+                >
+                  <Move className="h-3 w-3" />
+                  <span className="sr-only">{label}</span>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" className="text-xs">
+                <p>{label}</p>
+              </TooltipContent>
+            </Tooltip>
+          ))}
+        </div>
+      </TooltipProvider>
+    );
 
   return (
     <div className="h-page flex flex-col p-4 md:p-6 space-y-4">
@@ -460,9 +499,10 @@ export default function NewPertambanganPage() {
                           </div>
                         </div>
                       ) : previewImage ? (
-                        <div>
-                           <div className="relative aspect-video w-full rounded-md overflow-hidden border">
-                              <img src={previewImage} alt="Preview" className="object-cover w-full h-full" />
+                        <div className="relative">
+                          <ImagePositionControls />
+                           <div className="aspect-video w-full rounded-md overflow-hidden border bg-muted">
+                              <img src={previewImage} alt="Preview" className={cn("object-cover w-full h-full", imagePosition)} />
                            </div>
                            <div className="mt-2 flex gap-2">
                             <Button onClick={handleSaveImage} className="w-full">Simpan</Button>
@@ -470,9 +510,10 @@ export default function NewPertambanganPage() {
                           </div>
                         </div>
                       ) : capturedImage ? (
-                          <div className="relative aspect-video w-full rounded-md overflow-hidden border">
-                              <img src={capturedImage} alt="Captured" className="object-cover w-full h-full" />
-                              <Button variant="outline" size="sm" onClick={() => setCapturedImage(null)} className="absolute top-2 right-2">Hapus</Button>
+                          <div className="relative aspect-video w-full rounded-md overflow-hidden border bg-muted">
+                              <ImagePositionControls />
+                              <img src={capturedImage} alt="Captured" className={cn("object-cover w-full h-full", imagePosition)} />
+                              <Button variant="outline" size="sm" onClick={() => setCapturedImage(null)} className="absolute top-2 right-2 z-10">Hapus</Button>
                           </div>
                       ) : (
                         <div className="flex flex-col items-center justify-center space-y-2 p-4 bg-muted/50 rounded-md aspect-video">
@@ -532,3 +573,4 @@ export default function NewPertambanganPage() {
     </div>
   );
 }
+
