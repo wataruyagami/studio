@@ -85,19 +85,17 @@ function AdminDashboard() {
   const isLoading = isLoadingMinings || isLoadingPlantations || isLoadingCases;
 
   const handleItemClick = useCallback((itemId: string | null) => {
-    if (!itemId) {
-      setSelectedItem(null);
-      return;
-    }
-  
-    if (selectedItem?.id === itemId) {
-      setSelectedItem(null); // Deselect if clicking the same item
-    } else {
-      // Find the item from the stable combinedData
+    setSelectedItem(prevSelectedItem => {
+      if (!itemId) {
+        return null;
+      }
+      if (prevSelectedItem?.id === itemId) {
+        return null; // Deselect if clicking the same item
+      }
       const item = combinedData.find(d => d.id === itemId);
-      setSelectedItem(item || null);
-    }
-  }, [selectedItem, combinedData]); // Depend on selectedItem to toggle correctly, and combinedData to find items
+      return item || null;
+    });
+  }, [combinedData]);
 
   useEffect(() => {
     if (selectedItem) {
