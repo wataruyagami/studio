@@ -1,3 +1,4 @@
+
 'use client';
 
 import React from 'react';
@@ -110,8 +111,6 @@ export default function PerkebunanPage() {
                   data={data || []}
                   toolbarProps={{
                     filterColumnId: "name",
-                    addHref: "/perkebunan/new",
-                    addLabel: "Tambah Objek",
                     filterColumns: [
                       { columnId: "subType", title: "Filter by Kategori" },
                       { columnId: "location", title: "Filter by Lokasi" }
