@@ -7,12 +7,14 @@ import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "../ui/card
 import { Badge } from "../ui/badge";
 import { Separator } from "../ui/separator";
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
-import { Building, MapPin, Tag, User as UserIcon, Hash, Globe, FileText, BarChart2, MousePointerClick } from "lucide-react";
+import { Building, MapPin, Tag, User as UserIcon, Hash, Globe, FileText, BarChart2, MousePointerClick, Clock } from "lucide-react";
 import { useMemo } from "react";
 import { users } from '@/lib/data';
 import { cn } from '@/lib/utils';
 import { ScrollArea } from '../ui/scroll-area';
 import { RadarChartComponent } from './radar-chart';
+import { formatDistanceToNow } from 'date-fns';
+import { id } from 'date-fns/locale';
 
 type ObjectDetailProps = {
   object: SectorObject | null;
@@ -54,10 +56,13 @@ const StatsCard = ({ label, value }: { label: string, value: string }) => (
     </Card>
 );
 
-const SubmitterInfo = ({ submitter }: { submitter: SectorObject['submittedBy'] | undefined }) => {
-    if (!submitter) {
+const SubmitterInfo = ({ item }: { item: SectorObject }) => {
+    const { submittedBy, createdAt } = item;
+    if (!submittedBy) {
         return null;
     }
+    const date = createdAt?.toDate();
+
     return (
         <Card className="bg-card/50 mt-auto">
             <CardHeader className="p-3">
@@ -66,14 +71,20 @@ const SubmitterInfo = ({ submitter }: { submitter: SectorObject['submittedBy'] |
             <CardContent className="p-3 pt-0">
                 <div className="flex items-center space-x-3">
                     <Avatar className="h-9 w-9">
-                        {/* <AvatarImage src={submitter.avatar} alt={submitter.name} /> */}
-                        <AvatarFallback>{submitter.name.charAt(0)}</AvatarFallback>
+                        <AvatarFallback>{submittedBy.name.charAt(0)}</AvatarFallback>
                     </Avatar>
                     <div>
-                        <p className="text-sm font-semibold">{submitter.name}</p>
-                        <p className="text-xs text-muted-foreground">{submitter.pangkat} / NRP {submitter.nrp}</p>
+                        <p className="text-sm font-semibold">{submittedBy.name}</p>
+                        <p className="text-xs text-muted-foreground">{submittedBy.pangkat} / NRP {submittedBy.nrp}</p>
+                        <p className="text-xs text-muted-foreground">{submittedBy.unit}</p>
                     </div>
                 </div>
+                 {date && (
+                    <div className="flex items-center text-xs text-muted-foreground mt-2">
+                        <Clock className="h-3 w-3 mr-1.5" />
+                        <span>Dikirim {formatDistanceToNow(date, { addSuffix: true, locale: id })}</span>
+                    </div>
+                )}
             </CardContent>
         </Card>
     );
@@ -149,7 +160,7 @@ export function ObjectDetail({ object, data, hoveredObject }: ObjectDetailProps)
                 )}
             </CardContent>
             <div className="p-4 pt-0">
-                <SubmitterInfo submitter={displayObject.submittedBy} />
+                <SubmitterInfo item={displayObject} />
             </div>
         </div>
     );
@@ -182,3 +193,5 @@ export function ObjectDetail({ object, data, hoveredObject }: ObjectDetailProps)
     </div>
   );
 }
+
+    

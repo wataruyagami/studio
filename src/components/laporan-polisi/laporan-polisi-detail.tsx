@@ -6,11 +6,13 @@ import { CriminalCase } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { Badge } from "../ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
-import { FileText, User as UserIcon, Calendar, ShieldQuestion, FileInput, Fingerprint, Gavel, Scale, Info, Users, Briefcase } from "lucide-react";
+import { FileText, User as UserIcon, Calendar, ShieldQuestion, FileInput, Fingerprint, Gavel, Scale, Info, Users, Briefcase, Clock } from "lucide-react";
 import { useMemo } from "react";
 import { cn } from '@/lib/utils';
 import { ScrollArea } from '../ui/scroll-area';
 import { RadarChartPerkara } from './radar-chart-perkara';
+import { formatDistanceToNow } from 'date-fns';
+import { id } from 'date-fns/locale';
 
 type DetailProps = {
   caseData: CriminalCase | null;
@@ -29,10 +31,13 @@ const DetailRow = ({ icon: Icon, label, value, valueClassName }: { icon: React.E
     </div>
 );
 
-const SubmitterInfo = ({ submitter }: { submitter: CriminalCase['reportedBy'] | undefined }) => {
-    if (!submitter) {
+const SubmitterInfo = ({ item }: { item: CriminalCase }) => {
+    const { reportedBy, createdAt } = item;
+    if (!reportedBy) {
         return null;
     }
+    const date = createdAt?.toDate();
+
     return (
         <Card className="bg-card/50 mt-auto">
             <CardHeader className="p-3">
@@ -41,14 +46,20 @@ const SubmitterInfo = ({ submitter }: { submitter: CriminalCase['reportedBy'] | 
             <CardContent className="p-3 pt-0">
                 <div className="flex items-center space-x-3">
                     <Avatar className="h-9 w-9">
-                        {/* <AvatarImage src={submitter.avatar} alt={submitter.name} /> */}
-                        <AvatarFallback>{submitter.name.charAt(0)}</AvatarFallback>
+                        <AvatarFallback>{reportedBy.name.charAt(0)}</AvatarFallback>
                     </Avatar>
                     <div>
-                        <p className="text-sm font-semibold">{submitter.name}</p>
-                        <p className="text-xs text-muted-foreground">{submitter.pangkat} / NRP {submitter.nrp}</p>
+                        <p className="text-sm font-semibold">{reportedBy.name}</p>
+                        <p className="text-xs text-muted-foreground">{reportedBy.pangkat} / NRP {reportedBy.nrp}</p>
+                         <p className="text-xs text-muted-foreground">{reportedBy.unit}</p>
                     </div>
                 </div>
+                {date && (
+                    <div className="flex items-center text-xs text-muted-foreground mt-2">
+                        <Clock className="h-3 w-3 mr-1.5" />
+                        <span>Dikirim {formatDistanceToNow(date, { addSuffix: true, locale: id })}</span>
+                    </div>
+                )}
             </CardContent>
         </Card>
     );
@@ -114,7 +125,7 @@ export function LaporanPolisiDetail({ caseData, data }: DetailProps) {
 
             </CardContent>
             <div className="p-4 pt-0">
-                <SubmitterInfo submitter={caseData.reportedBy} />
+                <SubmitterInfo item={caseData} />
             </div>
         </div>
     );
@@ -137,3 +148,5 @@ export function LaporanPolisiDetail({ caseData, data }: DetailProps) {
     </div>
   );
 }
+
+    
