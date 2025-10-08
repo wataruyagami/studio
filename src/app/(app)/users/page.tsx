@@ -7,8 +7,8 @@ import { DataTable } from '@/components/data-table/data-table';
 import { columns } from '@/components/users/columns';
 import { useUser } from '@/hooks/use-user';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useFirebase } from '@/firebase';
-import { collection, deleteDoc, doc, getDocs, QuerySnapshot, DocumentData } from 'firebase/firestore';
+import { useFirebase, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, deleteDoc, doc, QuerySnapshot, DocumentData } from 'firebase/firestore';
 import { User } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -28,38 +28,32 @@ export default function UsersPage() {
   const router = useRouter();
   const { toast } = useToast();
   
-  const [usersData, setUsersData] = useState<User[]>([]);
-  const [isDataLoading, setIsDataLoading] = useState(true);
   const [userToDelete, setUserToDelete] = useState<User | null>(null);
 
-  const fetchUsers = useCallback(async () => {
-    if (!firestore) return;
-    setIsDataLoading(true);
-    try {
-      const usersCollection = collection(firestore, 'users');
-      const querySnapshot: QuerySnapshot<DocumentData> = await getDocs(usersCollection);
-      const users = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as User));
-      setUsersData(users);
-    } catch (error) {
-      console.error("Error fetching users:", error);
-      toast({
-        variant: 'destructive',
-        title: 'Gagal Memuat Data',
-        description: 'Terjadi kesalahan saat mengambil data pengguna.',
-      });
-    } finally {
-      setIsDataLoading(false);
-    }
-  }, [firestore, toast]);
+  const usersQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'users');
+  }, [firestore]);
+
+  const { data: usersData, isLoading: isDataLoading, error } = useCollection<User>(usersQuery);
 
   useEffect(() => {
     if (!isUserLoading && currentUser?.role !== 'Admin') {
       router.replace('/dashboard');
     }
-    if (firestore) {
-        fetchUsers();
+  }, [currentUser, isUserLoading, router]);
+
+  useEffect(() => {
+    if(error){
+        toast({
+            variant: 'destructive',
+            title: 'Gagal Memuat Data',
+            description: 'Terjadi kesalahan saat mengambil data pengguna.',
+        });
+        console.error("Error fetching users:", error);
     }
-  }, [currentUser, isUserLoading, router, firestore, fetchUsers]);
+  }, [error, toast]);
+
 
   const handleDeleteUser = (user: User) => {
     setUserToDelete(user);
@@ -72,13 +66,11 @@ export default function UsersPage() {
         const userDocRef = doc(firestore, 'users', userToDelete.uid);
         await deleteDoc(userDocRef);
         
-        // Remove user from local state to update UI instantly
-        setUsersData(prevUsers => prevUsers.filter(u => u.uid !== userToDelete.uid));
-
         toast({
             title: "Pengguna Dihapus",
             description: `Pengguna ${userToDelete.name} telah berhasil dihapus.`,
         });
+        // Data will refresh automatically due to useCollection
     } catch (error) {
         console.error("Error deleting user: ", error);
         toast({
@@ -123,14 +115,13 @@ export default function UsersPage() {
         </div>
         <DataTable
           columns={tableColumns}
-          data={usersData}
+          data={usersData || []}
           isLoading={isDataLoading}
           toolbarProps={{
             filterColumnId: "name",
             addHref: "/users/new",
             addLabel: "Tambah Pengguna",
             showExport: false,
-            onRefresh: fetchUsers,
           }}
         />
       </div>
