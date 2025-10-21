@@ -169,7 +169,7 @@ function AdminDashboard() {
 
   return (
     <div className="flex flex-col h-full space-y-4 p-4 md:p-6">
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5 flex-[1]">
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-2 lg:grid-cols-5 flex-[1]">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">
@@ -372,6 +372,8 @@ export default function DashboardPage() {
     // Admin and other roles will see the AdminDashboard.
     return <AdminDashboard />;
   }
+    
+
     
 
     
