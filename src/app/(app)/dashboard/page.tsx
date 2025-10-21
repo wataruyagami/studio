@@ -169,7 +169,7 @@ function AdminDashboard() {
 
   return (
     <div className="flex flex-col h-full space-y-4 p-4 md:p-6">
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-2 lg:grid-cols-5 flex-[1]">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">
@@ -214,7 +214,7 @@ function AdminDashboard() {
             <div className="text-2xl font-bold">{isLoading ? '...' : stats.completedCases}</div>
           </CardContent>
         </Card>
-         <Card className={cn(stats.attentionCases > 0 && "border-destructive")}>
+         <Card className={cn("col-span-2 md:col-span-1", stats.attentionCases > 0 && "border-destructive")}>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">
               Perkara Atensi
@@ -228,7 +228,7 @@ function AdminDashboard() {
           </CardContent>
         </Card>
       </div>
-      <div className="grid lg:grid-cols-4 gap-4 flex-[5] overflow-hidden">
+      <div className="grid lg:grid-cols-4 gap-4 flex-1 overflow-hidden">
         <Card className="lg:col-span-1 flex flex-col overflow-hidden">
           <CardHeader className="pb-2">
             <CardTitle className="text-base flex items-center gap-2">
@@ -305,20 +305,20 @@ function LapanganDashboard() {
 
   return (
     <div className="flex flex-col items-center justify-center h-full p-4 md:p-6 bg-background">
-      <div className="text-center mb-12">
-        <h1 className="text-3xl font-bold font-headline tracking-tight">
+      <div className="text-center mb-8 md:mb-12">
+        <h1 className="text-2xl md:text-3xl font-bold font-headline tracking-tight">
           Selamat Datang, {user?.name}
         </h1>
-        <p className="text-muted-foreground mt-2">
+        <p className="text-muted-foreground mt-2 max-w-md mx-auto">
           Pilih sektor untuk memulai pendataan di lapangan.
         </p>
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8 w-full max-w-4xl">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8 w-full max-w-lg md:max-w-2xl">
         <Link href="/pertambangan/new">
           <Card className="hover:bg-muted/50 hover:border-accent transition-all duration-300 transform hover:-translate-y-1 cursor-pointer">
-            <CardContent className="flex flex-col items-center justify-center p-10 aspect-square">
-              <Landmark className="w-20 h-20 mb-4 text-accent" />
-              <h2 className="text-xl font-semibold text-center">Input Data Pertambangan</h2>
+            <CardContent className="flex flex-col items-center justify-center p-6 md:p-10 aspect-square">
+              <Landmark className="w-16 h-16 md:w-20 md:h-20 mb-4 text-accent" />
+              <h2 className="text-lg md:text-xl font-semibold text-center">Input Data Pertambangan</h2>
               <p className="text-sm text-muted-foreground text-center mt-1">
                 Tambah data objek baru di sektor pertambangan.
               </p>
@@ -327,9 +327,9 @@ function LapanganDashboard() {
         </Link>
         <Link href="/perkebunan/new">
           <Card className="hover:bg-muted/50 hover:border-accent transition-all duration-300 transform hover:-translate-y-1 cursor-pointer">
-            <CardContent className="flex flex-col items-center justify-center p-10 aspect-square">
-              <GanttChartSquare className="w-20 h-20 mb-4 text-accent" />
-              <h2 className="text-xl font-semibold text-center">Input Data Perkebunan</h2>
+            <CardContent className="flex flex-col items-center justify-center p-6 md:p-10 aspect-square">
+              <GanttChartSquare className="w-16 h-16 md:w-20 md:h-20 mb-4 text-accent" />
+              <h2 className="text-lg md:text-xl font-semibold text-center">Input Data Perkebunan</h2>
               <p className="text-sm text-muted-foreground text-center mt-1">
                 Tambah data objek baru di sektor perkebunan.
               </p>
@@ -347,7 +347,7 @@ export default function DashboardPage() {
     if (isUserLoading) {
       return (
         <div className="space-y-4 p-6">
-          <div className="grid gap-4 md:grid-cols-5">
+          <div className="grid gap-4 grid-cols-2 md:grid-cols-5">
             <Skeleton className="h-24" />
             <Skeleton className="h-24" />
             <Skeleton className="h-24" />

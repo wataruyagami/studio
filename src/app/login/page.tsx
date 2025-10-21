@@ -101,8 +101,8 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex items-center justify-center min-h-screen bg-background">
-      <Card>
+    <div className="flex items-center justify-center min-h-screen bg-background p-4">
+      <Card className="w-full max-w-md">
         <CardHeader>
             <div className="flex items-center gap-4 mb-2">
                 <AppLogo className="h-16 w-16" />
