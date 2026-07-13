@@ -37,8 +37,12 @@ function AppBody({ children }: { children: React.ReactNode }) {
     
     if (user) {
         if (isPublicRoute) {
-            router.replace('/dashboard');
-        } else if (user.role === 'Staf' && pathname !== '/staf') {
+            if (user.role === 'Staf') {
+                router.replace('/staf');
+            } else {
+                router.replace('/dashboard');
+            }
+        } else if (user.role === 'Staf' && !pathname.startsWith('/staf') && !pathname.startsWith('/profile')) {
             router.replace('/staf');
         }
     }
@@ -100,8 +104,8 @@ export default function RootLayout({
   return (
     <html lang="en" className="dark">
       <head>
-        <title>Mastermind Report</title>
-        <meta name="description" content="Satreskrim Polres Kutai Kartanegara" />
+        <title>SENTINEL</title>
+        <meta name="description" content="Data Center Satreskrim Polres Kutai Kartanegara" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet" />

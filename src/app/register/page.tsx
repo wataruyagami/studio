@@ -102,13 +102,8 @@ export default function RegisterPage() {
     // Cleanup function
     return () => {
         if (recaptchaVerifierRef.current) {
-            // Instead of clear(), which can cause issues, we re-render to null
-            recaptchaVerifierRef.current.render().then((widgetId) => {
-                if (typeof widgetId === 'number') {
-                    // In some versions, you might need to directly interact with grecaptcha
-                    // but usually just letting it go is fine. For stability, we avoid .clear().
-                }
-            });
+            recaptchaVerifierRef.current.clear();
+            recaptchaVerifierRef.current = null;
         }
     };
   }, [auth]);
@@ -185,10 +180,10 @@ export default function RegisterPage() {
 
         toast({
             title: 'Registrasi Berhasil',
-            description: 'Akun Anda telah dibuat. Anda akan diarahkan ke dashboard.',
+            description: 'Akun Anda telah dibuat. Anda akan otomatis dialihkan.',
         });
 
-        setTimeout(() => router.push('/dashboard'), 2000);
+        // Redirect is handled automatically by the main layout effect once the user is authenticated.
 
     } catch (error: any) {
         console.error("Error during registration:", error);

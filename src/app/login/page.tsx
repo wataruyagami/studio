@@ -68,10 +68,7 @@ export default function LoginPage() {
             lastLogin: serverTimestamp()
         });
 
-        // The redirect is now handled by the main layout effect.
-        // We can simply push to dashboard as a client-side navigation.
-        router.replace('/dashboard');
-
+        // The redirect is handled automatically by the main layout effect.
     } catch (e: unknown) {
         console.error(e);
         let title = "Login Gagal";
@@ -107,9 +104,9 @@ export default function LoginPage() {
             <div className="flex items-center gap-4 mb-2">
                 <AppLogo className="h-16 w-16" />
                 <div>
-                    <CardTitle className="text-2xl font-headline">Mastermind Report</CardTitle>
+                    <CardTitle className="text-2xl font-headline">SENTINEL</CardTitle>
                     <CardDescription>
-                        Satuan Reserse Kriminal Polres Kutai Kartanegara
+                        Data Center Satreskrim Polres Kutai Kartanegara
                     </CardDescription>
                 </div>
             </div>

@@ -1,0 +1,140 @@
+
+'use client';
+
+import React, { useCallback } from 'react';
+import { Card, CardContent } from "@/components/ui/card";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { MapComponent } from "@/components/map";
+import { BarChartLainnya } from "@/components/lainnya/bar-chart-lainnya";
+import { DataTable } from "@/components/data-table/data-table";
+import { columns } from "@/components/lainnya/columns";
+import type { SectorObject } from '@/lib/types';
+import { ObjectDetailLainnya } from '@/components/lainnya/object-detail-lainnya';
+import { useCollection, useMemoFirebase } from '@/firebase';
+import { collection, query, where } from 'firebase/firestore';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useFirebase } from '@/firebase/provider';
+import { useRouter } from 'next/navigation';
+import { Button } from '@/components/ui/button';
+
+const KUTAI_KARTANEGARA_CENTER = {lat: -0.444, lng: 116.992};
+
+export default function LainnyaPage() {
+  const { firestore } = useFirebase();
+  const router = useRouter();
+
+  const plantationsQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, 'others'), where('type', '==', 'Lainnya'));
+  }, [firestore]);
+
+  const { data, isLoading } = useCollection<SectorObject>(plantationsQuery);
+
+  const [selectedObject, setSelectedObject] = React.useState<SectorObject | null>(null);
+  const [hoveredObject, setHoveredObject] = React.useState<SectorObject | null>(null);
+  const [mapCenter, setMapCenter] = React.useState(KUTAI_KARTANEGARA_CENTER);
+  const [mapZoom, setMapZoom] = React.useState(8);
+
+  React.useEffect(() => {
+    if (selectedObject && selectedObject.latitude && selectedObject.longitude) {
+      setMapCenter({ lat: selectedObject.latitude, lng: selectedObject.longitude });
+      setMapZoom(14);
+    }
+  }, [selectedObject]);
+
+
+  const handleRowClick = useCallback((row: any) => {
+    const clickedObject = row.original as SectorObject;
+    setSelectedObject(prev => (prev && prev.id === clickedObject.id) ? null : clickedObject);
+    if (selectedObject && selectedObject.id === clickedObject.id) {
+        setMapCenter(KUTAI_KARTANEGARA_CENTER);
+        setMapZoom(8);
+    }
+  }, [selectedObject]);
+
+  const handleMarkerClick = useCallback((markerId: string) => {
+    const clickedObject = data?.find(d => d.id === markerId);
+    if (clickedObject) {
+      setSelectedObject(prev => (prev && prev.id === clickedObject.id) ? null : clickedObject);
+      if (selectedObject && selectedObject.id === clickedObject.id) {
+          setMapCenter(KUTAI_KARTANEGARA_CENTER);
+          setMapZoom(8);
+      }
+    }
+  }, [data, selectedObject]);
+  
+  const markers = data?.map(d => ({
+    lat: d.latitude,
+    lng: d.longitude,
+    id: d.id,
+    name: d.name,
+    subType: d.subType,
+    location: d.location,
+  })) ?? [];
+
+  const displayId = selectedObject?.id || hoveredObject?.id;
+
+  return (
+    <div className="h-page flex flex-col p-4 md:p-6">
+        <div className="flex-1 grid grid-cols-1 md:grid-cols-10 gap-4 overflow-hidden">
+        {/* Kolom 1 */}
+        <div className="md:col-span-3 flex flex-col h-full overflow-hidden">
+          <MapComponent 
+            markers={markers} 
+            selectedMarkerId={displayId} 
+            onMarkerClick={handleMarkerClick}
+            center={mapCenter}
+            zoom={mapZoom}
+          />
+        </div>
+
+        {/* Kolom 2 (Dibagi menjadi 2 baris) */}
+        <div className="md:col-span-4 grid grid-rows-4 gap-4 h-full overflow-hidden">
+          <Card className="row-span-1 p-2">
+            <CardContent className="p-0.5 h-full">
+              <BarChartLainnya />
+            </CardContent>
+          </Card>
+          <Card className="row-span-3 flex flex-col overflow-hidden">
+            <CardContent className="p-2 h-full flex flex-col">
+              {isLoading ? (
+                  <div className="space-y-4 h-full">
+                    <div className="flex justify-between">
+                      <Skeleton className="h-8 w-[200px]" />
+                      <Skeleton className="h-8 w-32" />
+                    </div>
+                    <Skeleton className="h-full w-full" />
+                  </div>
+              ) : (
+                <DataTable
+                  columns={columns}
+                  data={data || []}
+                  toolbarProps={{
+                    filterColumnId: "name",
+                    filterColumns: [
+                      { columnId: "subType", title: "Filter by Kategori" },
+                      { columnId: "location", title: "Filter by Lokasi" }
+                    ],
+                    addHref: '/lainnya/new',
+                    addLabel: 'Tambah Data Lainnya'
+                  }}
+                  onRowClick={handleRowClick}
+                  selectedRowId={selectedObject?.id}
+                  onRowHover={(row) => setHoveredObject(row ? row.original as SectorObject : null)}
+                />
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+
+        {/* Kolom 3 */}
+        <Card className="md:col-span-3 flex flex-col h-full overflow-hidden">
+          <ScrollArea className="flex-1">
+            <ObjectDetailLainnya object={selectedObject} data={data || []} hoveredObject={hoveredObject} />
+          </ScrollArea>
+        </Card>
+      </div>
+    </div>
+  );
+}

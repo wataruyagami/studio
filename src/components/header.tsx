@@ -48,6 +48,7 @@ const navItems = [
   { href: '/dashboard', label: 'Dashboard' },
   { href: '/pertambangan', label: 'Pertambangan' },
   { href: '/perkebunan', label: 'Perkebunan' },
+  { href: '/lainnya', label: 'Objek Lainnya' },
   { href: '/laporan-polisi', label: 'Data Perkara' },
 ];
 
@@ -158,7 +159,7 @@ export function Header() {
           <div className="flex items-center gap-2">
             <AppLogo className="h-10 w-10" />
             <h1 className="hidden md:block text-lg font-semibold font-headline text-foreground">
-              Mastermind Report
+              SENTINEL
             </h1>
           </div>
         </div>
@@ -254,6 +255,10 @@ export function Header() {
                     <DropdownMenuItem onClick={() => router.push('/perkebunan/new')}>
                       <GanttChartSquare className="mr-2" />
                       <span>Objek Perkebunan</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => router.push('/lainnya/new')}>
+                      <PlusCircle className="mr-2" />
+                      <span>Objek Lainnya</span>
                     </DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => setIsUnitDialogOpen(true)}>
                       <ShieldHalf className="mr-2" />

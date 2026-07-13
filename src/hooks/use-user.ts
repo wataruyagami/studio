@@ -47,7 +47,7 @@ export const useUser = (): UseUserHookResult => {
       email: authUser.email || userDoc.email,
       name: userDoc.name || authUser.displayName || 'No Name',
       avatar: userDoc.avatar || authUser.photoURL || '',
-      role: userDoc.role,
+      role: userDoc.role || 'Lapangan',
       subRole: userDoc.subRole,
       nrp: userDoc.nrp,
       pangkat: userDoc.pangkat,

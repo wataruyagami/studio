@@ -129,6 +129,10 @@ const CustomMarkerIcon = ({ subType, isSelected }: { subType: string, isSelected
       // Perkebunan
       if (subType.toLowerCase().includes('pks')) return <Factory className="h-5 w-5" />;
       if (subType.toLowerCase().includes('lahan')) return <TreePine className="h-5 w-5" />;
+      // Lainnya
+      if (subType.toLowerCase().includes('pabrik')) return <Factory className="h-5 w-5" />;
+      if (subType.toLowerCase().includes('gudang')) return <Warehouse className="h-5 w-5" />;
+      if (subType.toLowerCase().includes('kantor')) return <Building className="h-5 w-5" />;
       
       return <GanttChartSquare className="h-5 w-5" />; // Default
     };

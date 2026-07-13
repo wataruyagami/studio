@@ -25,7 +25,7 @@ export type SubmittedBy = {
 export type SectorObject = {
   id: string;
   name: string;
-  type: 'Pertambangan' | 'Perkebunan';
+  type: 'Pertambangan' | 'Perkebunan' | 'Lainnya';
   subType: string;
   location: string;
   latitude?: number;

@@ -19,6 +19,7 @@ import { id } from 'date-fns/locale';
 import { cn } from "@/lib/utils";
 import { ObjectDetail } from "@/components/pertambangan/object-detail";
 import { ObjectDetailPerkebunan } from "@/components/perkebunan/object-detail-perkebunan";
+import { ObjectDetailLainnya } from "@/components/lainnya/object-detail-lainnya";
 import { LaporanPolisiDetail } from "@/components/laporan-polisi/laporan-polisi-detail";
 import { Badge } from "@/components/ui/badge";
 import { ObjectPieChart } from "@/components/dashboard/object-pie-chart";
@@ -39,6 +40,11 @@ function AdminDashboard() {
     return collection(firestore, 'plantations');
   }, [firestore]);
 
+  const lainnyaQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'others');
+  }, [firestore]);
+
   const criminalCasesQuery = useMemoFirebase(() => {
     if (!firestore) return null;
     return collection(firestore, 'criminal_cases');
@@ -46,30 +52,33 @@ function AdminDashboard() {
 
   const { data: minings, isLoading: isLoadingMinings } = useCollection<SectorObject>(miningQuery);
   const { data: plantations, isLoading: isLoadingPlantations } = useCollection<SectorObject>(plantationQuery);
+  const { data: others, isLoading: isLoadingOthers } = useCollection<SectorObject>(lainnyaQuery);
   const { data: criminalCases, isLoading: isLoadingCases } = useCollection<CriminalCase>(criminalCasesQuery);
   
   const stats = useMemo(() => {
     const totalMinings = minings?.length ?? 0;
     const totalPlantations = plantations?.length ?? 0;
+    const totalOthers = others?.length ?? 0;
     
     const cases = criminalCases || [];
     
     const processedCases = cases.filter(
-      c => !['P21', 'Henti Lidik', 'Henti Sidik'].includes(c.status_perkara)
+      c => !['P21', 'Henti Lidik', 'Henti Sidik'].includes(c.status_perkara || '')
     ).length;
     
     const completedCases = cases.filter(c => c.status_perkara === 'P21').length;
     const attentionCases = cases.filter(c => !!c.attentionGivenAt).length;
 
-    return { totalMinings, totalPlantations, processedCases, completedCases, attentionCases };
-  }, [minings, plantations, criminalCases]);
+    return { totalMinings, totalPlantations, totalOthers, processedCases, completedCases, attentionCases };
+  }, [minings, plantations, others, criminalCases]);
 
   const combinedData = useMemo(() => {
     const miningData = (minings || []).map(item => ({ ...item, itemType: 'Pertambangan' }));
     const plantationData = (plantations || []).map(item => ({ ...item, itemType: 'Perkebunan' }));
+    const lainnyaData = (others || []).map(item => ({ ...item, itemType: 'Lainnya' }));
     const caseData = (criminalCases || []).map(item => ({ ...item, itemType: 'Perkara', name: item.nomor_laporan }));
-    return [...miningData, ...plantationData, ...caseData];
-  }, [minings, plantations, criminalCases]);
+    return [...miningData, ...plantationData, ...lainnyaData, ...caseData];
+  }, [minings, plantations, others, criminalCases]);
   
   const recentActivityData = useMemo(() => {
     return combinedData
@@ -80,14 +89,18 @@ function AdminDashboard() {
             date: item.createdAt,
             status_perkara: (item as CriminalCase).status_perkara,
         }))
-        .sort((a, b) => (b.date?.toDate()?.getTime() || 0) - (a.date?.toDate()?.getTime() || 0))
+        .sort((a, b) => {
+            const timeA = typeof a.date?.toDate === 'function' ? a.date.toDate().getTime() : (a.date ? new Date(a.date as any).getTime() : 0);
+            const timeB = typeof b.date?.toDate === 'function' ? b.date.toDate().getTime() : (b.date ? new Date(b.date as any).getTime() : 0);
+            return timeB - timeA;
+        })
         .slice(0, 20); 
   }, [combinedData]);
 
-  const isLoading = isLoadingMinings || isLoadingPlantations || isLoadingCases;
+  const isLoading = isLoadingMinings || isLoadingPlantations || isLoadingOthers || isLoadingCases;
 
   const handleItemClick = useCallback((itemId: string | null) => {
-    setSelectedItem(prevSelectedItem => {
+    setSelectedItem((prevSelectedItem: any) => {
       if (!itemId) {
         return null;
       }
@@ -120,6 +133,7 @@ function AdminDashboard() {
                     <ObjectPieChart 
                       miningCount={stats.totalMinings} 
                       plantationCount={stats.totalPlantations} 
+                      lainnyaCount={stats.totalOthers}
                     />
                 </CardContent>
             </Card>
@@ -143,6 +157,8 @@ function AdminDashboard() {
         return <ObjectDetail object={selectedItem} data={minings || []} hoveredObject={null} />;
       case 'Perkebunan':
         return <ObjectDetailPerkebunan object={selectedItem} data={plantations || []} hoveredObject={null} />;
+      case 'Lainnya':
+        return <ObjectDetailLainnya object={selectedItem} data={others || []} hoveredObject={null} />;
       case 'Perkara':
         return <LaporanPolisiDetail caseData={selectedItem} data={criminalCases || []} />;
       default:
@@ -190,6 +206,17 @@ function AdminDashboard() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{isLoading ? '...' : stats.totalPlantations}</div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">
+              Jumlah Objek Lainnya
+            </CardTitle>
+            <FolderGit2 className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{isLoading ? '...' : stats.totalOthers}</div>
           </CardContent>
         </Card>
         <Card>
@@ -245,7 +272,7 @@ function AdminDashboard() {
                 ) : (
                     <div className="space-y-1 p-2">
                         {recentActivityData.map(item => {
-                            const Icon = item.itemType === 'Pertambangan' ? Landmark : item.itemType === 'Perkebunan' ? GanttChartSquare : ShieldHalf;
+                            const Icon = item.itemType === 'Pertambangan' ? Landmark : item.itemType === 'Perkebunan' ? GanttChartSquare : item.itemType === 'Lainnya' ? FolderGit2 : ShieldHalf;
                             const date = item.date?.toDate();
                             const isSelected = selectedItem?.id === item.id;
                             return (
@@ -276,7 +303,7 @@ function AdminDashboard() {
         </Card>
         <div className="lg:col-span-2">
             <MapComponent 
-              markers={(minings || []).concat(plantations || []).map(d => ({
+              markers={(minings || []).concat(plantations || []).concat(others || []).map(d => ({
                   lat: d.latitude,
                   lng: d.longitude,
                   id: d.id,
@@ -313,7 +340,7 @@ function LapanganDashboard() {
           Pilih sektor untuk memulai pendataan di lapangan.
         </p>
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8 w-full max-w-lg md:max-w-2xl">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8 w-full max-w-lg md:max-w-4xl">
         <Link href="/pertambangan/new">
           <Card className="hover:bg-muted/50 hover:border-accent transition-all duration-300 transform hover:-translate-y-1 cursor-pointer">
             <CardContent className="flex flex-col items-center justify-center p-6 md:p-10 aspect-square">
@@ -332,6 +359,17 @@ function LapanganDashboard() {
               <h2 className="text-lg md:text-xl font-semibold text-center">Input Data Perkebunan</h2>
               <p className="text-sm text-muted-foreground text-center mt-1">
                 Tambah data objek baru di sektor perkebunan.
+              </p>
+            </CardContent>
+          </Card>
+        </Link>
+        <Link href="/lainnya/new">
+          <Card className="hover:bg-muted/50 hover:border-accent transition-all duration-300 transform hover:-translate-y-1 cursor-pointer">
+            <CardContent className="flex flex-col items-center justify-center p-6 md:p-10 aspect-square">
+              <FolderGit2 className="w-16 h-16 md:w-20 md:h-20 mb-4 text-accent" />
+              <h2 className="text-lg md:text-xl font-semibold text-center">Input Data Lainnya</h2>
+              <p className="text-sm text-muted-foreground text-center mt-1">
+                Tambah data objek baru di sektor lainnya.
               </p>
             </CardContent>
           </Card>

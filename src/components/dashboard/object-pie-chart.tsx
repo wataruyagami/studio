@@ -22,18 +22,24 @@ const chartConfig = {
     label: "Perkebunan",
     color: "hsl(var(--chart-2))",
   },
+  lainnya: {
+    label: "Lainnya",
+    color: "hsl(var(--chart-3))",
+  },
 }
 
 interface ObjectPieChartProps {
     miningCount: number;
     plantationCount: number;
+    lainnyaCount: number;
 }
 
-export function ObjectPieChart({ miningCount, plantationCount }: ObjectPieChartProps) {
+export function ObjectPieChart({ miningCount, plantationCount, lainnyaCount }: ObjectPieChartProps) {
   const chartData = useMemo(() => ([
     { name: "pertambangan", value: miningCount, fill: "var(--color-pertambangan)" },
     { name: "perkebunan", value: plantationCount, fill: "var(--color-perkebunan)" },
-  ]), [miningCount, plantationCount]);
+    { name: "lainnya", value: lainnyaCount, fill: "var(--color-lainnya)" },
+  ]), [miningCount, plantationCount, lainnyaCount]);
 
   const totalValue = useMemo(() => {
     return chartData.reduce((acc, curr) => acc + curr.value, 0);
