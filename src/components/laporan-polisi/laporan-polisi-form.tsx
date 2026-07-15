@@ -245,7 +245,7 @@ export function LaporanPolisiForm({ unit, onSubmitSuccess, showBackButton = fals
                                 }
                                 initialFocus
                                 locale={id}
-                                captionLayout="dropdown-nav"
+                                captionLayout="dropdown"
                                 fromYear={1990}
                                 toYear={new Date().getFullYear()}
                               />

@@ -33,7 +33,7 @@ import { useRouter } from 'next/navigation';
 import { useFirebase } from '@/firebase';
 import { useUser } from '@/hooks/use-user';
 import { collection, serverTimestamp, doc, setDoc } from 'firebase/firestore';
-import { getStorage, ref as storageRef, uploadString, getDownloadURL } from 'firebase/storage';
+import { getStorage, ref as storageRef, uploadString, getDownloadURL, deleteObject } from 'firebase/storage';
 import { cn } from '@/lib/utils';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import Cropper, { Area } from 'react-easy-crop';
@@ -157,19 +157,33 @@ export default function NewPertambanganPage() {
         return;
       }
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        // Gunakan ideal: environment agar otomatis fallback ke webcam standar (web mode) jika kamera belakang tidak ada
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } } });
         setHasCameraPermission(true);
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
         }
-      } catch (error) {
+      } catch (error: any) {
+        if (error.name === 'OverconstrainedError' || error.name === 'NotReadableError') {
+          try {
+             // Fallback ekstrim jika browser menolak facingMode sama sekali
+             const fallbackStream = await navigator.mediaDevices.getUserMedia({ video: true });
+             setHasCameraPermission(true);
+             if (videoRef.current) {
+                 videoRef.current.srcObject = fallbackStream;
+             }
+             return;
+          } catch (e) {
+             console.error('Fallback error:', e);
+          }
+        }
         console.error('Error accessing camera:', error);
         setHasCameraPermission(false);
         toast({
           variant: 'destructive',
-          title: 'Akses Kamera Ditolak',
+          title: 'Kamera Tidak Tersedia',
           description:
-            'Mohon izinkan akses kamera di pengaturan browser Anda.',
+            'Mohon izinkan akses kamera di browser Anda atau perangkat tidak memiliki kamera.',
         });
       }
     };
@@ -260,6 +274,8 @@ export default function NewPertambanganPage() {
         return;
       }
       
+      let imageUploaded = false;
+      let imageStorageRef: any = null;
       try {
         let imageUrl = '';
         const storage = getStorage();
@@ -270,10 +286,11 @@ export default function NewPertambanganPage() {
         if (capturedImage) {
             // Path: minings/{miningId}/photo.jpg
             const imagePath = `minings/${newMiningRef.id}/photo.jpg`;
-            const imageStorageRef = storageRef(storage, imagePath);
+            imageStorageRef = storageRef(storage, imagePath);
 
             // Upload the base64 string
             await uploadString(imageStorageRef, capturedImage, 'data_url');
+            imageUploaded = true;
 
             // Get the download URL
             imageUrl = await getDownloadURL(imageStorageRef);
@@ -312,6 +329,14 @@ export default function NewPertambanganPage() {
         setOriginalImage(null);
 
       } catch (error: any) {
+        if (imageUploaded && imageStorageRef) {
+            try {
+                await deleteObject(imageStorageRef);
+                console.log("Orphaned image deleted successfully.");
+            } catch (deleteError) {
+                console.error("Failed to delete orphaned image:", deleteError);
+            }
+        }
         console.error("Error adding document: ", error);
         toast({
           variant: "destructive",
@@ -325,25 +350,43 @@ export default function NewPertambanganPage() {
     
     const getCurrentLocation = () => {
       if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(
-          (position) => {
-            const { latitude, longitude } = position.coords;
-            form.setValue('latitude', latitude.toString());
-            form.setValue('longitude', longitude.toString());
-            toast({
-              title: "Lokasi Ditemukan",
-              description: "Koordinat telah diisi. Mengambil alamat...",
-            });
-          },
-          (error) => {
-            console.error("Error getting location:", error);
-            toast({
-              variant: 'destructive',
-              title: "Gagal Mendapatkan Lokasi",
-              description: "Pastikan layanan lokasi aktif.",
-            });
-          }
-        );
+        toast({
+          title: "Mencari Lokasi...",
+          description: "Sedang mengambil data GPS/Lokasi terkini...",
+        });
+        
+        const fetchLocation = (highAccuracy: boolean) => {
+          navigator.geolocation.getCurrentPosition(
+            (position) => {
+              const { latitude, longitude } = position.coords;
+              form.setValue('latitude', latitude.toString());
+              form.setValue('longitude', longitude.toString());
+              toast({
+                title: "Lokasi Ditemukan",
+                description: "Koordinat telah diisi. Mengambil alamat...",
+              });
+            },
+            (error) => {
+              console.error("Error getting location:", error);
+              if (highAccuracy && (error.code === error.TIMEOUT || error.code === error.POSITION_UNAVAILABLE)) {
+                 toast({
+                    title: "Mencoba alternatif...",
+                    description: "Pencarian akurasi tinggi gagal. Menggunakan metode alternatif.",
+                 });
+                 fetchLocation(false);
+              } else {
+                 toast({
+                   variant: 'destructive',
+                   title: "Gagal Mendapatkan Lokasi",
+                   description: "Pastikan layanan lokasi aktif atau izinkan akses lokasi di browser.",
+                 });
+              }
+            },
+            { enableHighAccuracy: highAccuracy, maximumAge: 0, timeout: 15000 }
+          );
+        };
+
+        fetchLocation(true);
       } else {
          toast({
           variant: 'destructive',

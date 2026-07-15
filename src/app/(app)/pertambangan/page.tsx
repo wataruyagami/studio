@@ -11,7 +11,7 @@ import { columns } from "@/components/pertambangan/columns";
 import type { SectorObject } from '@/lib/types';
 import { ObjectDetail } from '@/components/pertambangan/object-detail';
 import { useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where } from 'firebase/firestore';
+import { collection, query, orderBy } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFirebase } from '@/firebase/provider';
 
@@ -22,7 +22,7 @@ export default function PertambanganPage() {
 
   const miningsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return query(collection(firestore, 'minings'), where('type', '==', 'Pertambangan'));
+    return query(collection(firestore, 'minings'), orderBy('createdAt', 'desc'));
   }, [firestore]);
 
   const { data, isLoading } = useCollection<SectorObject>(miningsQuery);

@@ -74,7 +74,8 @@ function GoToCurrentLocationButton() {
             title: 'Gagal Mendapatkan Lokasi',
             description: 'Pastikan layanan lokasi aktif dan diizinkan.',
           });
-        }
+        },
+        { enableHighAccuracy: true, maximumAge: 0 }
       );
     } else {
       toast({
@@ -181,7 +182,8 @@ export function MapComponent({
           // Fallback to destination only
           const url = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
           window.open(url, '_blank');
-        }
+        },
+        { enableHighAccuracy: true, maximumAge: 0 }
       );
     } else {
       // Fallback for browsers without geolocation

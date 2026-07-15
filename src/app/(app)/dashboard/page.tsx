@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Landmark, GanttChartSquare, FolderGit2, CheckCircle, List, FileText, ShieldHalf, AlertTriangle } from "lucide-react";
 import { MapComponent } from "@/components/map";
 import { useCollection, useMemoFirebase } from "@/firebase";
-import { collection } from "firebase/firestore";
+import { collection, query, orderBy, limit, getCountFromServer } from "firebase/firestore";
 import type { SectorObject, CriminalCase } from "@/lib/types";
 import { useMemo, useEffect, useState, useCallback } from "react";
 import { useFirebase } from "@/firebase/provider";
@@ -30,24 +30,51 @@ function AdminDashboard() {
   const { firestore } = useFirebase();
   const [selectedItem, setSelectedItem] = useState<any | null>(null);
 
+  const [serverStats, setServerStats] = useState({
+    totalMinings: 0,
+    totalPlantations: 0,
+    totalOthers: 0,
+  });
+
+  useEffect(() => {
+    async function fetchStats() {
+      if (!firestore) return;
+      try {
+        const [miningsSnap, plantationsSnap, othersSnap] = await Promise.all([
+          getCountFromServer(collection(firestore, 'minings')),
+          getCountFromServer(collection(firestore, 'plantations')),
+          getCountFromServer(collection(firestore, 'others'))
+        ]);
+        setServerStats({
+          totalMinings: miningsSnap.data().count,
+          totalPlantations: plantationsSnap.data().count,
+          totalOthers: othersSnap.data().count,
+        });
+      } catch (error) {
+        console.error("Failed to fetch server stats:", error);
+      }
+    }
+    fetchStats();
+  }, [firestore]);
+
   const miningQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return collection(firestore, 'minings');
+    return query(collection(firestore, 'minings'), orderBy('createdAt', 'desc'), limit(100));
   }, [firestore]);
 
   const plantationQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return collection(firestore, 'plantations');
+    return query(collection(firestore, 'plantations'), orderBy('createdAt', 'desc'), limit(100));
   }, [firestore]);
 
   const lainnyaQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return collection(firestore, 'others');
+    return query(collection(firestore, 'others'), orderBy('createdAt', 'desc'), limit(100));
   }, [firestore]);
 
   const criminalCasesQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return collection(firestore, 'criminal_cases');
+    return query(collection(firestore, 'criminal_cases'), orderBy('createdAt', 'desc'), limit(100));
   }, [firestore]);
 
   const { data: minings, isLoading: isLoadingMinings } = useCollection<SectorObject>(miningQuery);
@@ -56,9 +83,9 @@ function AdminDashboard() {
   const { data: criminalCases, isLoading: isLoadingCases } = useCollection<CriminalCase>(criminalCasesQuery);
   
   const stats = useMemo(() => {
-    const totalMinings = minings?.length ?? 0;
-    const totalPlantations = plantations?.length ?? 0;
-    const totalOthers = others?.length ?? 0;
+    const totalMinings = serverStats.totalMinings || (minings?.length ?? 0);
+    const totalPlantations = serverStats.totalPlantations || (plantations?.length ?? 0);
+    const totalOthers = serverStats.totalOthers || (others?.length ?? 0);
     
     const cases = criminalCases || [];
     
@@ -70,7 +97,7 @@ function AdminDashboard() {
     const attentionCases = cases.filter(c => !!c.attentionGivenAt).length;
 
     return { totalMinings, totalPlantations, totalOthers, processedCases, completedCases, attentionCases };
-  }, [minings, plantations, others, criminalCases]);
+  }, [minings, plantations, others, criminalCases, serverStats]);
 
   const combinedData = useMemo(() => {
     const miningData = (minings || []).map(item => ({ ...item, itemType: 'Pertambangan' }));
@@ -185,71 +212,71 @@ function AdminDashboard() {
 
   return (
     <div className="flex flex-col h-full space-y-4 p-4 md:p-6">
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-        <Card>
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2 md:gap-4">
+        <Card className="bg-amber-50/50 dark:bg-amber-900/10 border-amber-200 dark:border-amber-800/50">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Jumlah Objek Tambang
+            <CardTitle className="text-xs md:text-sm font-medium text-amber-900 dark:text-amber-200">
+              Objek Tambang
             </CardTitle>
-            <Landmark className="h-4 w-4 text-muted-foreground" />
+            <Landmark className="h-4 w-4 text-amber-600 dark:text-amber-400" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{isLoading ? '...' : stats.totalMinings}</div>
+            <div className="text-xl md:text-2xl font-bold text-amber-950 dark:text-amber-100">{isLoading ? '...' : stats.totalMinings}</div>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="bg-emerald-50/50 dark:bg-emerald-900/10 border-emerald-200 dark:border-emerald-800/50">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Jumlah Objek Perkebunan
+            <CardTitle className="text-xs md:text-sm font-medium text-emerald-900 dark:text-emerald-200">
+              Objek Perkebunan
             </CardTitle>
-            <GanttChartSquare className="h-4 w-4 text-muted-foreground" />
+            <GanttChartSquare className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{isLoading ? '...' : stats.totalPlantations}</div>
+            <div className="text-xl md:text-2xl font-bold text-emerald-950 dark:text-emerald-100">{isLoading ? '...' : stats.totalPlantations}</div>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="bg-blue-50/50 dark:bg-blue-900/10 border-blue-200 dark:border-blue-800/50">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Jumlah Objek Lainnya
+            <CardTitle className="text-xs md:text-sm font-medium text-blue-900 dark:text-blue-200">
+              Objek Lainnya
             </CardTitle>
-            <FolderGit2 className="h-4 w-4 text-muted-foreground" />
+            <FolderGit2 className="h-4 w-4 text-blue-600 dark:text-blue-400" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{isLoading ? '...' : stats.totalOthers}</div>
+            <div className="text-xl md:text-2xl font-bold text-blue-950 dark:text-blue-100">{isLoading ? '...' : stats.totalOthers}</div>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="bg-purple-50/50 dark:bg-purple-900/10 border-purple-200 dark:border-purple-800/50">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Jumlah Perkara Proses
+            <CardTitle className="text-xs md:text-sm font-medium text-purple-900 dark:text-purple-200">
+              Perkara Proses
             </CardTitle>
-            <FolderGit2 className="h-4 w-4 text-muted-foreground" />
+            <ShieldHalf className="h-4 w-4 text-purple-600 dark:text-purple-400" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{isLoading ? '...' : stats.processedCases}</div>
+            <div className="text-xl md:text-2xl font-bold text-purple-950 dark:text-purple-100">{isLoading ? '...' : stats.processedCases}</div>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="bg-teal-50/50 dark:bg-teal-900/10 border-teal-200 dark:border-teal-800/50">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Jumlah Perkara Selesai
+            <CardTitle className="text-xs md:text-sm font-medium text-teal-900 dark:text-teal-200">
+              Perkara Selesai
             </CardTitle>
-            <CheckCircle className="h-4 w-4 text-green-500" />
+            <CheckCircle className="h-4 w-4 text-teal-600 dark:text-teal-400" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{isLoading ? '...' : stats.completedCases}</div>
+            <div className="text-xl md:text-2xl font-bold text-teal-950 dark:text-teal-100">{isLoading ? '...' : stats.completedCases}</div>
           </CardContent>
         </Card>
-         <Card className={cn("col-span-2 md:col-span-1", stats.attentionCases > 0 && "border-destructive")}>
+        <Card className={cn("bg-rose-50/50 dark:bg-rose-900/10 border-rose-200 dark:border-rose-800/50", stats.attentionCases > 0 && "border-rose-500 bg-rose-100 dark:bg-rose-900/30")}>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
+            <CardTitle className="text-xs md:text-sm font-medium text-rose-900 dark:text-rose-200">
               Perkara Atensi
             </CardTitle>
-            <AlertTriangle className={cn("h-4 w-4 text-muted-foreground", stats.attentionCases > 0 && "text-destructive")} />
+            <AlertTriangle className={cn("h-4 w-4 text-rose-600 dark:text-rose-400", stats.attentionCases > 0 && "text-rose-600 dark:text-rose-500 animate-pulse")} />
           </CardHeader>
           <CardContent>
-            <div className={cn("text-2xl font-bold", stats.attentionCases > 0 && "text-destructive")}>
+            <div className={cn("text-xl md:text-2xl font-bold text-rose-950 dark:text-rose-100", stats.attentionCases > 0 && "text-rose-600 dark:text-rose-400")}>
               {isLoading ? '...' : stats.attentionCases}
             </div>
           </CardContent>
@@ -273,7 +300,7 @@ function AdminDashboard() {
                     <div className="space-y-1 p-2">
                         {recentActivityData.map(item => {
                             const Icon = item.itemType === 'Pertambangan' ? Landmark : item.itemType === 'Perkebunan' ? GanttChartSquare : item.itemType === 'Lainnya' ? FolderGit2 : ShieldHalf;
-                            const date = item.date?.toDate();
+                            const date = item.date ? (typeof (item.date as any).toDate === 'function' ? (item.date as any).toDate() : new Date(item.date as any)) : undefined;
                             const isSelected = selectedItem?.id === item.id;
                             return (
                                 <div 

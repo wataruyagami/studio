@@ -14,7 +14,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import { Input, type InputProps } from '@/components/ui/input';
+import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { AppLogo } from '@/components/icons';
 import { useRouter } from 'next/navigation';
@@ -47,7 +47,7 @@ const registrationSchema = z.object({
 });
 type RegistrationFormValues = z.infer<typeof registrationSchema>;
 
-const CustomPhoneInput = React.forwardRef<HTMLInputElement, InputProps>((props, ref) => {
+const CustomPhoneInput = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>((props, ref) => {
   return <Input ref={ref} {...props} />;
 });
 CustomPhoneInput.displayName = 'CustomPhoneInput';

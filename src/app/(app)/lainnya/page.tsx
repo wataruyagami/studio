@@ -11,7 +11,7 @@ import { columns } from "@/components/lainnya/columns";
 import type { SectorObject } from '@/lib/types';
 import { ObjectDetailLainnya } from '@/components/lainnya/object-detail-lainnya';
 import { useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where } from 'firebase/firestore';
+import { collection, query, orderBy } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFirebase } from '@/firebase/provider';
 import { useRouter } from 'next/navigation';
@@ -23,12 +23,12 @@ export default function LainnyaPage() {
   const { firestore } = useFirebase();
   const router = useRouter();
 
-  const plantationsQuery = useMemoFirebase(() => {
+  const lainnyaQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return query(collection(firestore, 'others'), where('type', '==', 'Lainnya'));
+    return query(collection(firestore, 'others'), orderBy('createdAt', 'desc'));
   }, [firestore]);
 
-  const { data, isLoading } = useCollection<SectorObject>(plantationsQuery);
+  const { data, isLoading } = useCollection<SectorObject>(lainnyaQuery);
 
   const [selectedObject, setSelectedObject] = React.useState<SectorObject | null>(null);
   const [hoveredObject, setHoveredObject] = React.useState<SectorObject | null>(null);

@@ -158,9 +158,14 @@ export function Header() {
         <div className={cn("flex items-center", !showFullHeader ? "w-full" : "w-1/4")}>
           <div className="flex items-center gap-2">
             <AppLogo className="h-10 w-10" />
-            <h1 className="hidden md:block text-lg font-semibold font-headline text-foreground">
-              SENTINEL
-            </h1>
+            <div className="hidden md:flex flex-col">
+              <h1 className="text-lg font-semibold font-headline text-foreground leading-tight">
+                SENTINEL
+              </h1>
+              <p className="text-[10px] sm:text-xs text-muted-foreground font-medium">
+                Data Center Satreskrim Polres Kutai Kartanegara
+              </p>
+            </div>
           </div>
         </div>
 

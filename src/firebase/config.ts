@@ -2,6 +2,7 @@
 type FirebaseConfig = {
     apiKey: string;
     authDomain: string;
+    databaseURL?: string;
     projectId: string;
     storageBucket: string;
     messagingSenderId: string;
@@ -13,12 +14,13 @@ type FirebaseConfig = {
 // both on the server and the client.
 export function getFirebaseConfig(): FirebaseConfig {
     const firebaseConfig: FirebaseConfig = {
-        apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "",
+        apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "AIzaSyBNBWDKeQ67E25zHoMUZOBI9m-XgLvy--w",
         authDomain: "studio-7050084680-2c4aa.firebaseapp.com",
+        databaseURL: "https://studio-7050084680-2c4aa-default-rtdb.asia-southeast1.firebasedatabase.app",
         projectId: "studio-7050084680-2c4aa",
-        storageBucket: "studio-7050084680-2c4aa.appspot.com",
+        storageBucket: "studio-7050084680-2c4aa.firebasestorage.app",
         messagingSenderId: "613516650883",
-        appId: "1:613516650883:web:74795a16dd2fa067bb2eb6",
+        appId: "1:613516650883:web:7662223800b673f5bb2eb6",
         measurementId: "",
     };
 

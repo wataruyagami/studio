@@ -9,7 +9,7 @@ import type { CriminalCase } from '@/lib/types';
 import { LaporanPolisiDetail } from '@/components/laporan-polisi/laporan-polisi-detail';
 import { BookCopy, CheckCircle, FileStack, FolderOpen, AlertTriangle } from 'lucide-react';
 import { useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where, doc, updateDoc, serverTimestamp, FieldValue, deleteField } from 'firebase/firestore';
+import { collection, query, orderBy, where, doc, updateDoc, serverTimestamp, FieldValue, deleteField } from 'firebase/firestore';
 import { useFirebase } from '@/firebase/provider';
 import { useUser } from '@/hooks/use-user';
 import { UnitSelectionDialog } from '@/components/laporan-polisi/unit-selection-dialog';
@@ -24,7 +24,7 @@ export default function LaporanPolisiPage() {
   
   const criminalCasesQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return collection(firestore, 'criminal_cases');
+    return query(collection(firestore, 'criminal_cases'), orderBy('createdAt', 'desc'));
   }, [firestore]);
 
   const { data, isLoading } = useCollection<CriminalCase>(criminalCasesQuery);

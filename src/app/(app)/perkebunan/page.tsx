@@ -11,7 +11,7 @@ import { columns } from "@/components/perkebunan/columns";
 import type { SectorObject } from '@/lib/types';
 import { ObjectDetailPerkebunan } from '@/components/perkebunan/object-detail-perkebunan';
 import { useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where } from 'firebase/firestore';
+import { collection, query, orderBy } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFirebase } from '@/firebase/provider';
 
@@ -22,7 +22,7 @@ export default function PerkebunanPage() {
 
   const plantationsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return query(collection(firestore, 'plantations'), where('type', '==', 'Perkebunan'));
+    return query(collection(firestore, 'plantations'), orderBy('createdAt', 'desc'));
   }, [firestore]);
 
   const { data, isLoading } = useCollection<SectorObject>(plantationsQuery);
