@@ -2,6 +2,9 @@
   "hosting": {
     "site": "studio-7050084680-2c4aa",
     "source": ".",
+    "frameworksBackend": {
+      "region": "asia-southeast1"
+    },
     "ignore": [
       "firebase.json",
       "**/.*",

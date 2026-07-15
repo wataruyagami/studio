@@ -36,7 +36,7 @@ const SubmitterInfo = ({ item }: { item: CriminalCase }) => {
     if (!reportedBy) {
         return null;
     }
-    const date = createdAt?.toDate();
+    const date = createdAt?.toDate ? createdAt.toDate() : (createdAt ? new Date(createdAt.seconds ? createdAt.seconds * 1000 : createdAt) : null);
 
     return (
         <Card className="bg-card/50 mt-auto">

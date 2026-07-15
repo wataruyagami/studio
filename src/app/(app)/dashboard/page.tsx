@@ -117,8 +117,8 @@ function AdminDashboard() {
             status_perkara: (item as CriminalCase).status_perkara,
         }))
         .sort((a, b) => {
-            const timeA = typeof a.date?.toDate === 'function' ? a.date.toDate().getTime() : (a.date ? new Date(a.date as any).getTime() : 0);
-            const timeB = typeof b.date?.toDate === 'function' ? b.date.toDate().getTime() : (b.date ? new Date(b.date as any).getTime() : 0);
+            const timeA = typeof a.date?.toDate === 'function' ? a.date.toDate().getTime() : (a.date ? new Date((a.date as any).seconds ? (a.date as any).seconds * 1000 : a.date as any).getTime() : 0);
+            const timeB = typeof b.date?.toDate === 'function' ? b.date.toDate().getTime() : (b.date ? new Date((b.date as any).seconds ? (b.date as any).seconds * 1000 : b.date as any).getTime() : 0);
             return timeB - timeA;
         })
         .slice(0, 20); 
@@ -300,7 +300,7 @@ function AdminDashboard() {
                     <div className="space-y-1 p-2">
                         {recentActivityData.map(item => {
                             const Icon = item.itemType === 'Pertambangan' ? Landmark : item.itemType === 'Perkebunan' ? GanttChartSquare : item.itemType === 'Lainnya' ? FolderGit2 : ShieldHalf;
-                            const date = item.date ? (typeof (item.date as any).toDate === 'function' ? (item.date as any).toDate() : new Date(item.date as any)) : undefined;
+                            const date = item.date ? (typeof (item.date as any).toDate === 'function' ? (item.date as any).toDate() : new Date((item.date as any).seconds ? (item.date as any).seconds * 1000 : item.date as any)) : undefined;
                             const isSelected = selectedItem?.id === item.id;
                             return (
                                 <div 
