@@ -1,6 +1,8 @@
 
 'use client';
 
+import { GOOGLE_MAPS_API_KEY } from '@/firebase/config';
+
 import React, {useEffect, useMemo} from 'react';
 import {
   APIProvider,
@@ -157,7 +159,7 @@ export function MapComponent({
   center,
   zoom,
 }: MapComponentProps) {
-  const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+  const apiKey = GOOGLE_MAPS_API_KEY;
   const { toast } = useToast();
 
   const validMarkers = useMemo(

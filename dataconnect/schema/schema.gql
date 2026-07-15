@@ -1,0 +1,40 @@
+type Zone @table {
+  zoneName: String!
+  coolingType: String!
+  maxCapacityKwh: Float
+}
+
+type Rack @table {
+  rackLabel: String!
+  currentPowerLoad: Float!
+  occupancyStatus: String
+  zone: Zone!
+}
+
+type HardwareAsset @table {
+  assetTag: String!
+  status: String!
+  installationDate: Date
+  firmwareVersion: String
+  rack: Rack!
+}
+
+type SensorMetric @table {
+  timestamp: Timestamp!
+  metricType: String!
+  value: Float!
+  rack: Rack!
+}
+
+type Presentation @table {
+  title: String!
+  createdBy: String!
+  slideOrder: Int
+  commentSection: String
+}
+
+type ReportWidget @table {
+  widgetType: String!
+  dataQueryParameters: String!
+  presentation: Presentation!
+}

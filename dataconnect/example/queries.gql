@@ -1,0 +1,156 @@
+mutation CreateHardwareAsset($assetTag: String!, $status: String!, $rackId: UUID!) @auth(level: USER) {
+  hardwareAsset_insert(data: { assetTag: $assetTag, status: $status, rackId: $rackId })
+}
+
+mutation UpdateHardwareAsset($id: UUID!, $status: String!) @auth(level: USER) {
+  hardwareAsset_update(id: $id, data: { status: $status })
+}
+
+mutation DeleteHardwareAsset($id: UUID!) @auth(level: USER) {
+  hardwareAsset_delete(id: $id)
+}
+
+query GetHardwareAsset($id: UUID!) @auth(level: USER) {
+  hardwareAsset(id: $id) {
+    assetTag
+    status
+    rack { rackLabel }
+  }
+}
+
+query ListHardwareAssets @auth(level: USER) {
+  hardwareAssets {
+    assetTag
+    status
+  }
+}
+
+mutation CreateRack($rackLabel: String!, $currentPowerLoad: Float!, $zoneId: UUID!) @auth(level: USER) {
+  rack_insert(data: { rackLabel: $rackLabel, currentPowerLoad: $currentPowerLoad, zoneId: $zoneId })
+}
+
+mutation UpdateRack($id: UUID!, $currentPowerLoad: Float!) @auth(level: USER) {
+  rack_update(id: $id, data: { currentPowerLoad: $currentPowerLoad })
+}
+
+mutation DeleteRack($id: UUID!) @auth(level: USER) {
+  rack_delete(id: $id)
+}
+
+query GetRack($id: UUID!) @auth(level: USER) {
+  rack(id: $id) {
+    rackLabel
+    currentPowerLoad
+  }
+}
+
+query ListRacks @auth(level: USER) {
+  racks {
+    rackLabel
+    currentPowerLoad
+  }
+}
+
+mutation CreateSensorMetric($metricType: String!, $value: Float!, $rackId: UUID!) @auth(level: USER) {
+  sensorMetric_insert(data: { metricType: $metricType, value: $value, rackId: $rackId, timestamp_expr: "request.time" })
+}
+
+mutation UpdateSensorMetric($id: UUID!, $value: Float!) @auth(level: USER) {
+  sensorMetric_update(id: $id, data: { value: $value })
+}
+
+mutation DeleteSensorMetric($id: UUID!) @auth(level: USER) {
+  sensorMetric_delete(id: $id)
+}
+
+query GetSensorMetric($id: UUID!) @auth(level: USER) {
+  sensorMetric(id: $id) {
+    metricType
+    value
+    timestamp
+  }
+}
+
+query ListSensorMetrics @auth(level: USER) {
+  sensorMetrics {
+    metricType
+    value
+  }
+}
+
+mutation CreateZone($zoneName: String!, $coolingType: String!) @auth(level: USER) {
+  zone_insert(data: { zoneName: $zoneName, coolingType: $coolingType })
+}
+
+mutation UpdateZone($id: UUID!, $coolingType: String!) @auth(level: USER) {
+  zone_update(id: $id, data: { coolingType: $coolingType })
+}
+
+mutation DeleteZone($id: UUID!) @auth(level: USER) {
+  zone_delete(id: $id)
+}
+
+query GetZone($id: UUID!) @auth(level: USER) {
+  zone(id: $id) {
+    zoneName
+    coolingType
+  }
+}
+
+query ListZones @auth(level: USER) {
+  zones {
+    zoneName
+    coolingType
+  }
+}
+
+mutation CreatePresentation($title: String!) @auth(level: USER) {
+  presentation_insert(data: { title: $title, createdBy_expr: "auth.uid" })
+}
+
+mutation UpdatePresentation($id: UUID!, $slideOrder: Int!) @auth(level: USER) {
+  presentation_update(id: $id, data: { slideOrder: $slideOrder })
+}
+
+mutation DeletePresentation($id: UUID!) @auth(level: USER) {
+  presentation_delete(id: $id)
+}
+
+query GetPresentation($id: UUID!) @auth(level: USER) {
+  presentation(id: $id) {
+    title
+    createdBy
+  }
+}
+
+query ListPresentations @auth(level: USER) {
+  presentations(where: { createdBy: { eq_expr: "auth.uid" } }) {
+    title
+    slideOrder
+  }
+}
+
+mutation CreateReportWidget($widgetType: String!, $dataQueryParameters: String!, $presentationId: UUID!) @auth(level: USER) {
+  reportWidget_insert(data: { widgetType: $widgetType, dataQueryParameters: $dataQueryParameters, presentationId: $presentationId })
+}
+
+mutation UpdateReportWidget($id: UUID!, $widgetType: String!) @auth(level: USER) {
+  reportWidget_update(id: $id, data: { widgetType: $widgetType })
+}
+
+mutation DeleteReportWidget($id: UUID!) @auth(level: USER) {
+  reportWidget_delete(id: $id)
+}
+
+query GetReportWidget($id: UUID!) @auth(level: USER) {
+  reportWidget(id: $id) {
+    widgetType
+    presentation { title }
+  }
+}
+
+query ListReportWidgets @auth(level: USER) {
+  reportWidgets {
+    widgetType
+  }
+}

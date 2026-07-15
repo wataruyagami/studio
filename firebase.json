@@ -1,6 +1,6 @@
 {
   "hosting": {
-    "site": "studio-7050084680-2c4aa-90958",
+    "site": "studio-7050084680-2c4aa",
     "source": ".",
     "ignore": [
       "firebase.json",
@@ -9,6 +9,91 @@
     ]
   },
   "firestore": {
-    "rules": "firestore.rules"
-  }
+    "rules": "firestore.rules",
+    "database": "(default)"
+  },
+  "apphosting": [
+    {
+      "backendId": "sentinel-1",
+      "rootDir": "/",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log",
+        "functions"
+      ],
+      "alwaysDeployFromSource": true
+    },
+    {
+      "backendId": "sentinel-1",
+      "rootDir": "/",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log",
+        "functions"
+      ],
+      "alwaysDeployFromSource": true
+    },
+    {
+      "backendId": "sentinel-1",
+      "rootDir": "/",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log",
+        "functions"
+      ],
+      "alwaysDeployFromSource": true
+    },
+    {
+      "backendId": "sentinel-1",
+      "rootDir": "/",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log",
+        "functions"
+      ],
+      "alwaysDeployFromSource": true
+    },
+    {
+      "backendId": "sentinel-1",
+      "rootDir": "/",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log",
+        "functions"
+      ],
+      "alwaysDeployFromSource": true
+    },
+    {
+      "backendId": "sentinel-1",
+      "rootDir": "/",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log",
+        "functions"
+      ],
+      "alwaysDeployFromSource": true
+    }
+  ],
+  "functions": [
+    {
+      "source": ".firebase/sentinel-1/functions",
+      "codebase": "firebase-frameworks-sentinel-1"
+    },
+    {
+      "source": ".firebase/studio-7050084680-2c4aa/functions",
+      "codebase": "firebase-frameworks-studio-7050084680-2c4aa"
+    }
+  ]
 }

@@ -1,0 +1,32 @@
+mutation SeedDatabase @transaction {
+  zone_insertMany(data: [
+    { zoneName: "North", coolingType: "Air", maxCapacityKwh: 100.0 },
+    { zoneName: "South", coolingType: "Liquid", maxCapacityKwh: 150.0 },
+    { zoneName: "East", coolingType: "Air", maxCapacityKwh: 120.0 }
+  ])
+  rack_insertMany(data: [
+    { rackLabel: "RACK-001", currentPowerLoad: 10.5, occupancyStatus: "Occupied", zone: { id: "00000000-0000-0000-0000-000000000001" } },
+    { rackLabel: "RACK-002", currentPowerLoad: 15.2, occupancyStatus: "Vacant", zone: { id: "00000000-0000-0000-0000-000000000002" } },
+    { rackLabel: "RACK-003", currentPowerLoad: 8.7, occupancyStatus: "Occupied", zone: { id: "00000000-0000-0000-0000-000000000003" } }
+  ])
+  hardwareAsset_insertMany(data: [
+    { assetTag: "ASSET-101", status: "Active", firmwareVersion: "1.0.1", rack: { id: "00000000-0000-0000-0000-000000000001" } },
+    { assetTag: "ASSET-102", status: "Maintenance", firmwareVersion: "1.0.2", rack: { id: "00000000-0000-0000-0000-000000000002" } },
+    { assetTag: "ASSET-103", status: "Active", firmwareVersion: "1.0.1", rack: { id: "00000000-0000-0000-0000-000000000003" } }
+  ])
+  sensorMetric_insertMany(data: [
+    { timestamp: "2023-10-27T10:00:00Z", metricType: "Temperature", value: 22.5, rack: { id: "00000000-0000-0000-0000-000000000001" } },
+    { timestamp: "2023-10-27T10:05:00Z", metricType: "Humidity", value: 45.0, rack: { id: "00000000-0000-0000-0000-000000000002" } },
+    { timestamp: "2023-10-27T10:10:00Z", metricType: "Power", value: 500.2, rack: { id: "00000000-0000-0000-0000-000000000003" } }
+  ])
+  presentation_insertMany(data: [
+    { title: "Quarterly Review", createdBy: "Admin", slideOrder: 1 },
+    { title: "Hardware Roadmap", createdBy: "Manager", slideOrder: 2 },
+    { title: "Performance Metrics", createdBy: "Analyst", slideOrder: 3 }
+  ])
+  reportWidget_insertMany(data: [
+    { widgetType: "BarChart", dataQueryParameters: "select * from sensors", presentation: { id: "00000000-0000-0000-0000-000000000001" } },
+    { widgetType: "PieChart", dataQueryParameters: "select * from racks", presentation: { id: "00000000-0000-0000-0000-000000000002" } },
+    { widgetType: "LineGraph", dataQueryParameters: "select * from assets", presentation: { id: "00000000-0000-0000-0000-000000000003" } }
+  ])
+}
