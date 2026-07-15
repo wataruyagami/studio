@@ -5,6 +5,7 @@ require('dotenv').config({ path: './.env' });
 
 const nextConfig: NextConfig = {
   /* config options here */
+  output: 'standalone',
   async redirects() {
     return [
       {
