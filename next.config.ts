@@ -4,6 +4,9 @@ require('dotenv').config({ path: './.env' });
 
 
 const nextConfig: NextConfig = {
+  experimental: {
+    allowedDevOrigins: ['192.168.1.2', '192.168.1.2:3000', '192.168.1.2:3001'],
+  },
   /* config options here */
   output: 'standalone',
   async redirects() {

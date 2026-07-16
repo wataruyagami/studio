@@ -9,6 +9,7 @@ export const AppLogo = (props: React.HTMLAttributes<HTMLDivElement>) => (
             width={80}
             height={80}
             className="object-contain"
+            unoptimized={true}
         />
     </div>
 );
