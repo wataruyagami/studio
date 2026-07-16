@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, type ReactNode } from 'react';
+import React, { useState, useEffect, type ReactNode } from 'react';
 import { FirebaseProvider } from '@/firebase/provider';
 import { initializeFirebase } from '@/firebase';
 
@@ -9,25 +9,39 @@ interface FirebaseClientProviderProps {
 }
 
 export function FirebaseClientProvider({ children }: FirebaseClientProviderProps) {
-  const firebaseServices = useMemo(() => {
-    // During SSR (like Next.js build prerendering), bypass initialization
-    // to avoid Firebase App Hosting environment issues (e.g. auth/invalid-api-key)
-    if (typeof window === 'undefined') {
-      return {
-        firebaseApp: {} as any,
-        auth: {} as any,
-        firestore: {} as any,
-      };
+  const [firebaseServices, setFirebaseServices] = useState<any>({
+    firebaseApp: null,
+    auth: null,
+    firestore: null,
+  });
+  
+  const [isClient, setIsClient] = useState(false);
+
+  useEffect(() => {
+    setIsClient(true);
+    try {
+      // Initialize Firebase on the client side, after mount.
+      const services = initializeFirebase();
+      setFirebaseServices(services);
+    } catch (error) {
+      console.error("Failed to initialize Firebase on the client:", error);
     }
-    // Initialize Firebase on the client side, once per component mount.
-    return initializeFirebase();
-  }, []); // Empty dependency array ensures this runs only once on mount
+  }, []);
+
+  // During SSR and first client hydration render, we pass null services.
+  // The FirebaseProvider will default isUserLoading to true, so the AppBody renders skeletons.
+  // We use the empty object `{}` fallback ONLY for the hook validations in useFirebase.
+  
+  // We also must ensure that the Context values match the structure expected.
+  const authMock = isClient ? firebaseServices.auth : ({} as any);
+  const firestoreMock = isClient ? firebaseServices.firestore : ({} as any);
+  const appMock = isClient ? firebaseServices.firebaseApp : ({} as any);
 
   return (
     <FirebaseProvider
-      firebaseApp={firebaseServices.firebaseApp}
-      auth={firebaseServices.auth}
-      firestore={firebaseServices.firestore}
+      firebaseApp={appMock}
+      auth={authMock}
+      firestore={firestoreMock}
     >
       {children}
     </FirebaseProvider>

@@ -69,8 +69,12 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
 
   // Effect to subscribe to Firebase auth state changes
   useEffect(() => {
-    if (!auth) { // If no Auth service instance, cannot determine user state
-      setUserAuthState({ user: null, isUserLoading: false, userError: new Error("Auth service not provided.") });
+    // If no Auth service instance or it's a mock object (missing .app/.name), cannot determine user state
+    if (!auth || !auth.app) { 
+      // Do not set error here if it's a mock object during hydration, just wait.
+      if (!auth) {
+        setUserAuthState({ user: null, isUserLoading: false, userError: new Error("Auth service not provided.") });
+      }
       return;
     }
 
