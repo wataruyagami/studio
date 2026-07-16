@@ -19,11 +19,11 @@ import { AppLogo } from '@/components/icons';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { LogIn, Loader2, UserPlus, Eye, EyeOff } from 'lucide-react';
-import { useAuth } from '@/firebase';
+import { useAuth, useFirestore } from '@/firebase';
 import { FirebaseError } from 'firebase/app';
 import { useState } from 'react';
 import { signInWithEmailAndPassword } from 'firebase/auth';
-import { doc, getFirestore, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 
 const loginSchema = z.object({
   email: z.string().email('Alamat email tidak valid'),
@@ -36,7 +36,7 @@ export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
   const auth = useAuth();
-  const firestore = auth ? getFirestore(auth.app) : null;
+  const firestore = useFirestore();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
