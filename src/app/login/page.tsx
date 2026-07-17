@@ -101,10 +101,12 @@ export default function LoginPage() {
     <div className="flex items-center justify-center min-h-screen bg-background p-4">
       <Card className="w-full max-w-md">
         <CardHeader>
-            <div className="flex items-center gap-4 mb-2">
-                <AppLogo className="h-16 w-16" />
-                <div>
-                    <CardTitle className="text-2xl font-headline">SENTINEL</CardTitle>
+            <div className="flex flex-col items-center text-center gap-4 mb-2">
+                <AppLogo className="h-24 w-24" />
+                <div className="flex flex-col gap-1">
+                    <CardTitle className="text-2xl font-normal font-['Orbitron',_sans-serif] text-yellow-500 tracking-[0.15em] drop-shadow-sm">
+                        <span className="font-bold">SENTINEL</span> SYSTEM
+                    </CardTitle>
                     <CardDescription>
                         Data Center Satreskrim Polres Kutai Kartanegara
                     </CardDescription>

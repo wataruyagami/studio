@@ -1,14 +1,13 @@
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
+import logoImg from '../../public/logo.png';
 
 export const AppLogo = (props: React.HTMLAttributes<HTMLDivElement>) => (
     <div {...props}>
-        <Image 
-            src="/logo.png"
+        <Image
+            src={logoImg}
             alt="App Logo"
-            width={80}
-            height={80}
-            className="object-contain"
+            className="object-contain w-full h-full"
         />
     </div>
 );

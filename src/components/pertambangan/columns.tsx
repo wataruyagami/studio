@@ -50,7 +50,12 @@ const RowActions = ({ row }: { row: any }) => {
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem>View details</DropdownMenuItem>
-        <DropdownMenuItem>Edit</DropdownMenuItem>
+        <DropdownMenuItem
+          disabled={user?.role !== 'Admin'}
+          onSelect={() => window.location.href = `/pertambangan/${item.id}/edit`}
+        >
+          Edit
+        </DropdownMenuItem>
         <DropdownMenuItem
           className="text-destructive"
           disabled={user?.role !== 'Admin'}

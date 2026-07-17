@@ -210,12 +210,14 @@ export default function RegisterPage() {
       <div id="recaptcha-container"></div>
       <Card className="w-full max-w-md">
         <CardHeader>
-            <div className="flex items-center gap-4 mb-2">
-                <AppLogo className="h-14 w-14" />
-                <div>
-                    <CardTitle className="text-2xl font-headline">Registrasi Anggota</CardTitle>
+            <div className="flex flex-col items-center text-center gap-4 mb-2">
+                <AppLogo className="h-20 w-20" />
+                <div className="flex flex-col gap-1">
+                    <CardTitle className="text-2xl font-normal font-['Orbitron',_sans-serif] text-yellow-500 tracking-[0.15em] drop-shadow-sm">
+                        <span className="font-bold">SENTINEL</span> SYSTEM
+                    </CardTitle>
                     <CardDescription>
-                        Daftarkan diri Anda sebagai anggota lapangan.
+                        Registrasi Anggota Lapangan.
                     </CardDescription>
                 </div>
             </div>

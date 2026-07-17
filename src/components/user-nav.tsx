@@ -13,16 +13,19 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useUser } from '@/hooks/use-user';
-import { LogOut, User as UserIcon } from 'lucide-react';
+import { LogOut, User as UserIcon, Info } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/firebase';
 import { signOut } from 'firebase/auth';
+import { AboutDialog } from '@/components/about-dialog';
+import React, { useState } from 'react';
 
 export function UserNav() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
   const auth = useAuth();
+  const [isAboutOpen, setIsAboutOpen] = useState(false);
 
   const handleLogout = async () => {
     if (!auth) return;
@@ -48,8 +51,10 @@ export function UserNav() {
 
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
+    <>
+      <AboutDialog open={isAboutOpen} onOpenChange={setIsAboutOpen} />
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
         <Button variant="ghost" className="relative h-9 w-9 rounded-full">
           <Avatar className="h-9 w-9">
             <AvatarImage src={user.avatar} alt={`@${user.name}`} />
@@ -75,6 +80,10 @@ export function UserNav() {
             <UserIcon className="mr-2 h-4 w-4" />
             <span>Profile</span>
           </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setIsAboutOpen(true)}>
+            <Info className="mr-2 h-4 w-4" />
+            <span>Tentang Aplikasi</span>
+          </DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={handleLogout}>
@@ -83,5 +92,6 @@ export function UserNav() {
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+    </>
   );
 }

@@ -65,7 +65,12 @@ const RowActions = ({ row, onDelete }: { row: any, onDelete: (userId: string) =>
             Salin Email
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem>Edit Pengguna</DropdownMenuItem>
+            <DropdownMenuItem
+                disabled={currentUser?.role !== 'Admin'}
+                onSelect={() => window.location.href = `/users/${item.uid}/edit`}
+            >
+                Edit Pengguna
+            </DropdownMenuItem>
             <AlertDialogTrigger asChild>
                 <DropdownMenuItem
                     className="text-destructive focus:text-destructive"

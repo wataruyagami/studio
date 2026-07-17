@@ -152,15 +152,27 @@ export function Header() {
   const isStaf = user?.role === 'Staf';
   const showFullHeader = !isLapangan && !isStaf;
 
+  const canViewMasterData = user && (
+    ['Admin', 'Pimpinan'].includes(user.role) || 
+    (user.role === 'Kanit' && user.unit === 'Tipidter')
+  );
+
+  const filteredNavItems = navItems.filter(item => {
+    if (['/pertambangan', '/perkebunan', '/lainnya'].includes(item.href)) {
+      return canViewMasterData;
+    }
+    return true;
+  });
+
   return (
     <>
       <header className="sticky top-0 z-10 flex h-16 items-center border-b-2 bg-card px-4 md:px-6">
         <div className={cn("flex items-center", !showFullHeader ? "w-full" : "w-1/4")}>
           <div className="flex items-center gap-2">
-            <AppLogo className="h-10 w-10" />
-            <div className="hidden md:flex flex-col">
-              <h1 className="text-lg font-semibold font-headline text-foreground leading-tight">
-                SENTINEL
+            <AppLogo className="h-11 w-11" />
+            <div className="hidden md:flex flex-col gap-0.5 mt-0.5">
+              <h1 className="text-lg font-normal font-['Orbitron',_sans-serif] text-yellow-500 tracking-[0.15em] leading-tight drop-shadow-sm">
+                <span className="font-bold">SENTINEL</span> SYSTEM
               </h1>
               <p className="text-[10px] sm:text-xs text-muted-foreground font-medium">
                 Data Center Satreskrim Polres Kutai Kartanegara
@@ -171,7 +183,7 @@ export function Header() {
 
         {showFullHeader && (
           <nav className="flex w-1/2 justify-center items-center space-x-2">
-              {navItems.map((item) => (
+              {filteredNavItems.map((item) => (
                 <Link
                   key={item.href}
                   href={item.href}
@@ -253,18 +265,22 @@ export function Header() {
                   <DropdownMenuContent align="end">
                     <DropdownMenuLabel>Buat Entri Baru</DropdownMenuLabel>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={() => router.push('/pertambangan/new')}>
-                      <Landmark className="mr-2" />
-                      <span>Objek Pertambangan</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => router.push('/perkebunan/new')}>
-                      <GanttChartSquare className="mr-2" />
-                      <span>Objek Perkebunan</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => router.push('/lainnya/new')}>
-                      <PlusCircle className="mr-2" />
-                      <span>Objek Lainnya</span>
-                    </DropdownMenuItem>
+                    {canViewMasterData && (
+                      <>
+                        <DropdownMenuItem onClick={() => router.push('/pertambangan/new')}>
+                          <Landmark className="mr-2" />
+                          <span>Objek Pertambangan</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => router.push('/perkebunan/new')}>
+                          <GanttChartSquare className="mr-2" />
+                          <span>Objek Perkebunan</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => router.push('/lainnya/new')}>
+                          <PlusCircle className="mr-2" />
+                          <span>Objek Lainnya</span>
+                        </DropdownMenuItem>
+                      </>
+                    )}
                     <DropdownMenuItem onSelect={() => setIsUnitDialogOpen(true)}>
                       <ShieldHalf className="mr-2" />
                       <span>Laporan Perkara</span>
