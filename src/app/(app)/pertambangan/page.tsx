@@ -1,10 +1,10 @@
-
 'use client';
 
 import React, { useCallback } from 'react';
 import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { MapComponent } from "@/components/map";
+import { exportToExcel } from '@/lib/export-utils';
 import { BiaxialBarChart } from "@/components/pertambangan/biaxial-bar-chart";
 import { DataTable } from "@/components/data-table/data-table";
 import { columns } from "@/components/pertambangan/columns";
@@ -38,6 +38,22 @@ export default function PertambanganPage() {
       setMapZoom(14);
     }
   }, [selectedObject]);
+
+  const handleExport = () => {
+    if (!data) return;
+    const exportData = data.map(item => ({
+        'Nama Entitas': item.name,
+        'Legalitas': item.legalitas || '',
+        'Jenis/Sub-Tipe': item.subType || '',
+        'Kecamatan': item.kecamatan || '',
+        'Alamat Lengkap': item.address || '',
+        'Luas (Ha)': item.area || '',
+        'Kontak': item.contact || '',
+        'Status': item.status,
+        'Deskripsi': item.description || '',
+    }));
+    exportToExcel(exportData, 'Data_Pertambangan');
+  };
 
   const handleRowClick = useCallback((row: any) => {
     const clickedObject = row.original as SectorObject;
@@ -88,7 +104,7 @@ export default function PertambanganPage() {
         <div className="md:col-span-4 grid grid-rows-4 gap-4 h-full overflow-hidden">
           <Card className="row-span-1 p-2">
             <CardContent className="p-0.5 h-full">
-              <BiaxialBarChart />
+              <BiaxialBarChart data={data || []} />
             </CardContent>
           </Card>
           <Card className="row-span-3 flex flex-col overflow-hidden">
@@ -110,8 +126,10 @@ export default function PertambanganPage() {
                     filterColumns: [
                       { columnId: "subType", title: "Filter by Kategori" },
                       { columnId: "location", title: "Filter by Lokasi" }
-                    ]
+                    ],
+                    addLabel: "Tambah Entitas"
                   }}
+                  onExport={handleExport}
                   onRowClick={handleRowClick}
                   selectedRowId={selectedObject?.id}
                   onRowHover={(row) => setHoveredObject(row ? row.original as SectorObject : null)}

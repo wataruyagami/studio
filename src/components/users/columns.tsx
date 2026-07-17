@@ -70,6 +70,7 @@ const RowActions = ({ row, onDelete }: { row: any, onDelete: (userId: string) =>
                 <DropdownMenuItem
                     className="text-destructive focus:text-destructive"
                     disabled={currentUser?.role !== 'Admin' || currentUser.uid === item.uid}
+                    onSelect={(e) => e.preventDefault()}
                 >
                     <Trash2 className="mr-2 h-4 w-4"/> Hapus
                 </DropdownMenuItem>

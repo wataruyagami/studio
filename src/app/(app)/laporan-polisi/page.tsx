@@ -7,9 +7,11 @@ import { DataTable } from '@/components/data-table/data-table';
 import { columns } from '@/components/laporan-polisi/columns';
 import type { CriminalCase } from '@/lib/types';
 import { LaporanPolisiDetail } from '@/components/laporan-polisi/laporan-polisi-detail';
+import { CaseStatusByUnitChart } from '@/components/laporan-polisi/case-status-by-unit-chart';
 import { BookCopy, CheckCircle, FileStack, FolderOpen, AlertTriangle } from 'lucide-react';
 import { useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy, where, doc, updateDoc, serverTimestamp, FieldValue, deleteField } from 'firebase/firestore';
+import { exportToExcel } from '@/lib/export-utils';
 import { useFirebase } from '@/firebase/provider';
 import { useUser } from '@/hooks/use-user';
 import { UnitSelectionDialog } from '@/components/laporan-polisi/unit-selection-dialog';
@@ -35,6 +37,25 @@ export default function LaporanPolisiPage() {
     const caseIds = data.filter(c => c.attentionGivenAt).map(c => c.id);
     return new Set(caseIds);
   }, [data]);
+
+  const handleExport = () => {
+    if (!data) return;
+    const exportData = data.map(item => ({
+        'Nomor Laporan': item.nomor_laporan,
+        'Tanggal Laporan': item.tanggal_laporan instanceof Date ? item.tanggal_laporan.toLocaleDateString('id-ID') : 
+            (item.tanggal_laporan?.toDate ? item.tanggal_laporan.toDate().toLocaleDateString('id-ID') : ''),
+        'Jenis Laporan': item.jenis_laporan,
+        'Unit': item.unit,
+        'Pelapor': item.pelapor?.nama || '',
+        'Status Pelapor': item.pelapor?.status || '',
+        'Terlapor': item.terlapor?.nama || '',
+        'Perkara': item.perkara,
+        'Pasal': item.pasal || '',
+        'Status Perkara': item.status_perkara,
+        'Keterangan Penyidik': item.keterangan_penyidik || '',
+    }));
+    exportToExcel(exportData, 'Data_Perkara');
+  };
 
   const handleRowClick = useCallback((row: any) => {
     const clickedCase = row.original as CriminalCase;
@@ -175,9 +196,13 @@ export default function LaporanPolisiPage() {
         </div>
 
         <div className="flex-1 grid grid-cols-1 md:grid-cols-10 gap-4 overflow-hidden">
-          {/* Kolom Kiri - Tabel */}
-          <div className="md:col-span-6 flex flex-col h-full overflow-hidden">
-             <DataTable
+          {/* Kolom Kiri - Chart & Tabel */}
+          <div className="md:col-span-6 grid grid-rows-4 gap-4 h-full overflow-hidden">
+             <Card className="row-span-1 p-2">
+                 <CaseStatusByUnitChart data={data || []} />
+             </Card>
+             <div className="row-span-3 flex flex-col overflow-hidden">
+               <DataTable
               columns={tableColumns}
               data={data || []}
               isLoading={isLoading}
@@ -189,10 +214,13 @@ export default function LaporanPolisiPage() {
                 ],
                 onAddButtonClick: () => setIsUnitDialogOpen(true)
               }}
+              addLabel="Tambah Perkara"
+              onExport={handleExport}
               onRowClick={handleRowClick}
               selectedRowId={selectedCase?.id}
               attentionRowIds={attentionCases}
             />
+             </div>
           </div>
 
           {/* Kolom Kanan - Detail */}

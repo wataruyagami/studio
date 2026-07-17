@@ -33,7 +33,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { useRouter } from 'next/navigation';
 import { useFirebase } from '@/firebase';
 import { useUser } from '@/hooks/use-user';
-import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { addDoc, collection, serverTimestamp, query, where, getDocs } from 'firebase/firestore';
 import { Calendar } from '@/components/ui/calendar';
 
 const laporanSchema = z.object({
@@ -113,6 +113,43 @@ export function LaporanPolisiForm({ unit, onSubmitSuccess, showBackButton = fals
       
       try {
         const criminalCasesCollection = collection(firestore, 'criminal_cases');
+        
+        // Cek duplikasi data
+        const qLP = query(criminalCasesCollection, where('nomor_laporan', '==', data.nomor_laporan));
+        const lpSnapshot = await getDocs(qLP);
+        
+        const qPelapor = query(criminalCasesCollection, where('pelapor.nama', '==', data.pelapor.nama));
+        const pelaporSnapshot = await getDocs(qPelapor);
+        
+        let isDuplicate = false;
+        let reason = '';
+        
+        if (!lpSnapshot.empty) {
+            isDuplicate = true;
+            reason = `Nomor Laporan "${data.nomor_laporan}" sudah terdaftar di sistem.`;
+        } else if (!pelaporSnapshot.empty) {
+            for (const docSnapshot of pelaporSnapshot.docs) {
+                const docData = docSnapshot.data();
+                if (docData.terlapor?.nama === data.terlapor.nama) {
+                    isDuplicate = true;
+                    // Check if unit is available
+                    const unitInfo = docData.unit ? ` oleh unit ${docData.unit}` : '';
+                    reason = `Sudah ada laporan dengan Pelapor "${data.pelapor.nama}" dan Terlapor "${data.terlapor.nama}"${unitInfo}.`;
+                    break;
+                }
+            }
+        }
+        
+        if (isDuplicate) {
+             toast({
+                variant: 'destructive',
+                title: 'Indikasi Duplikasi Data',
+                description: `Data ditolak: ${reason}`,
+            });
+            setIsSubmitting(false);
+            return;
+        }
+
         const payload = {
           ...data,
           createdAt: serverTimestamp(),

@@ -13,31 +13,53 @@ import {
   ChartTooltipContent,
 } from "@/components/ui/chart"
 
-const chartData: any[] = [
-  // { objectType: "Jetty", resmi: 18, nonResmi: 25 },
-  // { objectType: "Pit", resmi: 45, nonResmi: 60 },
-  // { objectType: "Stockpile", resmi: 22, nonResmi: 35 },
-  // { objectType: "Workshop", lain: 32 },
-  // { objectType: "SPBU", lain: 15 },
-  // { objectType: "Pangkalan", lain: 12 },
-]
+import { SectorObject } from "@/lib/types"
+import { useMemo } from "react"
 
 const chartConfig = {
   resmi: {
-    label: "Resmi",
+    label: "Resmi (Active)",
     color: "hsl(170, 50%, 70%)", // Pastel Tosca
   },
   nonResmi: {
-    label: "Non Resmi (NR)",
+    label: "Non Resmi (Inactive)",
     color: "hsl(var(--chart-2))",
   },
   lain: {
-    label: "Lainnya",
+    label: "Disputed/Lain",
     color: "hsl(260, 60%, 80%)", // Pastel Purple
   }
 }
 
-export function BiaxialBarChart() {
+interface BiaxialBarChartProps {
+  data: SectorObject[];
+}
+
+export function BiaxialBarChart({ data }: BiaxialBarChartProps) {
+  const chartData = useMemo(() => {
+    const grouped: Record<string, { resmi: number, nonResmi: number, lain: number }> = {};
+    
+    data.forEach(item => {
+      const type = item.subType || 'Lainnya';
+      if (!grouped[type]) {
+        grouped[type] = { resmi: 0, nonResmi: 0, lain: 0 };
+      }
+      
+      if (item.status === 'active') {
+        grouped[type].resmi++;
+      } else if (item.status === 'inactive') {
+        grouped[type].nonResmi++;
+      } else {
+        grouped[type].lain++;
+      }
+    });
+
+    return Object.entries(grouped).map(([objectType, counts]) => ({
+      objectType,
+      ...counts
+    }));
+  }, [data]);
+
   return (
     <Card className="h-full w-full">
       <CardContent className="pt-6 h-full">

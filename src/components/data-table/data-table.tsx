@@ -42,13 +42,14 @@ interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[];
   data: TData[];
   isLoading?: boolean;
-  toolbarProps: {
+  toolbarProps?: {
     filterColumnId: string;
     addHref?: string;
     onAddButtonClick?: () => void;
     addLabel?: string;
     filterColumns?: FilterColumn[];
     showExport?: boolean;
+    onExport?: () => void;
     onRefresh?: () => void;
   }
   showPagination?: boolean;
@@ -56,6 +57,7 @@ interface DataTableProps<TData, TValue> {
   selectedRowId?: string;
   onRowHover?: (row: Row<TData> | null) => void;
   attentionRowIds?: Set<string>;
+  onExport?: () => void;
 }
 
 export function DataTable<TData, TValue>({
@@ -68,6 +70,7 @@ export function DataTable<TData, TValue>({
   selectedRowId,
   onRowHover,
   attentionRowIds = new Set(),
+  onExport,
 }: DataTableProps<TData, TValue>) {
   const [rowSelection, setRowSelection] = React.useState({});
   const [columnVisibility, setColumnVisibility] =
@@ -100,7 +103,7 @@ export function DataTable<TData, TValue>({
 
   return (
     <div className="space-y-4 h-full flex flex-col">
-      <DataTableToolbar table={table} {...toolbarProps} />
+      <DataTableToolbar table={table} onExport={onExport} {...toolbarProps} />
       <div className="rounded-md border bg-card flex-1 overflow-hidden" onMouseLeave={() => onRowHover && onRowHover(null)}>
         <ScrollArea className="h-full">
           <Table>
