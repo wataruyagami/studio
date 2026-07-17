@@ -11,9 +11,10 @@ import { columns } from "@/components/perkebunan/columns";
 import type { SectorObject } from '@/lib/types';
 import { ObjectDetailPerkebunan } from '@/components/perkebunan/object-detail-perkebunan';
 import { useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy } from 'firebase/firestore';
+import { collection, query, orderBy, doc, deleteDoc } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFirebase } from '@/firebase/provider';
+import { useToast } from '@/hooks/use-toast';
 
 const KUTAI_KARTANEGARA_CENTER = {lat: -0.444, lng: 116.992};
 
@@ -31,6 +32,28 @@ export default function PerkebunanPage() {
   const [hoveredObject, setHoveredObject] = React.useState<SectorObject | null>(null);
   const [mapCenter, setMapCenter] = React.useState(KUTAI_KARTANEGARA_CENTER);
   const [mapZoom, setMapZoom] = React.useState(8);
+  const { toast } = useToast();
+
+  const handleDelete = useCallback(async (id: string) => {
+    if (!firestore) return;
+    try {
+      await deleteDoc(doc(firestore, 'plantations', id));
+      toast({
+        title: 'Data Dihapus',
+        description: 'Data perkebunan berhasil dihapus.',
+      });
+      if (selectedObject?.id === id) setSelectedObject(null);
+    } catch (error) {
+      console.error("Error deleting document:", error);
+      toast({
+        variant: 'destructive',
+        title: 'Gagal Menghapus',
+        description: 'Terjadi kesalahan saat menghapus data.',
+      });
+    }
+  }, [firestore, toast, selectedObject]);
+
+  const tableColumns = React.useMemo(() => columns({ onDelete: handleDelete }), [handleDelete]);
 
   React.useEffect(() => {
     if (selectedObject && selectedObject.latitude && selectedObject.longitude) {
@@ -119,7 +142,7 @@ export default function PerkebunanPage() {
                   </div>
               ) : (
                 <DataTable
-                  columns={columns}
+                  columns={tableColumns}
                   data={data || []}
                   toolbarProps={{
                     filterColumnId: "name",
