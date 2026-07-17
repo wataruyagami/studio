@@ -6,10 +6,51 @@ service cloud.firestore {
       return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'Admin';
     }
 
-    match /{document=**} {
-      allow read: if true;
-      allow create, update: if request.auth != null;
+    function canAccessMasterData() {
+      if (request.auth == null) return false;
+      let userData = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      let role = userData.role;
+      return role == 'Admin' || role == 'Pimpinan' || 
+             (role == 'Kanit' && 'unit' in userData && userData.unit == 'Tipidter') || 
+             (role == 'Staf' && 'unit' in userData && userData.unit == 'Tipidter');
+    }
+
+    match /minings/{document=**} {
+      allow read, create: if canAccessMasterData();
+      allow update, delete: if isAdmin();
+    }
+    
+    match /plantations/{document=**} {
+      allow read, create: if canAccessMasterData();
+      allow update, delete: if isAdmin();
+    }
+    
+    match /others/{document=**} {
+      allow read, create: if canAccessMasterData();
+      allow update, delete: if isAdmin();
+    }
+
+    function canAccessLaporanPolisi() {
+      if (request.auth == null) return false;
+      let userData = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      let role = userData.role;
+      // Memastikan Staf (termasuk Tipidter) dan role operasional lainnya memiliki izin menginput dan merubah status (create & update)
+      return role == 'Admin' || role == 'Pimpinan' || role == 'Kanit' || role == 'Staf' || role == 'Lapangan';
+    }
+
+    match /criminal_cases/{document=**} {
+      allow read, create, update: if canAccessLaporanPolisi();
       allow delete: if isAdmin();
+    }
+
+    match /{collection}/{document=**} {
+      function isMasterData() {
+        return collection == 'minings' || collection == 'plantations' || collection == 'others';
+      }
+      
+      allow read: if !isMasterData() && collection != 'criminal_cases';
+      allow create, update: if request.auth != null && !isMasterData() && collection != 'criminal_cases';
+      allow delete: if isAdmin() && !isMasterData() && collection != 'criminal_cases';
     }
   }
 }

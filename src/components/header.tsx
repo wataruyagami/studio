@@ -150,14 +150,22 @@ export function Header() {
 
   const isLapangan = user?.role === 'Lapangan';
   const isStaf = user?.role === 'Staf';
-  const showFullHeader = !isLapangan && !isStaf;
+  const isTipidterStaf = isStaf && user?.unit === 'Tipidter';
+  const showFullHeader = !isLapangan && (!isStaf || isTipidterStaf);
 
   const canViewMasterData = user && (
     ['Admin', 'Pimpinan'].includes(user.role) || 
-    (user.role === 'Kanit' && user.unit === 'Tipidter')
+    (user.role === 'Kanit' && user.unit === 'Tipidter') ||
+    isTipidterStaf
   );
 
   const filteredNavItems = navItems.filter(item => {
+    // Jangan tampilkan 'Dashboard' utama untuk Staf Tipidter, biarkan fitur Staf yang utama.
+    if (isTipidterStaf && ['/dashboard'].includes(item.href)) {
+      return false;
+    }
+    
+    // Cek akses Master Data untuk Tipidter Staf di nav items
     if (['/pertambangan', '/perkebunan', '/lainnya'].includes(item.href)) {
       return canViewMasterData;
     }
@@ -168,7 +176,7 @@ export function Header() {
     <>
       <header className="sticky top-0 z-10 flex h-16 items-center border-b-2 bg-card px-4 md:px-6">
         <div className={cn("flex items-center", !showFullHeader ? "w-full" : "w-1/4")}>
-          <div className="flex items-center gap-2">
+          <Link href={isStaf ? '/staf' : '/dashboard'} className="flex items-center gap-2 transition-opacity hover:opacity-80">
             <AppLogo className="h-11 w-11" />
             <div className="hidden md:flex flex-col gap-0.5 mt-0.5">
               <h1 className="text-lg font-normal font-['Orbitron',_sans-serif] text-yellow-500 tracking-[0.15em] leading-tight drop-shadow-sm">
@@ -178,7 +186,7 @@ export function Header() {
                 Data Center Satreskrim Polres Kutai Kartanegara
               </p>
             </div>
-          </div>
+          </Link>
         </div>
 
         {showFullHeader && (
