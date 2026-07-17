@@ -5,6 +5,17 @@ import { ColumnDef } from '@tanstack/react-table';
 import { CriminalCase } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -17,7 +28,7 @@ import {
   DropdownMenuPortal,
 } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
-import { MoreHorizontal, AlertTriangle, ShieldCheck } from 'lucide-react';
+import { MoreHorizontal, AlertTriangle, ShieldCheck, Trash2 } from 'lucide-react';
 import { useUser } from '@/hooks/use-user';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
@@ -25,6 +36,7 @@ import { format } from 'date-fns';
 type ColumnsProps = {
   onUpdateStatus: (caseId: string, newStatus: CriminalCase['status_perkara']) => void;
   onGiveAttention: (caseId: string, caseNumber: string) => void;
+  onDelete: (caseId: string) => void;
 };
 
 const StatusBadge = ({ status }: { status: CriminalCase['status_perkara'] }) => {
@@ -46,15 +58,16 @@ const StatusBadge = ({ status }: { status: CriminalCase['status_perkara'] }) => 
 
 const ALL_STATUSES: CriminalCase['status_perkara'][] = ['Lidik', 'Sidik', 'Henti Lidik', 'Henti Sidik', 'HAP 1', 'HAP 2', 'P21', 'Lainnya'];
 
-const RowActions = ({ row, onUpdateStatus, onGiveAttention }: { row: any; onUpdateStatus: ColumnsProps['onUpdateStatus']; onGiveAttention: ColumnsProps['onGiveAttention'] }) => {
+const RowActions = ({ row, onUpdateStatus, onGiveAttention, onDelete }: { row: any; onUpdateStatus: ColumnsProps['onUpdateStatus']; onGiveAttention: ColumnsProps['onGiveAttention'], onDelete: ColumnsProps['onDelete'] }) => {
   const caseItem = row.original as CriminalCase;
   const { user } = useUser();
   const canGiveAttention = user?.role === 'Pimpinan' || user?.role === 'Admin';
   const hasAttention = !!caseItem.attentionGivenAt;
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
+    <AlertDialog>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
         <Button variant="ghost" className="h-8 w-8 p-0">
           <span className="sr-only">Open menu</span>
           <MoreHorizontal className="h-4 w-4" />
@@ -87,12 +100,35 @@ const RowActions = ({ row, onUpdateStatus, onGiveAttention }: { row: any; onUpda
           </DropdownMenuPortal>
         </DropdownMenuSub>
 
-      </DropdownMenuContent>
-    </DropdownMenu>
+          <DropdownMenuSeparator />
+          <AlertDialogTrigger asChild>
+            <DropdownMenuItem
+              className="text-destructive focus:text-destructive"
+              disabled={user?.role !== 'Admin'}
+              onSelect={(e) => e.preventDefault()}
+            >
+              <Trash2 className="mr-2 h-4 w-4"/> Delete
+            </DropdownMenuItem>
+          </AlertDialogTrigger>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <AlertDialogContent>
+          <AlertDialogHeader>
+              <AlertDialogTitle>Anda Yakin?</AlertDialogTitle>
+              <AlertDialogDescription>
+                  Tindakan ini tidak dapat dibatalkan. Ini akan menghapus data perkara secara permanen.
+              </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+              <AlertDialogCancel>Batal</AlertDialogCancel>
+              <AlertDialogAction onClick={() => onDelete(caseItem.id)}>Lanjutkan</AlertDialogAction>
+          </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 };
 
-export const columns = ({ onUpdateStatus, onGiveAttention }: ColumnsProps): ColumnDef<CriminalCase>[] => [
+export const columns = ({ onUpdateStatus, onGiveAttention, onDelete }: ColumnsProps): ColumnDef<CriminalCase>[] => [
   {
     accessorKey: 'nomor_laporan',
     header: 'Nomor LP',
@@ -141,6 +177,6 @@ export const columns = ({ onUpdateStatus, onGiveAttention }: ColumnsProps): Colu
   },
   {
     id: 'actions',
-    cell: ({ row }) => <RowActions row={row} onUpdateStatus={onUpdateStatus} onGiveAttention={onGiveAttention} />,
+    cell: ({ row }) => <RowActions row={row} onUpdateStatus={onUpdateStatus} onGiveAttention={onGiveAttention} onDelete={onDelete} />,
   },
 ];

@@ -10,7 +10,7 @@ import { LaporanPolisiDetail } from '@/components/laporan-polisi/laporan-polisi-
 import { CaseStatusByUnitChart } from '@/components/laporan-polisi/case-status-by-unit-chart';
 import { BookCopy, CheckCircle, FileStack, FolderOpen, AlertTriangle } from 'lucide-react';
 import { useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy, where, doc, updateDoc, serverTimestamp, FieldValue, deleteField } from 'firebase/firestore';
+import { collection, query, orderBy, where, doc, updateDoc, serverTimestamp, FieldValue, deleteField, deleteDoc } from 'firebase/firestore';
 import { exportToExcel } from '@/lib/export-utils';
 import { useFirebase } from '@/firebase/provider';
 import { useUser } from '@/hooks/use-user';
@@ -114,6 +114,25 @@ export default function LaporanPolisiPage() {
     }
   }, [firestore, toast, attentionCases]);
 
+  const handleDelete = useCallback(async (id: string) => {
+    if (!firestore) return;
+    try {
+      await deleteDoc(doc(firestore, 'criminal_cases', id));
+      toast({
+        title: 'Data Dihapus',
+        description: 'Data perkara berhasil dihapus.',
+      });
+      if (selectedCase?.id === id) setSelectedCase(null);
+    } catch (error) {
+      console.error("Error deleting document:", error);
+      toast({
+        variant: 'destructive',
+        title: 'Gagal Menghapus',
+        description: 'Terjadi kesalahan saat menghapus data.',
+      });
+    }
+  }, [firestore, toast, selectedCase]);
+
 
   const stats = React.useMemo(() => {
     const cases = data || [];
@@ -125,7 +144,7 @@ export default function LaporanPolisiPage() {
     return { total, lidik, sidik, p21, atensi };
   }, [data, attentionCases]);
   
-  const tableColumns = useMemo(() => columns({ onUpdateStatus: handleUpdateStatus, onGiveAttention: handleGiveAttention }), [handleUpdateStatus, handleGiveAttention]);
+  const tableColumns = useMemo(() => columns({ onUpdateStatus: handleUpdateStatus, onGiveAttention: handleGiveAttention, onDelete: handleDelete }), [handleUpdateStatus, handleGiveAttention, handleDelete]);
 
   return (
     <>
@@ -212,9 +231,9 @@ export default function LaporanPolisiPage() {
                   { columnId: "status_perkara", title: "Filter by Status" },
                   { columnId: "unit", title: "Filter by Unit" }
                 ],
-                onAddButtonClick: () => setIsUnitDialogOpen(true)
+                onAddButtonClick: () => setIsUnitDialogOpen(true),
+                addLabel: "Tambah Perkara"
               }}
-              addLabel="Tambah Perkara"
               onExport={handleExport}
               onRowClick={handleRowClick}
               selectedRowId={selectedCase?.id}

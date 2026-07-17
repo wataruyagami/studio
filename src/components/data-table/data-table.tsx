@@ -43,7 +43,7 @@ interface DataTableProps<TData, TValue> {
   data: TData[];
   isLoading?: boolean;
   toolbarProps?: {
-    filterColumnId: string;
+    filterColumnId?: string;
     addHref?: string;
     onAddButtonClick?: () => void;
     addLabel?: string;
