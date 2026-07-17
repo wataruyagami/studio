@@ -28,6 +28,7 @@ import { CaseStatusPieChart } from "@/components/dashboard/case-status-pie-chart
 
 function AdminDashboard() {
   const { firestore } = useFirebase();
+  const { user } = useUser();
   const [selectedItem, setSelectedItem] = useState<any | null>(null);
 
   const [serverStats, setServerStats] = useState({
@@ -36,9 +37,14 @@ function AdminDashboard() {
     totalOthers: 0,
   });
 
+  const canAccessMasterData = useMemo(() => {
+    return user?.role === 'Admin' || user?.role === 'Pimpinan' || 
+           ((user?.role === 'Kanit' || user?.role === 'Staf') && user?.unit === 'Tipidter');
+  }, [user]);
+
   useEffect(() => {
     async function fetchStats() {
-      if (!firestore) return;
+      if (!firestore || !canAccessMasterData) return;
       try {
         const [miningsSnap, plantationsSnap, othersSnap] = await Promise.all([
           getCountFromServer(collection(firestore, 'minings')),
@@ -55,22 +61,22 @@ function AdminDashboard() {
       }
     }
     fetchStats();
-  }, [firestore]);
+  }, [firestore, canAccessMasterData]);
 
   const miningQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
+    if (!firestore || !canAccessMasterData) return null;
     return query(collection(firestore, 'minings'), orderBy('createdAt', 'desc'), limit(100));
-  }, [firestore]);
+  }, [firestore, canAccessMasterData]);
 
   const plantationQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
+    if (!firestore || !canAccessMasterData) return null;
     return query(collection(firestore, 'plantations'), orderBy('createdAt', 'desc'), limit(100));
-  }, [firestore]);
+  }, [firestore, canAccessMasterData]);
 
   const lainnyaQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
+    if (!firestore || !canAccessMasterData) return null;
     return query(collection(firestore, 'others'), orderBy('createdAt', 'desc'), limit(100));
-  }, [firestore]);
+  }, [firestore, canAccessMasterData]);
 
   const criminalCasesQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -152,18 +158,20 @@ function AdminDashboard() {
     if (!selectedItem) {
       return (
         <div className="flex flex-col h-full p-4 space-y-4">
-            <Card className="flex-1 bg-muted/30 flex flex-col">
-                <CardHeader>
-                  <CardTitle className="text-base">Perbandingan Objek</CardTitle>
-                </CardHeader>
-                <CardContent className="flex-1 -mt-4">
-                    <ObjectPieChart 
-                      miningCount={stats.totalMinings} 
-                      plantationCount={stats.totalPlantations} 
-                      lainnyaCount={stats.totalOthers}
-                    />
-                </CardContent>
-            </Card>
+            {canAccessMasterData && (
+              <Card className="flex-1 bg-muted/30 flex flex-col">
+                  <CardHeader>
+                    <CardTitle className="text-base">Perbandingan Objek</CardTitle>
+                  </CardHeader>
+                  <CardContent className="flex-1 -mt-4">
+                      <ObjectPieChart 
+                        miningCount={stats.totalMinings} 
+                        plantationCount={stats.totalPlantations} 
+                        lainnyaCount={stats.totalOthers}
+                      />
+                  </CardContent>
+              </Card>
+            )}
             <Card className="flex-1 bg-muted/30 flex flex-col">
                 <CardHeader>
                   <CardTitle className="text-base">Perbandingan Status Perkara</CardTitle>
@@ -213,40 +221,44 @@ function AdminDashboard() {
   return (
     <div className="flex flex-col h-full space-y-4 p-4 md:p-6">
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2 md:gap-4">
-        <Card className="bg-amber-50/50 dark:bg-amber-900/10 border-amber-200 dark:border-amber-800/50">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-xs md:text-sm font-medium text-amber-900 dark:text-amber-200">
-              Objek Tambang
-            </CardTitle>
-            <Landmark className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-xl md:text-2xl font-bold text-amber-950 dark:text-amber-100">{isLoading ? '...' : stats.totalMinings}</div>
-          </CardContent>
-        </Card>
-        <Card className="bg-emerald-50/50 dark:bg-emerald-900/10 border-emerald-200 dark:border-emerald-800/50">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-xs md:text-sm font-medium text-emerald-900 dark:text-emerald-200">
-              Objek Perkebunan
-            </CardTitle>
-            <GanttChartSquare className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-xl md:text-2xl font-bold text-emerald-950 dark:text-emerald-100">{isLoading ? '...' : stats.totalPlantations}</div>
-          </CardContent>
-        </Card>
-        <Card className="bg-blue-50/50 dark:bg-blue-900/10 border-blue-200 dark:border-blue-800/50">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-xs md:text-sm font-medium text-blue-900 dark:text-blue-200">
-              Objek Lainnya
-            </CardTitle>
-            <FolderGit2 className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-xl md:text-2xl font-bold text-blue-950 dark:text-blue-100">{isLoading ? '...' : stats.totalOthers}</div>
-          </CardContent>
-        </Card>
-        <Card className="bg-purple-50/50 dark:bg-purple-900/10 border-purple-200 dark:border-purple-800/50">
+        {canAccessMasterData && (
+          <>
+            <Card className="bg-amber-50/50 dark:bg-amber-900/10 border-amber-200 dark:border-amber-800/50">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-xs md:text-sm font-medium text-amber-900 dark:text-amber-200">
+                  Objek Tambang
+                </CardTitle>
+                <Landmark className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-xl md:text-2xl font-bold text-amber-950 dark:text-amber-100">{isLoading ? '...' : stats.totalMinings}</div>
+              </CardContent>
+            </Card>
+            <Card className="bg-emerald-50/50 dark:bg-emerald-900/10 border-emerald-200 dark:border-emerald-800/50">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-xs md:text-sm font-medium text-emerald-900 dark:text-emerald-200">
+                  Objek Perkebunan
+                </CardTitle>
+                <GanttChartSquare className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-xl md:text-2xl font-bold text-emerald-950 dark:text-emerald-100">{isLoading ? '...' : stats.totalPlantations}</div>
+              </CardContent>
+            </Card>
+            <Card className="bg-blue-50/50 dark:bg-blue-900/10 border-blue-200 dark:border-blue-800/50">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-xs md:text-sm font-medium text-blue-900 dark:text-blue-200">
+                  Objek Lainnya
+                </CardTitle>
+                <FolderGit2 className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-xl md:text-2xl font-bold text-blue-950 dark:text-blue-100">{isLoading ? '...' : stats.totalOthers}</div>
+              </CardContent>
+            </Card>
+          </>
+        )}
+        <Card className={cn("bg-purple-50/50 dark:bg-purple-900/10 border-purple-200 dark:border-purple-800/50", !canAccessMasterData && "lg:col-start-1")}>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-xs md:text-sm font-medium text-purple-900 dark:text-purple-200">
               Perkara Proses
