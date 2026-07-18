@@ -32,6 +32,7 @@ export type SectorObject = {
   longitude?: number;
   area: number; // in hectares
   status: 'active' | 'inactive' | 'disputed';
+  legalStatus?: 'Legal' | 'Illegal' | 'Belum diketahui';
   owner: string;
   lastActivity: string;
   description?: string;

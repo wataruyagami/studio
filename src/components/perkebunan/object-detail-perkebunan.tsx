@@ -119,6 +119,11 @@ export function ObjectDetailPerkebunan({ object, data, hoveredObject }: ObjectDe
                          <DetailRow icon={UserIcon} label="Pemilik" value={displayObject.owner} />
                          <DetailRow icon={BarChart2} label="Jenis Objek" value={displayObject.subType} />
                          <DetailRow icon={Ruler} label="Luas" value={`${displayObject.area || 0} Ha`} />
+                         <DetailRow icon={FileText} label="Legalitas" value={
+                             <Badge variant={displayObject.legalStatus === 'Legal' ? 'default' : displayObject.legalStatus === 'Illegal' ? 'destructive' : 'secondary'}>
+                                 {displayObject.legalStatus || 'Belum diketahui'}
+                             </Badge>
+                         } />
                     </CardContent>
                 </Card>
 

@@ -68,14 +68,12 @@ export default function LainnyaPage() {
   const handleExport = () => {
     if (!data) return;
     const exportData = data.map(item => ({
-        'Nama Entitas': item.name,
-        'Legalitas': item.legalitas || '',
-        'Jenis/Sub-Tipe': item.subType || '',
-        'Kecamatan': item.kecamatan || '',
-        'Alamat Lengkap': item.address || '',
-        'Luas (Ha)': item.area || '',
-        'Kontak': item.contact || '',
-        'Status': item.status,
+        'Nama Perusahaan': item.name,
+        'Pemilik': item.owner || '',
+        'Kategori': item.subType || '',
+        'Legalitas': item.legalStatus || 'Belum diketahui',
+        'Alamat': item.location || '',
+        'Koordinat': `${item.latitude}, ${item.longitude}`,
         'Deskripsi': item.description || '',
     }));
     exportToExcel(exportData, 'Data_Lainnya');

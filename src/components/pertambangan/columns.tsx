@@ -117,6 +117,18 @@ export const columns = ({ onDelete }: ColumnsProps): ColumnDef<SectorObject>[] =
     header: 'Pemilik',
   },
   {
+    accessorKey: 'legalStatus',
+    header: 'Legalitas',
+    cell: ({ row }) => {
+      const status = row.original.legalStatus || 'Belum diketahui';
+      return (
+        <Badge variant={status === 'Legal' ? 'default' : status === 'Illegal' ? 'destructive' : 'secondary'}>
+          {status}
+        </Badge>
+      );
+    }
+  },
+  {
     id: 'actions',
     cell: ({ row }) => <RowActions row={row} onDelete={onDelete} />,
   },

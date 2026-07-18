@@ -133,6 +133,11 @@ export function ObjectDetail({ object, data, hoveredObject }: ObjectDetailProps)
                          <DetailRow icon={Building} label="Perusahaan" value={displayObject.name} valueClassName="font-semibold" />
                          <DetailRow icon={UserIcon} label="Pemilik" value={displayObject.owner} />
                          <DetailRow icon={BarChart2} label="Jenis Objek" value={displayObject.subType} />
+                         <DetailRow icon={FileText} label="Legalitas" value={
+                             <Badge variant={displayObject.legalStatus === 'Legal' ? 'default' : displayObject.legalStatus === 'Illegal' ? 'destructive' : 'secondary'}>
+                                 {displayObject.legalStatus || 'Belum diketahui'}
+                             </Badge>
+                         } />
                     </CardContent>
                 </Card>
 

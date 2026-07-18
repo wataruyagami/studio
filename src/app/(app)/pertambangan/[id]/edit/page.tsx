@@ -62,6 +62,7 @@ const pertambanganSchema = z.object({
   longitude: z.string().optional(),
   alamat: z.string().optional(),
   keterangan: z.string().optional(),
+  legalStatus: z.enum(['Legal', 'Illegal', 'Belum diketahui']).optional(),
 });
 
 type PertambanganFormValues = z.infer<typeof pertambanganSchema>;
@@ -99,6 +100,7 @@ export default function EditPertambanganPage() {
         longitude: '',
         alamat: '',
         keterangan: '',
+        legalStatus: 'Belum diketahui',
       },
     });
 
@@ -118,6 +120,7 @@ export default function EditPertambanganPage() {
                         alamat: data.location || '',
                         keterangan: data.description || '',
                         kategori: data.subType || '',
+                        legalStatus: data.legalStatus || 'Belum diketahui',
                     });
                     if (data.imageUrl) {
                         setCapturedImage(data.imageUrl); // Just to display it
@@ -348,6 +351,7 @@ export default function EditPertambanganPage() {
             longitude: Number(data.longitude) || null,
             location: data.alamat,
             description: data.keterangan,
+            legalStatus: data.legalStatus || 'Belum diketahui',
             ...(imageUrl ? { imageUrl: imageUrl } : {}), // Update URL if it exists
         };
 
@@ -505,6 +509,31 @@ export default function EditPertambanganPage() {
                                 {cat}
                               </SelectItem>
                             ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="legalStatus"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Status Legalitas</FormLabel>
+                        <Select
+                          onValueChange={field.onChange}
+                          defaultValue={field.value}
+                        >
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Pilih status legalitas" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="Legal">Legal</SelectItem>
+                            <SelectItem value="Illegal">Illegal</SelectItem>
+                            <SelectItem value="Belum diketahui">Belum diketahui</SelectItem>
                           </SelectContent>
                         </Select>
                         <FormMessage />
