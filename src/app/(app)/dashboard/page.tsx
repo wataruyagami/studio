@@ -42,6 +42,10 @@ function AdminDashboard() {
            ((user?.role === 'Kanit' || user?.role === 'Staf') && user?.unit === 'Tipidter');
   }, [user]);
 
+  const isKanitNonTipidter = useMemo(() => {
+    return user?.role === 'Kanit' && user?.unit !== 'Tipidter';
+  }, [user]);
+
   useEffect(() => {
     async function fetchStats() {
       if (!firestore || !canAccessMasterData) return;
@@ -101,8 +105,24 @@ function AdminDashboard() {
     
     const completedCases = cases.filter(c => c.status_perkara === 'P21').length;
     const attentionCases = cases.filter(c => !!c.attentionGivenAt).length;
+    const stoppedCases = cases.filter(c => c.status_perkara === 'Henti Lidik' || c.status_perkara === 'Henti Sidik').length;
 
-    return { totalMinings, totalPlantations, totalOthers, processedCases, completedCases, attentionCases };
+    const unitCounts: Record<string, number> = {};
+    cases.forEach(c => {
+       if (c.unit) {
+           unitCounts[c.unit] = (unitCounts[c.unit] || 0) + 1;
+       }
+    });
+    let topUnit = "-";
+    let maxCount = 0;
+    for (const [unit, count] of Object.entries(unitCounts)) {
+        if (count > maxCount) {
+            maxCount = count;
+            topUnit = unit;
+        }
+    }
+
+    return { totalMinings, totalPlantations, totalOthers, processedCases, completedCases, attentionCases, stoppedCases, topUnit, topUnitCount: maxCount };
   }, [minings, plantations, others, criminalCases, serverStats]);
 
   const combinedData = useMemo(() => {
@@ -258,7 +278,35 @@ function AdminDashboard() {
             </Card>
           </>
         )}
-        <Card className={cn("bg-purple-50/50 dark:bg-purple-900/10 border-purple-200 dark:border-purple-800/50", !canAccessMasterData && "lg:col-start-1")}>
+        {isKanitNonTipidter && (
+          <>
+            <Card className="bg-red-50/50 dark:bg-red-900/10 border-red-200 dark:border-red-800/50">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-xs md:text-sm font-medium text-red-900 dark:text-red-200">
+                  Perkara Dihentikan
+                </CardTitle>
+                <ShieldHalf className="h-4 w-4 text-red-600 dark:text-red-400" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-xl md:text-2xl font-bold text-red-950 dark:text-red-100">{isLoading ? '...' : stats.stoppedCases}</div>
+              </CardContent>
+            </Card>
+            <Card className="bg-indigo-50/50 dark:bg-indigo-900/10 border-indigo-200 dark:border-indigo-800/50">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-xs md:text-sm font-medium text-indigo-900 dark:text-indigo-200">
+                  Unit Terbanyak
+                </CardTitle>
+                <FileText className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-sm md:text-base font-bold text-indigo-950 dark:text-indigo-100 line-clamp-1" title={stats.topUnit}>
+                  {isLoading ? '...' : (stats.topUnit !== '-' ? `${stats.topUnit} (${stats.topUnitCount})` : '-')}
+                </div>
+              </CardContent>
+            </Card>
+          </>
+        )}
+        <Card className={cn("bg-purple-50/50 dark:bg-purple-900/10 border-purple-200 dark:border-purple-800/50", (!canAccessMasterData && !isKanitNonTipidter) && "lg:col-start-1")}>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-xs md:text-sm font-medium text-purple-900 dark:text-purple-200">
               Perkara Proses
