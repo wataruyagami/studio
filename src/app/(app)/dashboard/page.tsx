@@ -122,7 +122,7 @@ function AdminDashboard() {
         }
     }
 
-    return { totalMinings, totalPlantations, totalOthers, processedCases, completedCases, attentionCases, stoppedCases, topUnit, topUnitCount: maxCount };
+    return { totalMinings, totalPlantations, totalOthers, processedCases, completedCases, attentionCases, stoppedCases, topUnit, topUnitCount: maxCount, totalCases: cases.length };
   }, [minings, plantations, others, criminalCases, serverStats]);
 
   const combinedData = useMemo(() => {
@@ -280,6 +280,17 @@ function AdminDashboard() {
         )}
         {isKanitNonTipidter && (
           <>
+            <Card className="bg-slate-50/50 dark:bg-slate-900/10 border-slate-200 dark:border-slate-800/50">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-xs md:text-sm font-medium text-slate-900 dark:text-slate-200">
+                  Jumlah Laporan
+                </CardTitle>
+                <List className="h-4 w-4 text-slate-600 dark:text-slate-400" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-xl md:text-2xl font-bold text-slate-950 dark:text-slate-100">{isLoading ? '...' : stats.totalCases}</div>
+              </CardContent>
+            </Card>
             <Card className="bg-red-50/50 dark:bg-red-900/10 border-red-200 dark:border-red-800/50">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-xs md:text-sm font-medium text-red-900 dark:text-red-200">
