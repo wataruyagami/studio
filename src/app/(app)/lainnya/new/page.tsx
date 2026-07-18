@@ -51,6 +51,7 @@ const lainnyaSchema = z.object({
   alamat: z.string().optional(),
   keterangan: z.string().optional(),
   legalStatus: z.enum(['Legal', 'Illegal', 'Belum diketahui']).optional(),
+  luas_area: z.string().optional(),
 });
 
 type LainnyaFormValues = z.infer<typeof lainnyaSchema>;
@@ -87,6 +88,7 @@ export default function NewLainnyaPage() {
             alamat: '',
             keterangan: '',
             legalStatus: 'Belum diketahui',
+            luas_area: '',
         },
     });
 
@@ -292,6 +294,7 @@ export default function NewLainnyaPage() {
               location: data.alamat,
               description: data.keterangan,
               legalStatus: data.legalStatus || 'Belum diketahui',
+              area: Number(data.luas_area) || 0,
               imageUrl: imageUrl,
               createdAt: serverTimestamp(),
               submittedBy: {
@@ -474,6 +477,20 @@ export default function NewLainnyaPage() {
                             <SelectItem value="Belum diketahui">Belum diketahui</SelectItem>
                           </SelectContent>
                         </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="luas_area"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Luas Area (Hektar)</FormLabel>
+                        <FormControl>
+                          <Input placeholder="cth: 10" type="number" step="any" {...field} />
+                        </FormControl>
+                        <FormDescription>Opsional, biarkan kosong jika tidak diketahui.</FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
