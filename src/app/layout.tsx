@@ -45,9 +45,10 @@ function AppBody({ children }: { children: React.ReactNode }) {
         } else if (user.role === 'Staf' && !pathname.startsWith('/staf') && !pathname.startsWith('/profile')) {
             const isTipidterStaf = user.unit === 'Tipidter';
             const isMasterDataRoute = pathname.startsWith('/pertambangan') || pathname.startsWith('/perkebunan') || pathname.startsWith('/lainnya');
+            const isMasterDataNewRoute = isMasterDataRoute && pathname.endsWith('/new');
             const isLaporanPolisiRoute = pathname.startsWith('/laporan-polisi');
             
-            if (!(isTipidterStaf && (isMasterDataRoute || isLaporanPolisiRoute))) {
+            if (!(isTipidterStaf && (isMasterDataNewRoute || isLaporanPolisiRoute))) {
                 router.replace('/staf');
             }
         }

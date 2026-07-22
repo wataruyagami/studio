@@ -2,40 +2,53 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    function isAdmin() {
-      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'Admin';
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
 
-    function canAccessMasterData() {
-      if (request.auth == null) return false;
-      let userData = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
-      let role = userData.role;
-      return role == 'Admin' || role == 'Pimpinan' || 
-             (role == 'Kanit' && 'unit' in userData && userData.unit == 'Tipidter') || 
-             (role == 'Staf' && 'unit' in userData && userData.unit == 'Tipidter');
+    function isAdmin() {
+      return request.auth != null && getUserData().role == 'Admin';
+    }
+
+    function canReadMasterData() {
+      return request.auth != null && (
+        getUserData().role == 'Admin' || 
+        getUserData().role == 'Pimpinan' || 
+        (getUserData().role == 'Kanit' && getUserData().unit == 'Tipidter')
+      );
+    }
+
+    function canCreateMasterData() {
+      return request.auth != null && (
+        getUserData().role == 'Admin' || 
+        getUserData().role == 'Pimpinan' || 
+        (getUserData().role == 'Kanit' && getUserData().unit == 'Tipidter') || 
+        (getUserData().role == 'Staf' && getUserData().unit == 'Tipidter')
+      );
     }
 
     match /minings/{document=**} {
-      allow read, create: if canAccessMasterData();
+      allow read: if canReadMasterData();
+      allow create: if canCreateMasterData();
       allow update, delete: if isAdmin();
     }
     
     match /plantations/{document=**} {
-      allow read, create: if canAccessMasterData();
+      allow read: if canReadMasterData();
+      allow create: if canCreateMasterData();
       allow update, delete: if isAdmin();
     }
     
     match /others/{document=**} {
-      allow read, create: if canAccessMasterData();
+      allow read: if canReadMasterData();
+      allow create: if canCreateMasterData();
       allow update, delete: if isAdmin();
     }
 
     function canAccessLaporanPolisi() {
-      if (request.auth == null) return false;
-      let userData = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
-      let role = userData.role;
-      // Memastikan Staf (termasuk Tipidter) dan role operasional lainnya memiliki izin menginput dan merubah status (create & update)
-      return role == 'Admin' || role == 'Pimpinan' || role == 'Kanit' || role == 'Staf' || role == 'Lapangan';
+      return request.auth != null && (
+        getUserData().role in ['Admin', 'Pimpinan', 'Kanit', 'Staf', 'Lapangan']
+      );
     }
 
     match /criminal_cases/{document=**} {

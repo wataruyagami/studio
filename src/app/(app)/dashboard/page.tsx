@@ -39,7 +39,7 @@ function AdminDashboard() {
 
   const canAccessMasterData = useMemo(() => {
     return user?.role === 'Admin' || user?.role === 'Pimpinan' || 
-           ((user?.role === 'Kanit' || user?.role === 'Staf') && user?.unit === 'Tipidter');
+           (user?.role === 'Kanit' && user?.unit === 'Tipidter');
   }, [user]);
 
   const isKanitNonTipidter = useMemo(() => {

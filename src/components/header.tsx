@@ -155,8 +155,7 @@ export function Header() {
 
   const canViewMasterData = user && (
     ['Admin', 'Pimpinan'].includes(user.role) || 
-    (user.role === 'Kanit' && user.unit === 'Tipidter') ||
-    isTipidterStaf
+    (user.role === 'Kanit' && user.unit === 'Tipidter')
   );
 
   const filteredNavItems = navItems.filter(item => {

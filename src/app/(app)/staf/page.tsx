@@ -15,6 +15,9 @@ import { LaporanPolisiForm } from '@/components/laporan-polisi/laporan-polisi-fo
 import { useRouter } from 'next/navigation';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useIsMobile } from '@/hooks/use-mobile';
+import Link from 'next/link';
+import { Button } from '@/components/ui/button';
+import { Pickaxe, Trees, Boxes } from 'lucide-react';
 
 
 export default function StafPage() {
@@ -89,6 +92,26 @@ export default function StafPage() {
           Anda login sebagai staf dari Unit {user.unit}.
         </p>
       </div>
+
+      {user.unit === 'Tipidter' && (
+        <div className="flex flex-wrap gap-2 md:gap-4 mb-2">
+            <Button asChild variant="outline" className="border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 dark:border-amber-800/50 dark:bg-amber-900/10 dark:text-amber-200 dark:hover:bg-amber-900/20">
+                <Link href="/pertambangan/new">
+                    <Pickaxe className="mr-2 h-4 w-4" /> Input Data Tambang
+                </Link>
+            </Button>
+            <Button asChild variant="outline" className="border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 dark:border-emerald-800/50 dark:bg-emerald-900/10 dark:text-emerald-200 dark:hover:bg-emerald-900/20">
+                <Link href="/perkebunan/new">
+                    <Trees className="mr-2 h-4 w-4" /> Input Data Kebun
+                </Link>
+            </Button>
+            <Button asChild variant="outline" className="border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-900 dark:border-blue-800/50 dark:bg-blue-900/10 dark:text-blue-200 dark:hover:bg-blue-900/20">
+                <Link href="/lainnya/new">
+                    <Boxes className="mr-2 h-4 w-4" /> Input Data Lainnya
+                </Link>
+            </Button>
+        </div>
+      )}
       
       {isMobile ? (
         <Tabs defaultValue="form" className="flex-1 flex flex-col overflow-hidden">
