@@ -13,6 +13,14 @@ import { cn } from '@/lib/utils';
 import { ScrollArea } from '../ui/scroll-area';
 import { formatDistanceToNow } from 'date-fns';
 import { id } from 'date-fns/locale';
+import { useUser } from '@/hooks/use-user';
+import { useFirebase } from '@/firebase/provider';
+import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { Button } from '../ui/button';
+import { Textarea } from '../ui/textarea';
+import { useState } from 'react';
+import { AlertCircle, CheckCircle2 } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
 
 type ObjectDetailProps = {
   object: SectorObject | null;
@@ -68,6 +76,96 @@ const SubmitterInfo = ({ item }: { item: SectorObject }) => {
                     <div className="flex items-center text-xs text-muted-foreground mt-2">
                         <Clock className="h-3 w-3 mr-1.5" />
                         <span>Dikirim {formatDistanceToNow(date, { addSuffix: true, locale: id })}</span>
+                    </div>
+                )}
+            </CardContent>
+        </Card>
+    );
+};
+
+const AtensiSection = ({ item, collectionName }: { item: SectorObject, collectionName: string }) => {
+    const { user } = useUser();
+    const { firestore } = useFirebase();
+    const { toast } = useToast();
+    const [isEditing, setIsEditing] = useState(false);
+    const [comment, setComment] = useState(item.atensiComment || '');
+    const [isSubmitting, setIsSubmitting] = useState(false);
+
+    const isAuthorized = user?.role === 'Pimpinan' || user?.role === 'Admin';
+
+    const handleSave = async (hasAtensi: boolean) => {
+        if (!firestore) return;
+        setIsSubmitting(true);
+        try {
+            const ref = doc(firestore, collectionName, item.id);
+            await updateDoc(ref, {
+                hasAtensi,
+                atensiComment: hasAtensi ? comment : '',
+                atensiUpdatedAt: serverTimestamp()
+            });
+            setIsEditing(false);
+            if (!hasAtensi) setComment('');
+            toast({
+                title: 'Atensi Diperbarui',
+                description: 'Status atensi berhasil disimpan.',
+            });
+        } catch (error) {
+            console.error(error);
+            toast({
+                variant: 'destructive',
+                title: 'Gagal',
+                description: 'Gagal memperbarui atensi.',
+            });
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+    if (!item.hasAtensi && !isAuthorized) return null;
+
+    return (
+        <Card className={cn("bg-card/50", item.hasAtensi ? "border-destructive/50" : "")}>
+            <CardHeader className="p-3 bg-muted/20 flex flex-row items-center justify-between">
+                <CardTitle className={cn("text-sm font-medium flex items-center", item.hasAtensi ? "text-destructive" : "")}>
+                    {item.hasAtensi ? <AlertCircle className="w-4 h-4 mr-2" /> : <CheckCircle2 className="w-4 h-4 mr-2" />}
+                    Atensi Pimpinan
+                </CardTitle>
+                {isAuthorized && !isEditing && (
+                    <Button variant="outline" size="sm" onClick={() => setIsEditing(true)}>
+                        {item.hasAtensi ? 'Edit Atensi' : 'Berikan Atensi'}
+                    </Button>
+                )}
+            </CardHeader>
+            <CardContent className="p-3">
+                {isEditing ? (
+                    <div className="space-y-3">
+                        <Textarea 
+                            placeholder="Tuliskan spesifik atensi pimpinan terhadap data ini..." 
+                            value={comment}
+                            onChange={(e) => setComment(e.target.value)}
+                            className="text-sm"
+                        />
+                        <div className="flex space-x-2 justify-end">
+                            {item.hasAtensi && (
+                                <Button variant="destructive" size="sm" onClick={() => handleSave(false)} disabled={isSubmitting}>
+                                    Cabut Atensi
+                                </Button>
+                            )}
+                            <Button variant="secondary" size="sm" onClick={() => setIsEditing(false)} disabled={isSubmitting}>
+                                Batal
+                            </Button>
+                            <Button size="sm" onClick={() => handleSave(true)} disabled={isSubmitting || !comment.trim()}>
+                                Simpan Atensi
+                            </Button>
+                        </div>
+                    </div>
+                ) : (
+                    <div className="text-sm">
+                        {item.hasAtensi ? (
+                            <p className="whitespace-pre-wrap">{item.atensiComment}</p>
+                        ) : (
+                            <p className="text-muted-foreground italic">Belum ada atensi pimpinan.</p>
+                        )}
                     </div>
                 )}
             </CardContent>
@@ -149,6 +247,8 @@ export function ObjectDetailLainnya({ object, data, hoveredObject }: ObjectDetai
                         </CardContent>
                     </Card>
                 )}
+                
+                <AtensiSection item={displayObject} collectionName="others" />
             </CardContent>
             <div className="p-4 pt-0">
                 <SubmitterInfo item={displayObject} />

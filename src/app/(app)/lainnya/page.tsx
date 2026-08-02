@@ -158,6 +158,7 @@ export default function LainnyaPage() {
                   onRowClick={handleRowClick}
                   selectedRowId={selectedObject?.id}
                   onRowHover={(row) => setHoveredObject(row ? row.original as SectorObject : null)}
+                  attentionRowIds={new Set((data || []).filter(d => d.hasAtensi).map(d => d.id))}
                 />
               )}
             </CardContent>

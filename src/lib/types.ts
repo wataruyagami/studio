@@ -39,6 +39,9 @@ export type SectorObject = {
   imageUrl?: string;
   createdAt: any; // Firestore Timestamp
   submittedBy: SubmittedBy;
+  hasAtensi?: boolean;
+  atensiComment?: string;
+  atensiUpdatedAt?: any; // Firestore Timestamp
 };
 
 export type CriminalCase = {

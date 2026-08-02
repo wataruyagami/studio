@@ -4,6 +4,10 @@
 import { ColumnDef } from '@tanstack/react-table';
 import { SectorObject } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
+import { formatShortAddress } from '@/lib/utils';
+import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header';
+import { format } from 'date-fns';
+import { id } from 'date-fns/locale';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -102,19 +106,30 @@ const RowActions = ({ row, onDelete }: { row: any, onDelete: (id: string) => voi
 export const columns = ({ onDelete }: ColumnsProps): ColumnDef<SectorObject>[] => [
   {
     accessorKey: 'name',
-    header: 'Nama Perusahaan',
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} title="Nama Entitas" />
+    ),
   },
   {
     accessorKey: 'subType',
-    header: 'Kategori',
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} title="Kategori" />
+    ),
   },
   {
     accessorKey: 'location',
-    header: 'Lokasi',
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} title="Lokasi" />
+    ),
+    cell: ({ row }) => {
+      return formatShortAddress(row.getValue('location'));
+    },
   },
   {
     accessorKey: 'owner',
-    header: 'Pemilik',
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} title="Pemilik" />
+    ),
   },
   {
     accessorKey: 'legalStatus',
@@ -132,6 +147,18 @@ export const columns = ({ onDelete }: ColumnsProps): ColumnDef<SectorObject>[] =
     accessorKey: 'status',
     header: 'Status',
     cell: ({ row }) => <StatusBadge status={row.getValue('status')} />,
+  },
+  {
+    accessorKey: 'createdAt',
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} title="Tanggal" />
+    ),
+    cell: ({ row }) => {
+      const createdAt = row.original.createdAt;
+      if (!createdAt) return '-';
+      const date = createdAt.toDate ? createdAt.toDate() : new Date(createdAt.seconds ? createdAt.seconds * 1000 : createdAt);
+      return format(date, 'dd MMM yyyy', { locale: id });
+    },
   },
   {
     id: 'actions',
