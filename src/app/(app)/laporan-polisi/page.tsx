@@ -12,6 +12,7 @@ import { BookCopy, CheckCircle, FileStack, FolderOpen, AlertTriangle } from 'luc
 import { useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy, where, doc, updateDoc, serverTimestamp, FieldValue, deleteField, deleteDoc } from 'firebase/firestore';
 import { exportToExcel } from '@/lib/export-utils';
+import { generateCriminalCasesPdfReport } from '@/lib/pdf-export-utils';
 import { useFirebase } from '@/firebase/provider';
 import { useUser } from '@/hooks/use-user';
 import { UnitSelectionDialog } from '@/components/laporan-polisi/unit-selection-dialog';
@@ -38,12 +39,14 @@ export default function LaporanPolisiPage() {
     return new Set(caseIds);
   }, [data]);
 
+  const chartRef = React.useRef<HTMLDivElement>(null);
+
   const handleExport = () => {
     if (!data) return;
     const exportData = data.map(item => ({
         'Nomor Laporan': item.nomor_laporan,
         'Tanggal Laporan': item.tanggal_laporan instanceof Date ? item.tanggal_laporan.toLocaleDateString('id-ID') : 
-            (item.tanggal_laporan?.toDate ? item.tanggal_laporan.toDate().toLocaleDateString('id-ID') : ''),
+            ((item.tanggal_laporan as any)?.toDate ? (item.tanggal_laporan as any).toDate().toLocaleDateString('id-ID') : ''),
         'Jenis Laporan': item.jenis_laporan,
         'Unit': item.unit,
         'Pelapor': item.pelapor?.nama || '',
@@ -55,6 +58,34 @@ export default function LaporanPolisiPage() {
         'Keterangan Penyidik': item.keterangan_penyidik || '',
     }));
     exportToExcel(exportData, 'Data_Perkara');
+  };
+
+  const handleExportPdf = async () => {
+    if (!data) return;
+    toast({
+      title: 'Menyiapkan Laporan PDF...',
+      description: 'Mohon tunggu, sedang menyusun ikhtisar, grafik, dan tabel detail perkara.',
+    });
+    try {
+      await generateCriminalCasesPdfReport({
+        title: 'Laporan Data Perkara / Laporan Polisi',
+        subtitle: 'SATRESKRIM POLRES KUTAI KARTANEGARA',
+        data,
+        chartElement: chartRef.current,
+        filename: `Laporan_Data_Perkara_${new Date().toISOString().slice(0, 10)}`,
+      });
+      toast({
+        title: 'Ekspor PDF Berhasil',
+        description: 'Laporan PDF data perkara berhasil diunduh.',
+      });
+    } catch (error) {
+      console.error('Error generating criminal cases PDF:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Gagal Ekspor PDF',
+        description: 'Terjadi kesalahan saat membuat laporan PDF.',
+      });
+    }
   };
 
   const handleRowClick = useCallback((row: any) => {
@@ -217,7 +248,7 @@ export default function LaporanPolisiPage() {
         <div className="flex-1 grid grid-cols-1 md:grid-cols-10 gap-4 overflow-hidden">
           {/* Kolom Kiri - Chart & Tabel */}
           <div className="md:col-span-6 grid grid-rows-4 gap-4 h-full overflow-hidden">
-             <Card className="row-span-1 p-2">
+             <Card className="row-span-1 p-2" ref={chartRef}>
                  <CaseStatusByUnitChart data={data || []} />
              </Card>
              <div className="row-span-3 flex flex-col overflow-hidden">
@@ -235,6 +266,7 @@ export default function LaporanPolisiPage() {
                 addLabel: "Tambah Perkara"
               }}
               onExport={handleExport}
+              onExportPdf={handleExportPdf}
               onRowClick={handleRowClick}
               selectedRowId={selectedCase?.id}
               attentionRowIds={attentionCases}

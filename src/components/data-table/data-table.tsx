@@ -50,6 +50,7 @@ interface DataTableProps<TData, TValue> {
     filterColumns?: FilterColumn[];
     showExport?: boolean;
     onExport?: () => void;
+    onExportPdf?: () => void;
     onRefresh?: () => void;
   }
   showPagination?: boolean;
@@ -58,6 +59,7 @@ interface DataTableProps<TData, TValue> {
   onRowHover?: (row: Row<TData> | null) => void;
   attentionRowIds?: Set<string>;
   onExport?: () => void;
+  onExportPdf?: () => void;
 }
 
 export function DataTable<TData, TValue>({
@@ -71,6 +73,7 @@ export function DataTable<TData, TValue>({
   onRowHover,
   attentionRowIds = new Set(),
   onExport,
+  onExportPdf,
 }: DataTableProps<TData, TValue>) {
   const [rowSelection, setRowSelection] = React.useState({});
   const [columnVisibility, setColumnVisibility] =
@@ -103,7 +106,7 @@ export function DataTable<TData, TValue>({
 
   return (
     <div className="space-y-4 h-full flex flex-col">
-      <DataTableToolbar table={table} onExport={onExport} {...toolbarProps} />
+      <DataTableToolbar table={table} onExport={onExport} onExportPdf={onExportPdf} {...toolbarProps} />
       <div className="rounded-md border bg-card flex-1 overflow-hidden" onMouseLeave={() => onRowHover && onRowHover(null)}>
         <ScrollArea className="h-full">
           <Table>

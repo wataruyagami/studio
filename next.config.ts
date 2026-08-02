@@ -1,9 +1,11 @@
 
+import path from 'path';
 import type {NextConfig} from 'next';
 require('dotenv').config({ path: './.env' });
 
 
 const nextConfig: NextConfig = {
+  outputFileTracingRoot: path.join(__dirname),
   // @ts-ignore - allowedDevOrigins might not be in the NextConfig types yet but is required by the runtime
   allowedDevOrigins: ['192.168.1.2', '192.168.1.2:3000', '192.168.1.2:3001'],
   /* config options here */

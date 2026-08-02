@@ -5,6 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { MapComponent } from "@/components/map";
 import { exportToExcel } from '@/lib/export-utils';
+import { generateSectorPdfReport } from '@/lib/pdf-export-utils';
 import { BiaxialBarChart } from "@/components/pertambangan/biaxial-bar-chart";
 import { DataTable } from "@/components/data-table/data-table";
 import { columns } from "@/components/pertambangan/columns";
@@ -28,6 +29,7 @@ export default function PertambanganPage() {
 
   const { data, isLoading } = useCollection<SectorObject>(miningsQuery);
 
+  const chartRef = React.useRef<HTMLDivElement>(null);
   const [selectedObject, setSelectedObject] = React.useState<SectorObject | null>(null);
   const [hoveredObject, setHoveredObject] = React.useState<SectorObject | null>(null);
   const [mapCenter, setMapCenter] = React.useState(KUTAI_KARTANEGARA_CENTER);
@@ -74,6 +76,34 @@ export default function PertambanganPage() {
         'Deskripsi': item.description || '',
     }));
     exportToExcel(exportData, 'Data_Pertambangan');
+  };
+
+  const handleExportPdf = async () => {
+    if (!data) return;
+    toast({
+      title: 'Menyiapkan Laporan PDF...',
+      description: 'Mohon tunggu, sedang menyusun grafik dan tabel data detail.',
+    });
+    try {
+      await generateSectorPdfReport({
+        title: 'Laporan Data Pertambangan',
+        subtitle: 'SATRESKRIM POLRES KUTAI KARTANEGARA',
+        data,
+        chartElement: chartRef.current,
+        filename: `Laporan_Data_Pertambangan_${new Date().toISOString().slice(0, 10)}`,
+      });
+      toast({
+        title: 'Ekspor PDF Berhasil',
+        description: 'Laporan PDF data pertambangan berhasil diunduh.',
+      });
+    } catch (error) {
+      console.error('Error generating PDF:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Gagal Ekspor PDF',
+        description: 'Terjadi kesalahan saat membuat laporan PDF.',
+      });
+    }
   };
 
   const handleRowClick = useCallback((row: any) => {
@@ -124,7 +154,7 @@ export default function PertambanganPage() {
         {/* Kolom 2 (Dibagi menjadi 2 baris) */}
         <div className="md:col-span-4 grid grid-rows-4 gap-4 h-full overflow-hidden">
           <Card className="row-span-1 p-2">
-            <CardContent className="p-0.5 h-full">
+            <CardContent className="p-0.5 h-full" ref={chartRef}>
               <BiaxialBarChart data={data || []} />
             </CardContent>
           </Card>
@@ -151,6 +181,7 @@ export default function PertambanganPage() {
                     addLabel: "Tambah Entitas"
                   }}
                   onExport={handleExport}
+                  onExportPdf={handleExportPdf}
                   onRowClick={handleRowClick}
                   selectedRowId={selectedObject?.id}
                   onRowHover={(row) => setHoveredObject(row ? row.original as SectorObject : null)}

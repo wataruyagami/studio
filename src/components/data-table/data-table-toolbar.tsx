@@ -5,12 +5,13 @@ import React from 'react';
 import { Table } from '@tanstack/react-table';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { PlusCircle, ListFilter, RefreshCw, Download } from 'lucide-react';
+import { PlusCircle, ListFilter, RefreshCw, Download, FileText } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import {
     DropdownMenu,
     DropdownMenuCheckboxItem,
     DropdownMenuContent,
+    DropdownMenuItem,
     DropdownMenuLabel,
     DropdownMenuSeparator,
     DropdownMenuTrigger,
@@ -29,6 +30,7 @@ interface DataTableToolbarProps<TData> {
   filterColumns?: FilterColumn[];
   showExport?: boolean;
   onExport?: () => void;
+  onExportPdf?: () => void;
   onRefresh?: () => void;
 }
 
@@ -41,6 +43,7 @@ export function DataTableToolbar<TData>({
   filterColumns = [],
   showExport = true,
   onExport,
+  onExportPdf,
   onRefresh,
 }: DataTableToolbarProps<TData>) {
   const router = useRouter();
@@ -120,11 +123,29 @@ export function DataTableToolbar<TData>({
         )}
       </div>
       <div className="flex items-center space-x-2">
-        {onExport && (
-          <Button variant="outline" size="sm" className="h-8" onClick={onExport}>
-            <Download className="mr-2 h-4 w-4" />
-            Export
-          </Button>
+        {(onExport || onExportPdf) && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm" className="h-8">
+                <Download className="mr-2 h-4 w-4" />
+                Export
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {onExport && (
+                <DropdownMenuItem onClick={onExport} className="cursor-pointer">
+                  <Download className="mr-2 h-4 w-4 text-emerald-600" />
+                  Export Excel (.xlsx)
+                </DropdownMenuItem>
+              )}
+              {onExportPdf && (
+                <DropdownMenuItem onClick={onExportPdf} className="cursor-pointer">
+                  <FileText className="mr-2 h-4 w-4 text-red-600" />
+                  Export PDF Report (.pdf)
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
         {(addHref || onAddButtonClick) && addLabel && (
           <Button size="sm" className="h-8" onClick={handleAddClick}>
