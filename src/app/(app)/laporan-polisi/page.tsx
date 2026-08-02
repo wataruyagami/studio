@@ -247,11 +247,11 @@ export default function LaporanPolisiPage() {
 
         <div className="flex-1 grid grid-cols-1 md:grid-cols-10 gap-4 overflow-hidden">
           {/* Kolom Kiri - Chart & Tabel */}
-          <div className="md:col-span-6 grid grid-rows-4 gap-4 h-full overflow-hidden">
-             <Card className="row-span-1 p-2" ref={chartRef}>
+          <div className="md:col-span-6 flex flex-col md:grid md:grid-rows-4 gap-4 h-full overflow-hidden">
+             <Card className="row-span-1 p-2 hidden md:block" ref={chartRef}>
                  <CaseStatusByUnitChart data={data || []} />
              </Card>
-             <div className="row-span-3 flex flex-col overflow-hidden">
+             <div className="flex-1 md:row-span-3 flex flex-col overflow-hidden">
                <DataTable
               columns={tableColumns}
               data={data || []}

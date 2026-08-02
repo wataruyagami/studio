@@ -150,6 +150,8 @@ function AdminDashboard() {
         .slice(0, 20); 
   }, [combinedData]);
 
+  const [mobileTab, setMobileTab] = useState<'map' | 'activity' | 'detail'>('map');
+
   const isLoading = isLoadingMinings || isLoadingPlantations || isLoadingOthers || isLoadingCases;
 
   const handleItemClick = useCallback((itemId: string | null) => {
@@ -163,6 +165,7 @@ function AdminDashboard() {
       const item = combinedData.find(d => d.id === itemId);
       return item || null;
     });
+    setMobileTab('detail');
   }, [combinedData]);
 
   useEffect(() => {
@@ -179,7 +182,7 @@ function AdminDashboard() {
       return (
         <div className="flex flex-col h-full p-4 space-y-4">
             {canAccessMasterData && (
-              <Card className="flex-1 bg-muted/30 flex flex-col">
+              <Card className="flex-1 bg-muted/30 hidden md:flex flex-col">
                   <CardHeader>
                     <CardTitle className="text-base">Perbandingan Objek</CardTitle>
                   </CardHeader>
@@ -192,7 +195,7 @@ function AdminDashboard() {
                   </CardContent>
               </Card>
             )}
-            <Card className="flex-1 bg-muted/30 flex flex-col">
+            <Card className="flex-1 bg-muted/30 hidden md:flex flex-col">
                 <CardHeader>
                   <CardTitle className="text-base">Perbandingan Status Perkara</CardTitle>
                 </CardHeader>
@@ -203,6 +206,10 @@ function AdminDashboard() {
                     />
                 </CardContent>
             </Card>
+            <div className="md:hidden flex flex-col items-center justify-center p-6 text-center text-muted-foreground space-y-2">
+              <List className="h-8 w-8 opacity-50" />
+              <p className="text-sm font-medium">Pilih salah satu objek atau aktivitas untuk melihat detail informasi.</p>
+            </div>
         </div>
       );
     }
@@ -353,7 +360,46 @@ function AdminDashboard() {
           </CardContent>
         </Card>
       </div>
-      <div className="grid lg:grid-cols-4 gap-4 flex-1 overflow-hidden">
+
+      {/* Mobile Tab Navigator (Hidden on Desktop) */}
+      <div className="flex lg:hidden rounded-lg bg-muted/60 p-1 gap-1">
+        <button
+          onClick={() => setMobileTab('map')}
+          className={cn(
+            "flex-1 text-xs font-semibold py-2 rounded-md transition-all flex items-center justify-center gap-1.5",
+            mobileTab === 'map' ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"
+          )}
+        >
+          <Landmark className="h-3.5 w-3.5" />
+          Peta Digital
+        </button>
+        <button
+          onClick={() => setMobileTab('activity')}
+          className={cn(
+            "flex-1 text-xs font-semibold py-2 rounded-md transition-all flex items-center justify-center gap-1.5",
+            mobileTab === 'activity' ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"
+          )}
+        >
+          <List className="h-3.5 w-3.5" />
+          Aktivitas
+        </button>
+        <button
+          onClick={() => setMobileTab('detail')}
+          className={cn(
+            "flex-1 text-xs font-semibold py-2 rounded-md transition-all flex items-center justify-center gap-1.5 relative",
+            mobileTab === 'detail' ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"
+          )}
+        >
+          <FileText className="h-3.5 w-3.5" />
+          Detail
+          {selectedItem && (
+            <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse ml-0.5" />
+          )}
+        </button>
+      </div>
+
+      {/* Desktop Grid Layout (Hidden on Mobile) */}
+      <div className="hidden lg:grid lg:grid-cols-4 gap-4 flex-1 overflow-hidden">
         <Card className="lg:col-span-1 flex flex-col overflow-hidden">
           <CardHeader className="pb-2">
             <CardTitle className="text-base flex items-center gap-2">
@@ -420,6 +466,82 @@ function AdminDashboard() {
             {renderDetailView()}
           </ScrollArea>
         </Card>
+      </div>
+
+      {/* Mobile Active Tab View (Hidden on Desktop) */}
+      <div className="lg:hidden flex-1 flex flex-col min-h-[50vh] overflow-hidden">
+        {mobileTab === 'map' && (
+          <div className="h-[55vh] rounded-lg overflow-hidden border">
+            <MapComponent 
+              markers={(minings || []).concat(plantations || []).concat(others || []).map(d => ({
+                  lat: d.latitude,
+                  lng: d.longitude,
+                  id: d.id,
+                  name: d.name,
+                  subType: d.subType,
+                  location: d.location,
+              }))}
+              selectedMarkerId={selectedItem?.id}
+              onMarkerClick={handleItemClick}
+              center={selectedItem?.latitude && selectedItem?.longitude ? { lat: selectedItem.latitude, lng: selectedItem.longitude } : undefined}
+              zoom={selectedItem ? 14 : undefined}
+            />
+          </div>
+        )}
+        {mobileTab === 'activity' && (
+          <Card className="flex-1 flex flex-col overflow-hidden h-[55vh]">
+            <CardHeader className="pb-2 p-3">
+              <CardTitle className="text-sm flex items-center gap-2">
+                <List className="h-4 w-4" />
+                Aktivitas Terbaru
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-0 flex-1 overflow-hidden">
+               <ScrollArea className="h-full">
+                  {isLoading ? (
+                      <div className="p-3 space-y-3">
+                          {Array(5).fill(0).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
+                      </div>
+                  ) : (
+                      <div className="space-y-1 p-2">
+                          {recentActivityData.map(item => {
+                              const Icon = item.itemType === 'Pertambangan' ? Landmark : item.itemType === 'Perkebunan' ? GanttChartSquare : item.itemType === 'Lainnya' ? FolderGit2 : ShieldHalf;
+                              const date = item.date ? (typeof (item.date as any).toDate === 'function' ? (item.date as any).toDate() : new Date((item.date as any).seconds ? (item.date as any).seconds * 1000 : item.date as any)) : undefined;
+                              const isSelected = selectedItem?.id === item.id;
+                              return (
+                                  <div 
+                                      key={item.id} 
+                                      className={cn("flex items-center p-2 rounded-md hover:bg-muted/50 cursor-pointer", isSelected && "bg-accent text-accent-foreground")}
+                                      onClick={() => handleItemClick(item.id)}
+                                  >
+                                      <Icon className="h-4 w-4 mr-2.5 flex-shrink-0" />
+                                      <div className="flex-1 overflow-hidden">
+                                          <p className="text-xs font-medium truncate">{item.name}</p>
+                                          <p className={cn("text-[10px]", isSelected ? "text-accent-foreground/80" : "text-muted-foreground")}>
+                                              {item.itemType} &middot; {date ? formatDistanceToNow(date, { addSuffix: true, locale: id }) : 'Baru saja'}
+                                          </p>
+                                      </div>
+                                      {item.itemType === 'Perkara' && (
+                                          <div className="ml-2">
+                                              <StatusBadge status={item.status_perkara} />
+                                          </div>
+                                      )}
+                                  </div>
+                              );
+                          })}
+                      </div>
+                  )}
+              </ScrollArea>
+            </CardContent>
+          </Card>
+        )}
+        {mobileTab === 'detail' && (
+          <Card className="flex-1 flex flex-col overflow-hidden h-[55vh]">
+            <ScrollArea className="h-full w-full">
+              {renderDetailView()}
+            </ScrollArea>
+          </Card>
+        )}
       </div>
     </div>
   );

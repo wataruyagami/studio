@@ -115,7 +115,7 @@ export function DataTable<TData, TValue>({
                 <TableRow key={headerGroup.id}>
                   {headerGroup.headers.map((header) => {
                     return (
-                      <TableHead key={header.id}>
+                      <TableHead key={header.id} className="text-xs sm:text-sm px-2 py-2.5 sm:px-4 sm:py-3 whitespace-nowrap">
                         {header.isPlaceholder
                           ? null
                           : flexRender(
@@ -133,7 +133,7 @@ export function DataTable<TData, TValue>({
                 Array.from({ length: 10 }).map((_, i) => (
                     <TableRow key={`skeleton-${i}`}>
                         {columns.map((column, j) => (
-                            <TableCell key={`skeleton-cell-${i}-${j}`}>
+                            <TableCell key={`skeleton-cell-${i}-${j}`} className="px-2 py-2 sm:px-4 sm:py-3">
                                 <Skeleton className="h-6 w-full" />
                             </TableCell>
                         ))}
@@ -153,7 +153,7 @@ export function DataTable<TData, TValue>({
                     )}
                   >
                     {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id}>
+                      <TableCell key={cell.id} className="text-xs sm:text-sm px-2 py-2 sm:px-4 sm:py-3">
                         {flexRender(
                           cell.column.columnDef.cell,
                           cell.getContext()

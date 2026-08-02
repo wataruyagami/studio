@@ -31,7 +31,7 @@ import { useUser } from '@/hooks/use-user';
 import React, { useEffect, useRef, useState } from 'react';
 import { useFirebase, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy, limit, where, Timestamp } from 'firebase/firestore';
-import type { CriminalCase } from '@/lib/types';
+import type { CriminalCase, SectorObject } from '@/lib/types';
 import { UnitSelectionDialog } from './laporan-polisi/unit-selection-dialog';
 import { formatDistanceToNow } from 'date-fns';
 import { id } from 'date-fns/locale';
@@ -42,6 +42,7 @@ interface Notification {
     subtitle: string;
     timestamp: any;
     type: 'attention' | 'status_change';
+    targetUrl?: string;
 }
 
 const navItems = [
@@ -65,7 +66,15 @@ export function Header() {
   
   const isInitialLoad = useRef(true);
 
-  // --- Listener for ATTENTION CASES ---
+  // Peran yang berhak menerima notifikasi atensi data pertambangan, perkebunan, dan lainnya
+  const isEligibleForMasterDataAtensiNotif = Boolean(
+    user && (
+      user.role === 'Pimpinan' || 
+      (user.unit === 'Tipidter' && ['Kanit', 'Staf'].includes(user.role))
+    )
+  );
+
+  // --- Listener for ATTENTION CASES (Laporan Polisi) ---
   const attentionCasesQuery = useMemoFirebase(() => {
     if (!firestore || !lastNotifCheck || user?.role === 'Lapangan') return null;
     return query(
@@ -78,7 +87,7 @@ export function Header() {
 
   const { data: attentionCases } = useCollection<CriminalCase>(attentionCasesQuery);
 
-  // --- Listener for STATUS UPDATES ---
+  // --- Listener for STATUS UPDATES (Laporan Polisi) ---
   const statusUpdateQuery = useMemoFirebase(() => {
       if (!firestore || !lastNotifCheck || user?.role === 'Lapangan') return null;
       return query(
@@ -91,26 +100,66 @@ export function Header() {
   
   const { data: statusUpdateCases } = useCollection<CriminalCase>(statusUpdateQuery);
 
+  // --- Listeners for MASTER DATA ATTENTION (Pertambangan, Perkebunan, Lainnya) ---
+  const miningAttentionQuery = useMemoFirebase(() => {
+    if (!firestore || !lastNotifCheck || !isEligibleForMasterDataAtensiNotif) return null;
+    return query(
+        collection(firestore, 'minings'),
+        where('atensiUpdatedAt', '>', lastNotifCheck),
+        orderBy('atensiUpdatedAt', 'desc'),
+        limit(5)
+    );
+  }, [firestore, isEligibleForMasterDataAtensiNotif, lastNotifCheck]);
 
-  // Effect for Attention Notifications
+  const { data: miningAttentionCases } = useCollection<SectorObject>(miningAttentionQuery);
+
+  const plantationAttentionQuery = useMemoFirebase(() => {
+    if (!firestore || !lastNotifCheck || !isEligibleForMasterDataAtensiNotif) return null;
+    return query(
+        collection(firestore, 'plantations'),
+        where('atensiUpdatedAt', '>', lastNotifCheck),
+        orderBy('atensiUpdatedAt', 'desc'),
+        limit(5)
+    );
+  }, [firestore, isEligibleForMasterDataAtensiNotif, lastNotifCheck]);
+
+  const { data: plantationAttentionCases } = useCollection<SectorObject>(plantationAttentionQuery);
+
+  const othersAttentionQuery = useMemoFirebase(() => {
+    if (!firestore || !lastNotifCheck || !isEligibleForMasterDataAtensiNotif) return null;
+    return query(
+        collection(firestore, 'others'),
+        where('atensiUpdatedAt', '>', lastNotifCheck),
+        orderBy('atensiUpdatedAt', 'desc'),
+        limit(5)
+    );
+  }, [firestore, isEligibleForMasterDataAtensiNotif, lastNotifCheck]);
+
+  const { data: othersAttentionCases } = useCollection<SectorObject>(othersAttentionQuery);
+
+
+  // Effect for Attention Notifications (Laporan Polisi)
   useEffect(() => {
     if (isInitialLoad.current) return;
     if (attentionCases && attentionCases.length > 0) {
        const newAttentionNotifications: Notification[] = attentionCases.map(c => ({
             id: `${c.id}-attention`,
-            title: `Atensi: ${c.perkara}`,
+            title: `Atensi Perkara: ${c.perkara}`,
             subtitle: `No: ${c.nomor_laporan}`,
             timestamp: c.attentionGivenAt,
             type: 'attention',
+            targetUrl: '/laporan-polisi',
         }));
         
-        setNotifications(prev => [...newAttentionNotifications, ...prev].sort((a,b) => b.timestamp - a.timestamp).slice(0, 10));
+        setNotifications(prev => [...newAttentionNotifications, ...prev].slice(0, 10));
         setNotificationCount(prev => prev + newAttentionNotifications.length);
-        setLastNotifCheck(attentionCases[0].attentionGivenAt);
+        if (attentionCases[0].attentionGivenAt) {
+          setLastNotifCheck(attentionCases[0].attentionGivenAt);
+        }
     }
   }, [attentionCases]);
 
-  // Effect for Status Change Notifications
+  // Effect for Status Change Notifications (Laporan Polisi)
   useEffect(() => {
     if (isInitialLoad.current) return;
     if (statusUpdateCases && statusUpdateCases.length > 0) {
@@ -120,13 +169,85 @@ export function Header() {
         subtitle: `Menjadi: ${c.status_perkara}`,
         timestamp: c.statusUpdatedAt,
         type: 'status_change',
+        targetUrl: '/laporan-polisi',
       }));
 
-      setNotifications(prev => [...newStatusNotifications, ...prev].sort((a,b) => b.timestamp - a.timestamp).slice(0, 10));
+      setNotifications(prev => [...newStatusNotifications, ...prev].slice(0, 10));
       setNotificationCount(prev => prev + newStatusNotifications.length);
-      setLastNotifCheck(statusUpdateCases[0].statusUpdatedAt);
+      if (statusUpdateCases[0].statusUpdatedAt) {
+        setLastNotifCheck(statusUpdateCases[0].statusUpdatedAt);
+      }
     }
   }, [statusUpdateCases]);
+
+  // Effect for Mining Attention Notifications
+  useEffect(() => {
+    if (isInitialLoad.current) return;
+    if (miningAttentionCases && miningAttentionCases.length > 0) {
+      const activeItems = miningAttentionCases.filter(c => c.hasAtensi);
+      if (activeItems.length > 0) {
+        const newNotifs: Notification[] = activeItems.map(c => ({
+          id: `${c.id}-mining-atensi`,
+          title: `Atensi Pertambangan: ${c.name}`,
+          subtitle: `Lokasi: ${c.location}${c.atensiComment ? ` - ${c.atensiComment}` : ''}`,
+          timestamp: c.atensiUpdatedAt,
+          type: 'attention',
+          targetUrl: '/pertambangan',
+        }));
+        setNotifications(prev => [...newNotifs, ...prev].slice(0, 10));
+        setNotificationCount(prev => prev + newNotifs.length);
+        if (activeItems[0].atensiUpdatedAt) {
+          setLastNotifCheck(activeItems[0].atensiUpdatedAt);
+        }
+      }
+    }
+  }, [miningAttentionCases]);
+
+  // Effect for Plantation Attention Notifications
+  useEffect(() => {
+    if (isInitialLoad.current) return;
+    if (plantationAttentionCases && plantationAttentionCases.length > 0) {
+      const activeItems = plantationAttentionCases.filter(c => c.hasAtensi);
+      if (activeItems.length > 0) {
+        const newNotifs: Notification[] = activeItems.map(c => ({
+          id: `${c.id}-plantation-atensi`,
+          title: `Atensi Perkebunan: ${c.name}`,
+          subtitle: `Lokasi: ${c.location}${c.atensiComment ? ` - ${c.atensiComment}` : ''}`,
+          timestamp: c.atensiUpdatedAt,
+          type: 'attention',
+          targetUrl: '/perkebunan',
+        }));
+        setNotifications(prev => [...newNotifs, ...prev].slice(0, 10));
+        setNotificationCount(prev => prev + newNotifs.length);
+        if (activeItems[0].atensiUpdatedAt) {
+          setLastNotifCheck(activeItems[0].atensiUpdatedAt);
+        }
+      }
+    }
+  }, [plantationAttentionCases]);
+
+  // Effect for Others Attention Notifications
+  useEffect(() => {
+    if (isInitialLoad.current) return;
+    if (othersAttentionCases && othersAttentionCases.length > 0) {
+      const activeItems = othersAttentionCases.filter(c => c.hasAtensi);
+      if (activeItems.length > 0) {
+        const newNotifs: Notification[] = activeItems.map(c => ({
+          id: `${c.id}-others-atensi`,
+          title: `Atensi Objek Lainnya: ${c.name}`,
+          subtitle: `Lokasi: ${c.location}${c.atensiComment ? ` - ${c.atensiComment}` : ''}`,
+          timestamp: c.atensiUpdatedAt,
+          type: 'attention',
+          targetUrl: '/lainnya',
+        }));
+        setNotifications(prev => [...newNotifs, ...prev].slice(0, 10));
+        setNotificationCount(prev => prev + newNotifs.length);
+        if (activeItems[0].atensiUpdatedAt) {
+          setLastNotifCheck(activeItems[0].atensiUpdatedAt);
+        }
+      }
+    }
+  }, [othersAttentionCases]);
 
   // Handle initial load
   useEffect(() => {
@@ -155,7 +276,7 @@ export function Header() {
 
   const canViewMasterData = user && (
     ['Admin', 'Pimpinan'].includes(user.role) || 
-    (user.role === 'Kanit' && user.unit === 'Tipidter')
+    (user.unit === 'Tipidter' && ['Kanit', 'Staf'].includes(user.role))
   );
 
   const filteredNavItems = navItems.filter(item => {
@@ -228,7 +349,7 @@ export function Header() {
                   {notifications.length > 0 ? (
                     <>
                       {notifications.map(notif => (
-                        <DropdownMenuItem key={notif.id} onSelect={() => router.push('/laporan-polisi')}>
+                        <DropdownMenuItem key={notif.id} onSelect={() => router.push(notif.targetUrl || '/laporan-polisi')}>
                           <div className="flex items-start gap-3">
                              {notif.type === 'attention' ? (
                                 <AlertTriangle className="h-4 w-4 text-destructive mt-1 flex-shrink-0" />

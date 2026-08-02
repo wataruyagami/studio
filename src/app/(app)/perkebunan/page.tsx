@@ -151,14 +151,14 @@ export default function PerkebunanPage() {
           />
         </div>
 
-        {/* Kolom 2 (Dibagi menjadi 2 baris) */}
-        <div className="md:col-span-4 grid grid-rows-4 gap-4 h-full overflow-hidden">
-          <Card className="row-span-1 p-2">
+        {/* Kolom 2 */}
+        <div className="md:col-span-4 flex flex-col md:grid md:grid-rows-4 gap-4 h-full overflow-hidden">
+          <Card className="row-span-1 p-2 hidden md:block">
             <CardContent className="p-0.5 h-full" ref={chartRef}>
               <BarChartPerkebunan data={data || []} />
             </CardContent>
           </Card>
-          <Card className="row-span-3 flex flex-col overflow-hidden">
+          <Card className="flex-1 md:row-span-3 flex flex-col overflow-hidden">
             <CardContent className="p-2 h-full flex flex-col">
               {isLoading ? (
                   <div className="space-y-4 h-full">
