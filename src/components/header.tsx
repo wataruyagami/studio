@@ -66,13 +66,8 @@ export function Header() {
   
   const isInitialLoad = useRef(true);
 
-  // Peran yang berhak menerima notifikasi atensi data pertambangan, perkebunan, dan lainnya
-  const isEligibleForMasterDataAtensiNotif = Boolean(
-    user && (
-      user.role === 'Pimpinan' || 
-      (user.unit === 'Tipidter' && ['Kanit', 'Staf'].includes(user.role))
-    )
-  );
+  // Seluruh user berhak menerima notifikasi atensi data pertambangan, perkebunan, dan lainnya
+  const isEligibleForMasterDataAtensiNotif = Boolean(user);
 
   // --- Listener for ATTENTION CASES (Laporan Polisi) ---
   const attentionCasesQuery = useMemoFirebase(() => {
@@ -274,7 +269,9 @@ export function Header() {
   const isTipidterStaf = isStaf && user?.unit === 'Tipidter';
   const showFullHeader = !isLapangan && (!isStaf || isTipidterStaf);
 
-  const canViewMasterData = user && (
+  const canViewMasterData = Boolean(user);
+  
+  const canCreateMasterData = user && (
     ['Admin', 'Pimpinan'].includes(user.role) || 
     (user.unit === 'Tipidter' && ['Kanit', 'Staf'].includes(user.role))
   );
@@ -329,23 +326,21 @@ export function Header() {
         )}
 
         <div className={cn("flex items-center justify-end gap-2", !showFullHeader ? "w-auto" : "w-1/4")}>
-          {!isLapangan && (
-            <>
-              <DropdownMenu onOpenChange={(open) => open && handleNotificationClick()}>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="relative">
-                    <Bell />
-                    {notificationCount > 0 && (
-                      <span className="absolute top-1.5 right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-xs text-white">
-                        {notificationCount}
-                      </span>
-                    )}
-                    <span className="sr-only">Notifications</span>
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-80">
-                  <DropdownMenuLabel>Notifikasi Terbaru</DropdownMenuLabel>
-                  <DropdownMenuSeparator />
+          <DropdownMenu onOpenChange={(open) => open && handleNotificationClick()}>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" className="relative">
+                <Bell />
+                {notificationCount > 0 && (
+                  <span className="absolute top-1.5 right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-xs text-white">
+                    {notificationCount}
+                  </span>
+                )}
+                <span className="sr-only">Notifications</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-80">
+              <DropdownMenuLabel>Notifikasi Terbaru</DropdownMenuLabel>
+              <DropdownMenuSeparator />
                   {notifications.length > 0 ? (
                     <>
                       {notifications.map(notif => (
@@ -393,7 +388,7 @@ export function Header() {
                   <DropdownMenuContent align="end">
                     <DropdownMenuLabel>Buat Entri Baru</DropdownMenuLabel>
                     <DropdownMenuSeparator />
-                    {canViewMasterData && (
+                    {canCreateMasterData && (
                       <>
                         <DropdownMenuItem onClick={() => router.push('/pertambangan/new')}>
                           <Landmark className="mr-2" />
@@ -422,8 +417,6 @@ export function Header() {
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
-            </>
-          )}
           <UserNav />
         </div>
       </header>
