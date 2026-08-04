@@ -3,13 +3,14 @@
 
 import { GOOGLE_MAPS_API_KEY } from '@/firebase/config';
 
-import React, {useEffect, useMemo} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
 import {
   APIProvider,
   Map,
   AdvancedMarker,
   useMap,
   InfoWindow,
+  useMapsLibrary,
 } from '@vis.gl/react-google-maps';
 import {Card, CardContent} from './ui/card';
 import {
@@ -25,10 +26,12 @@ import {
   Factory,
   TreePine,
   Navigation,
+  Flame,
 } from 'lucide-react';
 import {Button} from './ui/button';
 import {useToast} from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
+import { KmlLayer } from './kml-layer';
 
 type MarkerData = {
   id: string;
@@ -45,6 +48,8 @@ type MapComponentProps = {
   onMarkerClick?: (id: string) => void;
   center?: {lat: number; lng: number};
   zoom?: number;
+  kmlUrls?: string[];
+  showKml?: boolean;
 };
 
 const KUTAI_KARTANEGARA_CENTER = {lat: -0.444, lng: 116.992};
@@ -101,6 +106,28 @@ function GoToCurrentLocationButton() {
   );
 }
 
+function MapLegend() {
+  return (
+    <div className="absolute bottom-8 left-2 z-10 bg-background/90 backdrop-blur-sm rounded-md shadow-md border p-2.5 max-w-[220px] pointer-events-auto">
+      <h4 className="text-[11px] font-semibold mb-2 flex items-center gap-1.5 uppercase tracking-wider text-muted-foreground"><Flame className="w-3.5 h-3.5 text-orange-500" /> Legenda Hotspot NASA</h4>
+      <div className="space-y-2">
+        <div className="flex items-start gap-2">
+           <div className="w-6 h-6 rounded-full bg-red-50 border-2 border-red-300 flex items-center justify-center flex-shrink-0 mt-0.5">
+             <Flame className="w-3.5 h-3.5 text-red-500 animate-pulse" />
+           </div>
+           <p className="text-[10px] leading-tight text-muted-foreground"><strong className="text-foreground">Tingkat Tinggi (h):</strong> Probabilitas sangat tinggi bahwa anomali suhu merupakan kebakaran aktual.</p>
+        </div>
+        <div className="flex items-start gap-2">
+           <div className="w-6 h-6 rounded-full bg-background border-2 border-orange-200 flex items-center justify-center flex-shrink-0 mt-0.5">
+             <Flame className="w-3.5 h-3.5 text-orange-500" />
+           </div>
+           <p className="text-[10px] leading-tight text-muted-foreground"><strong className="text-foreground">Nominal / Rendah (n/l):</strong> Titik panas terdeteksi, dengan rentang false-positive yang lebih besar.</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function MapControl({
   center,
   zoom,
@@ -137,20 +164,61 @@ const CustomMarkerIcon = ({ subType, isSelected }: { subType: string, isSelected
       if (subType.toLowerCase().includes('gudang')) return <Warehouse className="h-5 w-5" />;
       if (subType.toLowerCase().includes('kantor')) return <Building className="h-5 w-5" />;
       
+      // Hotspots
+      if (subType.toLowerCase().includes('confidence')) {
+        const isHigh = subType.toLowerCase().includes('high') || subType.toLowerCase().includes(': h');
+        return <Flame className={cn("h-5 w-5", isHigh ? "text-red-500 animate-pulse" : "text-orange-500")} />;
+      }
+      
       return <GanttChartSquare className="h-5 w-5" />; // Default
     };
   
     return (
       <div className={cn(
         "flex items-center justify-center rounded-full border-2 transition-all duration-300",
-        isSelected 
-            ? 'w-10 h-10 bg-accent text-accent-foreground border-accent-foreground' 
-            : 'w-8 h-8 bg-card text-card-foreground border-muted-foreground'
+        subType.toLowerCase().includes('confidence') 
+          ? (
+              (subType.toLowerCase().includes('high') || subType.toLowerCase().includes(': h'))
+                ? (isSelected ? 'w-10 h-10 bg-red-100 text-red-600 border-red-500 shadow-lg z-50' : 'w-8 h-8 bg-red-50 border-red-300 shadow-md hover:scale-110')
+                : (isSelected ? 'w-10 h-10 bg-orange-100 text-orange-600 border-orange-500 shadow-lg z-50' : 'w-8 h-8 bg-background border-orange-200 shadow-sm hover:scale-110')
+            )
+          : (isSelected 
+            ? 'w-10 h-10 bg-accent text-accent-foreground border-accent-foreground z-50' 
+            : 'w-8 h-8 bg-card text-card-foreground border-muted-foreground hover:scale-110')
       )}>
         {getIconForSubType()}
       </div>
     );
   };
+
+function HeatmapLayer({ data }: { data: MarkerData[] }) {
+  const map = useMap();
+  const visualization = useMapsLibrary('visualization');
+  const [heatmap, setHeatmap] = useState<google.maps.visualization.HeatmapLayer | null>(null);
+
+  useEffect(() => {
+    if (!visualization || !map || data.length === 0) return;
+
+    const heatmapData = data.map(
+      (m) => new google.maps.LatLng(m.lat!, m.lng!)
+    );
+
+    const newHeatmap = new visualization.HeatmapLayer({
+      data: heatmapData,
+      radius: 30,
+      opacity: 0.6,
+      map,
+    });
+
+    setHeatmap(newHeatmap);
+
+    return () => {
+      newHeatmap.setMap(null);
+    };
+  }, [visualization, map, data]);
+
+  return null;
+}
 
 export function MapComponent({
   markers = [],
@@ -158,6 +226,8 @@ export function MapComponent({
   onMarkerClick,
   center,
   zoom,
+  kmlUrls,
+  showKml = true,
 }: MapComponentProps) {
   const apiKey = GOOGLE_MAPS_API_KEY;
   const { toast } = useToast();
@@ -166,6 +236,10 @@ export function MapComponent({
     () => markers.filter(m => m.lat != null && m.lng != null),
     [markers]
   );
+
+  const hotspotsData = useMemo(() => {
+    return validMarkers.filter(m => m.subType.toLowerCase().includes('confidence'));
+  }, [validMarkers]);
 
   const handleGetDirections = (lat: number, lng: number) => {
     if (navigator.geolocation) {
@@ -231,6 +305,12 @@ export function MapComponent({
           fullscreenControl={false}
         >
           <MapControl center={currentCenter} zoom={currentZoom} />
+          {hotspotsData.length > 0 && <HeatmapLayer data={hotspotsData} />}
+          
+          {kmlUrls && showKml && kmlUrls.map((url, i) => (
+            <KmlLayer key={url + i} url={url} visible={showKml} />
+          ))}
+
           {validMarkers.map(marker => (
             <AdvancedMarker
               key={marker.id}
@@ -250,14 +330,14 @@ export function MapComponent({
                 onMarkerClick && onMarkerClick(selectedMarker.id)
               }
             >
-              <div className="p-2 bg-background rounded-lg shadow-lg text-foreground w-60">
-                <h4 className="font-semibold text-sm truncate">{selectedMarker.name}</h4>
-                <p className="text-xs text-muted-foreground">{selectedMarker.subType}</p>
-                {selectedMarker.location && <p className="text-xs text-muted-foreground mt-1">{selectedMarker.location}</p>}
+              <div className="p-2 bg-white rounded-lg shadow-lg text-slate-900 w-60">
+                <h4 className="font-semibold text-sm truncate text-slate-900">{selectedMarker.name}</h4>
+                <p className="text-xs text-slate-600 font-medium">{selectedMarker.subType}</p>
+                {selectedMarker.location && <p className="text-xs text-slate-500 mt-1 font-medium">{selectedMarker.location}</p>}
                 <Button 
                     variant="outline" 
                     size="sm" 
-                    className="w-full mt-3 h-8"
+                    className="w-full mt-3 h-8 border-slate-300 text-slate-700 hover:bg-slate-100"
                     onClick={() => handleGetDirections(selectedMarker.lat!, selectedMarker.lng!)}
                 >
                     <Navigation className="mr-2 h-3 w-3"/>
@@ -267,6 +347,7 @@ export function MapComponent({
             </InfoWindow>
           )}
         </Map>
+        <MapLegend />
         <GoToCurrentLocationButton />
       </APIProvider>
     </Card>

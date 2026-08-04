@@ -3,7 +3,7 @@
 
 import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
-import { Inter } from 'next/font/google';
+import { Inter, Montserrat, Orbitron } from 'next/font/google';
 import { cn } from '@/lib/utils';
 import { FirebaseClientProvider } from '@/firebase';
 import { usePathname, useRouter } from 'next/navigation';
@@ -16,6 +16,18 @@ import React, { useEffect } from 'react';
 const inter = Inter({
   subsets: ['latin'],
   variable: '--font-inter',
+});
+
+const montserrat = Montserrat({
+  subsets: ['latin'],
+  variable: '--font-montserrat',
+  weight: ['600', '700', '800'],
+});
+
+const orbitron = Orbitron({
+  subsets: ['latin'],
+  variable: '--font-orbitron',
+  weight: ['400', '700', '900'],
 });
 
 const PUBLIC_ROUTES = ['/login', '/register'];
@@ -113,11 +125,8 @@ export default function RootLayout({
       <head>
         <title>SENTINEL</title>
         <meta name="description" content="Data Center Satreskrim Polres Kutai Kartanegara" />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet" />
       </head>
-      <body className={cn('font-body antialiased', inter.variable)}>
+      <body className={cn('font-body antialiased', inter.variable, montserrat.variable, orbitron.variable)}>
         <FirebaseClientProvider>
           <AppBody>{children}</AppBody>
         </FirebaseClientProvider>

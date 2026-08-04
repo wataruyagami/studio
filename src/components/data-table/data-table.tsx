@@ -148,8 +148,8 @@ export function DataTable<TData, TValue>({
                     onMouseEnter={() => onRowHover && onRowHover(row)}
                     className={cn(
                       onRowClick ? 'cursor-pointer' : '',
-                      selectedRowId === (row.original as any).id ? 'bg-accent text-accent-foreground' : '',
-                      attentionRowIds.has((row.original as any).id) ? 'bg-destructive/20 hover:bg-destructive/30' : ''
+                      selectedRowId === (row.original as { id?: string }).id ? 'bg-accent text-accent-foreground' : '',
+                      attentionRowIds.has((row.original as { id?: string }).id || '') ? 'bg-destructive/20 hover:bg-destructive/30' : ''
                     )}
                   >
                     {row.getVisibleCells().map((cell) => (

@@ -2,10 +2,13 @@
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Landmark, GanttChartSquare, FolderGit2, CheckCircle, List, FileText, ShieldHalf, AlertTriangle } from "lucide-react";
+import { Landmark, GanttChartSquare, FolderGit2, CheckCircle, List, FileText, ShieldHalf, AlertTriangle, Flame } from "lucide-react";
 import { MapComponent } from "@/components/map";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 import { useCollection, useMemoFirebase } from "@/firebase";
-import { collection, query, orderBy, limit, getCountFromServer } from "firebase/firestore";
+import { collection, query, orderBy, limit, getCountFromServer, where } from "firebase/firestore";
 import type { SectorObject, CriminalCase } from "@/lib/types";
 import { useMemo, useEffect, useState, useCallback } from "react";
 import { useFirebase } from "@/firebase/provider";
@@ -30,6 +33,14 @@ function AdminDashboard() {
   const { firestore } = useFirebase();
   const { user } = useUser();
   const [selectedItem, setSelectedItem] = useState<any | null>(null);
+  const [hotspotTimeRange, setHotspotTimeRange] = useState<number>(24); // default 24 hours
+  const [showKml, setShowKml] = useState<boolean>(true);
+  const [highConfidenceOnly, setHighConfidenceOnly] = useState<boolean>(true);
+
+  const NASA_KMZ_URLS = useMemo(() => [
+    "https://firebasestorage.googleapis.com/v0/b/studio-7050084680-2c4aa.firebasestorage.app/o/FirespotArea_MODIS_C61_SouthEast_Asia_48h.kmz?alt=media",
+    "https://firebasestorage.googleapis.com/v0/b/studio-7050084680-2c4aa.firebasestorage.app/o/data%20hotspot%20(05082026_040739).kmz?alt=media"
+  ], []);
 
   const [serverStats, setServerStats] = useState({
     totalMinings: 0,
@@ -87,10 +98,21 @@ function AdminDashboard() {
     return query(collection(firestore, 'criminal_cases'), orderBy('createdAt', 'desc'), limit(100));
   }, [firestore]);
 
+  const hotspotsQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    const baseCol = collection(firestore, 'hotspots_nasa');
+    if (hotspotTimeRange > 0) {
+      const timeAgo = new Date(Date.now() - hotspotTimeRange * 60 * 60 * 1000);
+      return query(baseCol, where('createdAt', '>=', timeAgo), orderBy('createdAt', 'desc'), limit(500));
+    }
+    return query(baseCol, orderBy('createdAt', 'desc'), limit(200));
+  }, [firestore, hotspotTimeRange]);
+
   const { data: minings, isLoading: isLoadingMinings } = useCollection<SectorObject>(miningQuery);
   const { data: plantations, isLoading: isLoadingPlantations } = useCollection<SectorObject>(plantationQuery);
   const { data: others, isLoading: isLoadingOthers } = useCollection<SectorObject>(lainnyaQuery);
   const { data: criminalCases, isLoading: isLoadingCases } = useCollection<CriminalCase>(criminalCasesQuery);
+  const { data: hotspots, isLoading: isLoadingHotspots } = useCollection<any>(hotspotsQuery);
   
   const stats = useMemo(() => {
     const totalMinings = serverStats.totalMinings || (minings?.length ?? 0);
@@ -130,8 +152,32 @@ function AdminDashboard() {
     const plantationData = (plantations || []).map(item => ({ ...item, itemType: 'Perkebunan' }));
     const lainnyaData = (others || []).map(item => ({ ...item, itemType: 'Lainnya' }));
     const caseData = (criminalCases || []).map(item => ({ ...item, itemType: 'Perkara', name: item.nomor_laporan }));
-    return [...miningData, ...plantationData, ...lainnyaData, ...caseData];
-  }, [minings, plantations, others, criminalCases]);
+    const hotspotData = (hotspots || []).map(item => ({ ...item, itemType: 'Hotspot NASA' }));
+    return [...miningData, ...plantationData, ...lainnyaData, ...caseData, ...hotspotData];
+  }, [minings, plantations, others, criminalCases, hotspots]);
+
+  const mapMarkers = useMemo(() => {
+    let filteredHotspots = hotspots || [];
+    if (highConfidenceOnly) {
+      filteredHotspots = filteredHotspots.filter(h => {
+         const confidence = String(h.confidence || '').toLowerCase();
+         return confidence.includes('h') || confidence.includes('high');
+      });
+    }
+
+    return (minings || [])
+      .concat(plantations || [])
+      .concat(others || [])
+      .concat(filteredHotspots)
+      .map(d => ({
+        lat: d.latitude,
+        lng: d.longitude,
+        id: d.id,
+        name: d.name,
+        subType: d.subType,
+        location: d.location,
+      }));
+  }, [minings, plantations, others, hotspots]);
   
   const recentActivityData = useMemo(() => {
     return combinedData
@@ -139,6 +185,7 @@ function AdminDashboard() {
             id: item.id,
             name: item.name,
             itemType: item.itemType,
+            location: item.location,
             date: item.createdAt,
             status_perkara: (item as CriminalCase).status_perkara,
         }))
@@ -152,7 +199,7 @@ function AdminDashboard() {
 
   const [mobileTab, setMobileTab] = useState<'map' | 'activity' | 'detail'>('map');
 
-  const isLoading = isLoadingMinings || isLoadingPlantations || isLoadingOthers || isLoadingCases;
+  const isLoading = isLoadingMinings || isLoadingPlantations || isLoadingOthers || isLoadingCases || isLoadingHotspots;
 
   const handleItemClick = useCallback((itemId: string | null) => {
     setSelectedItem((prevSelectedItem: any) => {
@@ -244,6 +291,32 @@ function AdminDashboard() {
   
     return <Badge variant={variant} className={cn("whitespace-nowrap text-xs", statusColor)}>{status}</Badge>;
   };
+
+  const MapControls = () => (
+    <div className="absolute top-2 right-14 z-10 flex flex-wrap justify-end gap-2 pointer-events-auto">
+      <div className="bg-background/80 backdrop-blur-sm rounded-md shadow-sm border px-2 flex items-center gap-2 h-9">
+        <Label htmlFor="high-conf-toggle" className="text-[11px] cursor-pointer text-muted-foreground font-semibold uppercase tracking-wider">Hanya Tingkat Tinggi</Label>
+        <Switch checked={highConfidenceOnly} onCheckedChange={setHighConfidenceOnly} id="high-conf-toggle" className="scale-75 data-[state=checked]:bg-red-500" />
+      </div>
+      <div className="bg-background/80 backdrop-blur-sm rounded-md shadow-sm border px-2 flex items-center gap-2 h-9">
+        <Label htmlFor="kmz-toggle" className="text-[11px] cursor-pointer text-muted-foreground font-semibold uppercase tracking-wider">Data KMZ</Label>
+        <Switch checked={showKml} onCheckedChange={setShowKml} id="kmz-toggle" className="scale-75 data-[state=checked]:bg-orange-500" />
+      </div>
+      <div className="bg-background/80 backdrop-blur-sm rounded-md shadow-sm border">
+        <Select value={hotspotTimeRange.toString()} onValueChange={(v) => setHotspotTimeRange(Number(v))}>
+          <SelectTrigger className="w-[140px] h-9 text-xs">
+            <SelectValue placeholder="Waktu Hotspot" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="12">12 Jam Terakhir</SelectItem>
+            <SelectItem value="24">24 Jam Terakhir</SelectItem>
+            <SelectItem value="48">48 Jam Terakhir</SelectItem>
+            <SelectItem value="0">Semua Waktu</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+    </div>
+  );
 
   return (
     <div className="flex flex-col h-full space-y-4 p-4 md:p-6">
@@ -416,7 +489,7 @@ function AdminDashboard() {
                 ) : (
                     <div className="space-y-1 p-2">
                         {recentActivityData.map(item => {
-                            const Icon = item.itemType === 'Pertambangan' ? Landmark : item.itemType === 'Perkebunan' ? GanttChartSquare : item.itemType === 'Lainnya' ? FolderGit2 : ShieldHalf;
+                            const Icon = item.itemType === 'Pertambangan' ? Landmark : item.itemType === 'Perkebunan' ? GanttChartSquare : item.itemType === 'Lainnya' ? FolderGit2 : item.itemType === 'Hotspot NASA' ? Flame : ShieldHalf;
                             const date = item.date ? (typeof (item.date as any).toDate === 'function' ? (item.date as any).toDate() : new Date((item.date as any).seconds ? (item.date as any).seconds * 1000 : item.date as any)) : undefined;
                             const isSelected = selectedItem?.id === item.id;
                             return (
@@ -431,6 +504,11 @@ function AdminDashboard() {
                                         <p className={cn("text-xs", isSelected ? "text-accent-foreground/80" : "text-muted-foreground")}>
                                             {item.itemType} &middot; {date ? formatDistanceToNow(date, { addSuffix: true, locale: id }) : 'Baru saja'}
                                         </p>
+                                        {item.location && (
+                                            <p className={cn("text-[11px] truncate mt-0.5", isSelected ? "text-accent-foreground/70" : "text-muted-foreground/70")}>
+                                                {item.location}
+                                            </p>
+                                        )}
                                     </div>
                                     {item.itemType === 'Perkara' && (
                                         <div className="ml-2">
@@ -445,18 +523,14 @@ function AdminDashboard() {
             </ScrollArea>
           </CardContent>
         </Card>
-        <div className="lg:col-span-2">
+        <div className="lg:col-span-2 relative">
+            <MapControls />
             <MapComponent 
-              markers={(minings || []).concat(plantations || []).concat(others || []).map(d => ({
-                  lat: d.latitude,
-                  lng: d.longitude,
-                  id: d.id,
-                  name: d.name,
-                  subType: d.subType,
-                  location: d.location,
-              }))}
+              markers={mapMarkers}
               selectedMarkerId={selectedItem?.id}
               onMarkerClick={handleItemClick}
+              kmlUrls={NASA_KMZ_URLS}
+              showKml={showKml}
               center={selectedItem?.latitude && selectedItem?.longitude ? { lat: selectedItem.latitude, lng: selectedItem.longitude } : undefined}
               zoom={selectedItem ? 14 : undefined}
             />
@@ -471,18 +545,14 @@ function AdminDashboard() {
       {/* Mobile Active Tab View (Hidden on Desktop) */}
       <div className="lg:hidden flex-1 flex flex-col min-h-[50vh] overflow-hidden">
         {mobileTab === 'map' && (
-          <div className="h-[55vh] rounded-lg overflow-hidden border">
+          <div className="h-[55vh] rounded-lg overflow-hidden border relative">
+            <MapControls />
             <MapComponent 
-              markers={(minings || []).concat(plantations || []).concat(others || []).map(d => ({
-                  lat: d.latitude,
-                  lng: d.longitude,
-                  id: d.id,
-                  name: d.name,
-                  subType: d.subType,
-                  location: d.location,
-              }))}
+              markers={mapMarkers}
               selectedMarkerId={selectedItem?.id}
               onMarkerClick={handleItemClick}
+              kmlUrls={NASA_KMZ_URLS}
+              showKml={showKml}
               center={selectedItem?.latitude && selectedItem?.longitude ? { lat: selectedItem.latitude, lng: selectedItem.longitude } : undefined}
               zoom={selectedItem ? 14 : undefined}
             />
@@ -505,7 +575,7 @@ function AdminDashboard() {
                   ) : (
                       <div className="space-y-1 p-2">
                           {recentActivityData.map(item => {
-                              const Icon = item.itemType === 'Pertambangan' ? Landmark : item.itemType === 'Perkebunan' ? GanttChartSquare : item.itemType === 'Lainnya' ? FolderGit2 : ShieldHalf;
+                              const Icon = item.itemType === 'Pertambangan' ? Landmark : item.itemType === 'Perkebunan' ? GanttChartSquare : item.itemType === 'Lainnya' ? FolderGit2 : item.itemType === 'Hotspot NASA' ? Flame : ShieldHalf;
                               const date = item.date ? (typeof (item.date as any).toDate === 'function' ? (item.date as any).toDate() : new Date((item.date as any).seconds ? (item.date as any).seconds * 1000 : item.date as any)) : undefined;
                               const isSelected = selectedItem?.id === item.id;
                               return (
@@ -520,6 +590,11 @@ function AdminDashboard() {
                                           <p className={cn("text-[10px]", isSelected ? "text-accent-foreground/80" : "text-muted-foreground")}>
                                               {item.itemType} &middot; {date ? formatDistanceToNow(date, { addSuffix: true, locale: id }) : 'Baru saja'}
                                           </p>
+                                          {item.location && (
+                                              <p className={cn("text-[9px] truncate mt-0.5", isSelected ? "text-accent-foreground/70" : "text-muted-foreground/70")}>
+                                                  {item.location}
+                                              </p>
+                                          )}
                                       </div>
                                       {item.itemType === 'Perkara' && (
                                           <div className="ml-2">

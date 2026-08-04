@@ -52,6 +52,11 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    match /hotspots_nasa/{document=**} {
+      allow read: if request.auth != null;
+      allow write: if false; // Only backend can write
+    }
+
     match /{collection}/{document=**} {
       function isMasterData() {
         return collection == 'minings' || collection == 'plantations' || collection == 'others';

@@ -98,7 +98,7 @@ export default function NewUserPage() {
         form.resetField('subRole');
         form.resetField('unit');
         form.resetField('satuan', { defaultValue: '' });
-    }, [watchedRole, form.resetField]);
+    }, [watchedRole, form]);
   
     async function onSubmit(data: UserFormValues) {
         setIsSubmitting(true);
