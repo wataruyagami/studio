@@ -57,14 +57,19 @@ service cloud.firestore {
       allow write: if false; // Only backend can write
     }
 
+    match /users/{userId} {
+      allow read: if request.auth != null && (request.auth.uid == userId || isAdmin());
+      allow create, update, delete: if isAdmin();
+    }
+
     match /{collection}/{document=**} {
       function isMasterData() {
         return collection == 'minings' || collection == 'plantations' || collection == 'others';
       }
       
-      allow read: if !isMasterData() && collection != 'criminal_cases';
-      allow create, update: if request.auth != null && !isMasterData() && collection != 'criminal_cases';
-      allow delete: if isAdmin() && !isMasterData() && collection != 'criminal_cases';
+      allow read: if !isMasterData() && collection != 'criminal_cases' && collection != 'users';
+      allow create, update: if request.auth != null && !isMasterData() && collection != 'criminal_cases' && collection != 'users';
+      allow delete: if isAdmin() && !isMasterData() && collection != 'criminal_cases' && collection != 'users';
     }
   }
 }

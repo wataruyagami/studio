@@ -25,7 +25,7 @@ export function KmlLayer({ url, visible = true }: KmlLayerProps) {
     return () => {
       layer.setMap(null);
     };
-  }, [map, maps, url]);
+  }, [map, maps, url, visible]);
 
   useEffect(() => {
     if (kmlLayer) {

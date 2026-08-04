@@ -174,10 +174,10 @@ function AdminDashboard() {
         lng: d.longitude,
         id: d.id,
         name: d.name,
-        subType: d.subType,
+        subType: d.subType || ((d as any).confidence ? `Confidence: ${(d as any).confidence}` : ""),
         location: d.location,
       }));
-  }, [minings, plantations, others, hotspots]);
+  }, [minings, plantations, others, hotspots, highConfidenceOnly]);
   
   const recentActivityData = useMemo(() => {
     return combinedData

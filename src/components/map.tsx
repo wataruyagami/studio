@@ -1,9 +1,8 @@
-
 'use client';
 
 import { GOOGLE_MAPS_API_KEY } from '@/firebase/config';
 
-import React, {useEffect, useMemo, useState} from 'react';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import {
   APIProvider,
   Map,
@@ -11,7 +10,9 @@ import {
   useMap,
   InfoWindow,
   useMapsLibrary,
+  ControlPosition,
 } from '@vis.gl/react-google-maps';
+import { MarkerClusterer } from '@googlemaps/markerclusterer';
 import {Card, CardContent} from './ui/card';
 import {
   MapIcon,
@@ -147,27 +148,87 @@ function MapControl({
   return null;
 }
 
+const ClusteredHotspotMarkers = ({ 
+  markers, 
+  selectedMarkerId, 
+  onMarkerClick 
+}: { 
+  markers: MarkerData[]; 
+  selectedMarkerId?: string | null; 
+  onMarkerClick?: (id: string) => void;
+}) => {
+  const map = useMap();
+  const [clusterer, setClusterer] = useState<MarkerClusterer | null>(null);
+
+  useEffect(() => {
+    if (!map) return;
+    const newClusterer = new MarkerClusterer({ map });
+    setClusterer(newClusterer);
+    return () => {
+      newClusterer.clearMarkers();
+    };
+  }, [map]);
+
+  const [markerElements, setMarkerElements] = useState<{[key: string]: google.maps.marker.AdvancedMarkerElement}>({});
+
+  useEffect(() => {
+    if (!clusterer) return;
+    clusterer.clearMarkers();
+    clusterer.addMarkers(Object.values(markerElements));
+  }, [clusterer, markerElements]);
+
+  const setMarkerRef = useCallback((marker: google.maps.marker.AdvancedMarkerElement | null, key: string) => {
+    setMarkerElements(prev => {
+      if (marker && prev[key] !== marker) {
+        return { ...prev, [key]: marker };
+      }
+      if (!marker && prev[key]) {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      }
+      return prev;
+    });
+  }, []);
+
+  return (
+    <>
+      {markers.map(marker => (
+        <AdvancedMarker
+          key={marker.id}
+          position={{lat: marker.lat!, lng: marker.lng!}}
+          clickable={true}
+          onClick={() => onMarkerClick && onMarkerClick(marker.id)}
+          ref={m => setMarkerRef(m, marker.id)}
+        >
+          <CustomMarkerIcon subType={marker.subType} isSelected={selectedMarkerId === marker.id} />
+        </AdvancedMarker>
+      ))}
+    </>
+  );
+};
+
 const CustomMarkerIcon = ({ subType, isSelected }: { subType: string, isSelected: boolean }) => {
     const getIconForSubType = () => {
       // Pertambangan
-      if (subType.toLowerCase().includes('jetty')) return <Ship className="h-5 w-5" />;
-      if (subType.toLowerCase().includes('pit')) return <Truck className="h-5 w-5" />;
-      if (subType.toLowerCase().includes('workshop')) return <Wrench className="h-5 w-5" />;
-      if (subType.toLowerCase().includes('spbu')) return <Fuel className="h-5 w-5" />;
-      if (subType.toLowerCase().includes('stockpile')) return <Warehouse className="h-5 w-5" />;
-      if (subType.toLowerCase().includes('pangkalan')) return <Building className="h-5 w-5" />;
+      if ((subType || "").toLowerCase().includes('jetty')) return <Ship className="h-5 w-5" />;
+      if ((subType || "").toLowerCase().includes('pit')) return <Truck className="h-5 w-5" />;
+      if ((subType || "").toLowerCase().includes('workshop')) return <Wrench className="h-5 w-5" />;
+      if ((subType || "").toLowerCase().includes('spbu')) return <Fuel className="h-5 w-5" />;
+      if ((subType || "").toLowerCase().includes('stockpile')) return <Warehouse className="h-5 w-5" />;
+      if ((subType || "").toLowerCase().includes('pangkalan')) return <Building className="h-5 w-5" />;
       // Perkebunan
-      if (subType.toLowerCase().includes('pks')) return <Factory className="h-5 w-5" />;
-      if (subType.toLowerCase().includes('lahan')) return <TreePine className="h-5 w-5" />;
+      if ((subType || "").toLowerCase().includes('pks')) return <Factory className="h-5 w-5" />;
+      if ((subType || "").toLowerCase().includes('lahan')) return <TreePine className="h-5 w-5" />;
       // Lainnya
-      if (subType.toLowerCase().includes('pabrik')) return <Factory className="h-5 w-5" />;
-      if (subType.toLowerCase().includes('gudang')) return <Warehouse className="h-5 w-5" />;
-      if (subType.toLowerCase().includes('kantor')) return <Building className="h-5 w-5" />;
+      if ((subType || "").toLowerCase().includes('pabrik')) return <Factory className="h-5 w-5" />;
+      if ((subType || "").toLowerCase().includes('gudang')) return <Warehouse className="h-5 w-5" />;
+      if ((subType || "").toLowerCase().includes('kantor')) return <Building className="h-5 w-5" />;
       
       // Hotspots
-      if (subType.toLowerCase().includes('confidence')) {
-        const isHigh = subType.toLowerCase().includes('high') || subType.toLowerCase().includes(': h');
-        return <Flame className={cn("h-5 w-5", isHigh ? "text-red-500 animate-pulse" : "text-orange-500")} />;
+      if ((subType || "").toLowerCase().includes('confidence')) {
+        const isHigh = (subType || "").toLowerCase().includes('high') || (subType || "").toLowerCase().includes(': h');
+        return <Flame className={cn("h-3.5 w-3.5", isHigh ? "text-red-500 animate-pulse" : "text-orange-500")} />;
       }
       
       return <GanttChartSquare className="h-5 w-5" />; // Default
@@ -176,11 +237,11 @@ const CustomMarkerIcon = ({ subType, isSelected }: { subType: string, isSelected
     return (
       <div className={cn(
         "flex items-center justify-center rounded-full border-2 transition-all duration-300",
-        subType.toLowerCase().includes('confidence') 
+        (subType || "").toLowerCase().includes('confidence') 
           ? (
-              (subType.toLowerCase().includes('high') || subType.toLowerCase().includes(': h'))
-                ? (isSelected ? 'w-10 h-10 bg-red-100 text-red-600 border-red-500 shadow-lg z-50' : 'w-8 h-8 bg-red-50 border-red-300 shadow-md hover:scale-110')
-                : (isSelected ? 'w-10 h-10 bg-orange-100 text-orange-600 border-orange-500 shadow-lg z-50' : 'w-8 h-8 bg-background border-orange-200 shadow-sm hover:scale-110')
+              ((subType || "").toLowerCase().includes('high') || (subType || "").toLowerCase().includes(': h'))
+                ? (isSelected ? 'w-8 h-8 bg-red-100 text-red-600 border-red-500 shadow-lg z-50' : 'w-6 h-6 bg-red-50 border-red-300 shadow-md hover:scale-110')
+                : (isSelected ? 'w-8 h-8 bg-orange-100 text-orange-600 border-orange-500 shadow-lg z-50' : 'w-6 h-6 bg-background border-orange-200 shadow-sm hover:scale-110')
             )
           : (isSelected 
             ? 'w-10 h-10 bg-accent text-accent-foreground border-accent-foreground z-50' 
@@ -233,12 +294,12 @@ export function MapComponent({
   const { toast } = useToast();
 
   const validMarkers = useMemo(
-    () => markers.filter(m => m.lat != null && m.lng != null),
+    () => markers.filter((m: MarkerData) => m.lat != null && m.lng != null),
     [markers]
   );
 
   const hotspotsData = useMemo(() => {
-    return validMarkers.filter(m => m.subType.toLowerCase().includes('confidence'));
+    return validMarkers.filter((m: MarkerData) => (m.subType || "").toLowerCase().includes('confidence'));
   }, [validMarkers]);
 
   const handleGetDirections = (lat: number, lng: number) => {
@@ -291,9 +352,35 @@ export function MapComponent({
   const currentCenter = center || KUTAI_KARTANEGARA_CENTER;
   const currentZoom = zoom || 8;
 
+  const hotspotMarkers = validMarkers.filter(m => (m.subType || "").toLowerCase().includes('confidence'));
+  const regularMarkers = validMarkers.filter(m => !(m.subType || "").toLowerCase().includes('confidence'));
+
   return (
     <Card className="h-full relative">
       <APIProvider apiKey={apiKey}>
+        <style dangerouslySetInnerHTML={{__html: `
+          .gm-style .gm-style-iw-c {
+            background-color: #0f172a !important; /* slate-900 */
+            border-radius: 0.75rem !important;
+            color: #f8fafc !important; /* slate-50 */
+          }
+          .gm-style .gm-style-iw-tc::after {
+            background: #0f172a !important;
+          }
+          .gm-style-iw-d {
+            overflow: auto !important;
+          }
+          /* Invert the close button (X) to be visible on black */
+          .gm-style .gm-ui-hover-effect {
+            filter: invert(1);
+            top: 4px !important;
+            right: 4px !important;
+          }
+          /* Fix any tables inside KMZ popup */
+          .gm-style-iw-d table {
+            color: #f8fafc !important;
+          }
+        `}} />
         <Map
           defaultCenter={KUTAI_KARTANEGARA_CENTER}
           defaultZoom={8}
@@ -311,7 +398,13 @@ export function MapComponent({
             <KmlLayer key={url + i} url={url} visible={showKml} />
           ))}
 
-          {validMarkers.map(marker => (
+          <ClusteredHotspotMarkers 
+            markers={hotspotMarkers} 
+            selectedMarkerId={selectedMarkerId} 
+            onMarkerClick={onMarkerClick} 
+          />
+
+          {regularMarkers.map((marker: MarkerData) => (
             <AdvancedMarker
               key={marker.id}
               position={{lat: marker.lat!, lng: marker.lng!}}
@@ -330,14 +423,14 @@ export function MapComponent({
                 onMarkerClick && onMarkerClick(selectedMarker.id)
               }
             >
-              <div className="p-2 bg-white rounded-lg shadow-lg text-slate-900 w-60">
-                <h4 className="font-semibold text-sm truncate text-slate-900">{selectedMarker.name}</h4>
-                <p className="text-xs text-slate-600 font-medium">{selectedMarker.subType}</p>
-                {selectedMarker.location && <p className="text-xs text-slate-500 mt-1 font-medium">{selectedMarker.location}</p>}
+              <div className="p-3 w-60">
+                <h4 className="font-semibold text-sm truncate text-slate-50">{selectedMarker.name}</h4>
+                <p className="text-xs text-slate-300 font-medium">{selectedMarker.subType}</p>
+                {selectedMarker.location && <p className="text-xs text-slate-400 mt-1 font-medium">{selectedMarker.location}</p>}
                 <Button 
                     variant="outline" 
                     size="sm" 
-                    className="w-full mt-3 h-8 border-slate-300 text-slate-700 hover:bg-slate-100"
+                    className="w-full mt-4 h-8 border-slate-600 bg-slate-800 text-slate-100 hover:bg-slate-700 hover:text-white"
                     onClick={() => handleGetDirections(selectedMarker.lat!, selectedMarker.lng!)}
                 >
                     <Navigation className="mr-2 h-3 w-3"/>

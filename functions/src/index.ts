@@ -12,8 +12,14 @@ const db = admin.firestore();
 // API Key NASA FIRMS
 const NASA_FIRMS_API_KEY = '26222161c7f9afa5917b34f92e2ffd4f';
 const DAYS = 1;
-// Endpoint for VIIRS SNPP NRT for Indonesia
-const NASA_ENDPOINT = `https://firms.modaps.eosdis.nasa.gov/api/country/csv/${NASA_FIRMS_API_KEY}/VIIRS_SNPP_NRT/IDN/${DAYS}`;
+
+const SATELLITE_SOURCES = [
+    'MODIS_NRT',
+    'VIIRS_SNPP_NRT',
+    'VIIRS_NOAA20_NRT',
+    'VIIRS_NOAA21_NRT'
+];
+
 const GOOGLE_MAPS_API_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
 
 async function reverseGeocode(lat: number, lng: number): Promise<string> {
@@ -48,24 +54,32 @@ export const fetchNasaHotspots = functions.scheduler.onSchedule(
     { schedule: '0 */3 * * *', timeoutSeconds: 300 }, 
     async (event) => {
     try {
-        console.log('Mulai mengambil data hotspot dari NASA FIRMS API...');
+        console.log('Mulai mengambil data hotspot dari semua satelit NASA FIRMS...');
         
-        // 1. Fetch CSV data
-        const response = await axios.get(NASA_ENDPOINT);
-        const csvData = response.data;
-        
-        if (!csvData) {
-            console.log('Tidak ada data yang dikembalikan dari NASA.');
-            return;
+        let allRecords: any[] = [];
+
+        // 1. Fetch CSV data from all sources
+        for (const source of SATELLITE_SOURCES) {
+            try {
+                console.log(`Mengambil data dari ${source}...`);
+                const endpoint = `https://firms.modaps.eosdis.nasa.gov/api/country/csv/${NASA_FIRMS_API_KEY}/${source}/IDN/${DAYS}`;
+                const response = await axios.get(endpoint);
+                const csvData = response.data;
+                
+                if (csvData) {
+                    const records = parse(csvData, {
+                        columns: true,
+                        skip_empty_lines: true
+                    });
+                    allRecords = allRecords.concat(records);
+                    console.log(`Berhasil mengambil ${records.length} titik panas dari ${source}.`);
+                }
+            } catch (err: any) {
+                console.error(`Gagal mengambil data dari ${source}:`, err.message);
+            }
         }
 
-        // 2. Parse CSV
-        const records = parse(csvData, {
-            columns: true,
-            skip_empty_lines: true
-        });
-
-        console.log(`Berhasil mengambil ${records.length} titik panas dari seluruh Indonesia.`);
+        console.log(`Total titik panas terkumpul dari seluruh Indonesia: ${allRecords.length}`);
 
         // 3. Filter data for Kalimantan Timur / Kutai Kartanegara area (approximate Bounding Box)
         // Kukar/Kaltim approx bounds: Lat: -1.8 to 1.5, Lng: 115.0 to 118.0
@@ -74,7 +88,7 @@ export const fetchNasaHotspots = functions.scheduler.onSchedule(
         const MIN_LNG = 114.0;
         const MAX_LNG = 119.0;
 
-        const filteredRecords = records.filter((record: any) => {
+        const filteredRecords = allRecords.filter((record: any) => {
             const lat = parseFloat(record.latitude);
             const lng = parseFloat(record.longitude);
             return lat >= MIN_LAT && lat <= MAX_LAT && lng >= MIN_LNG && lng <= MAX_LNG;
