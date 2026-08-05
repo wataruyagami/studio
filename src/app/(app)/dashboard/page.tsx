@@ -38,8 +38,7 @@ function AdminDashboard() {
   const [highConfidenceOnly, setHighConfidenceOnly] = useState<boolean>(true);
 
   const NASA_KMZ_URLS = useMemo(() => [
-    "https://firebasestorage.googleapis.com/v0/b/studio-7050084680-2c4aa.firebasestorage.app/o/FirespotArea_MODIS_C61_SouthEast_Asia_48h.kmz?alt=media",
-    "https://firebasestorage.googleapis.com/v0/b/studio-7050084680-2c4aa.firebasestorage.app/o/data%20hotspot%20(05082026_040739).kmz?alt=media"
+    "https://firebasestorage.googleapis.com/v0/b/studio-7050084680-2c4aa.firebasestorage.app/o/data%20hotspot%20(05082026_043126).kmz?alt=media"
   ], []);
 
   const [serverStats, setServerStats] = useState({
@@ -98,21 +97,46 @@ function AdminDashboard() {
     return query(collection(firestore, 'criminal_cases'), orderBy('createdAt', 'desc'), limit(100));
   }, [firestore]);
 
-  const hotspotsQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    const baseCol = collection(firestore, 'hotspots_nasa');
-    if (hotspotTimeRange > 0) {
-      const timeAgo = new Date(Date.now() - hotspotTimeRange * 60 * 60 * 1000);
-      return query(baseCol, where('createdAt', '>=', timeAgo), orderBy('createdAt', 'desc'), limit(500));
+  const [hotspots, setHotspots] = useState<any[]>([]);
+  const [isLoadingHotspots, setIsLoadingHotspots] = useState(true);
+
+  // Fetch hotspots directly from NRT API instead of Firestore
+  useEffect(() => {
+    let isMounted = true;
+    async function fetchLiveHotspots() {
+      setIsLoadingHotspots(true);
+      try {
+        // We fetch up to 2 days of data to cover 48 hours
+        const res = await fetch('/api/hotspots?days=2');
+        if (res.ok) {
+          const data = await res.json();
+          if (isMounted) {
+            setHotspots(data.hotspots || []);
+          }
+        }
+      } catch (err) {
+        console.error("Failed to fetch live hotspots:", err);
+      } finally {
+        if (isMounted) {
+          setIsLoadingHotspots(false);
+        }
+      }
     }
-    return query(baseCol, orderBy('createdAt', 'desc'), limit(200));
-  }, [firestore, hotspotTimeRange]);
+    fetchLiveHotspots();
+    return () => { isMounted = false; };
+  }, []); // Run once on mount. A refresh button could re-trigger this.
+  
+  // Filter hotspots based on the selected time range
+  const filteredHotspotsByTime = useMemo(() => {
+    if (hotspotTimeRange === 0) return hotspots; // All time (well, max 2 days for API)
+    const timeAgo = new Date(Date.now() - hotspotTimeRange * 60 * 60 * 1000);
+    return hotspots.filter(h => new Date(h.createdAt) >= timeAgo);
+  }, [hotspots, hotspotTimeRange]);
 
   const { data: minings, isLoading: isLoadingMinings } = useCollection<SectorObject>(miningQuery);
   const { data: plantations, isLoading: isLoadingPlantations } = useCollection<SectorObject>(plantationQuery);
   const { data: others, isLoading: isLoadingOthers } = useCollection<SectorObject>(lainnyaQuery);
   const { data: criminalCases, isLoading: isLoadingCases } = useCollection<CriminalCase>(criminalCasesQuery);
-  const { data: hotspots, isLoading: isLoadingHotspots } = useCollection<any>(hotspotsQuery);
   
   const stats = useMemo(() => {
     const totalMinings = serverStats.totalMinings || (minings?.length ?? 0);
@@ -152,12 +176,12 @@ function AdminDashboard() {
     const plantationData = (plantations || []).map(item => ({ ...item, itemType: 'Perkebunan' }));
     const lainnyaData = (others || []).map(item => ({ ...item, itemType: 'Lainnya' }));
     const caseData = (criminalCases || []).map(item => ({ ...item, itemType: 'Perkara', name: item.nomor_laporan }));
-    const hotspotData = (hotspots || []).map(item => ({ ...item, itemType: 'Hotspot NASA' }));
+    const hotspotData = (filteredHotspotsByTime || []).map(item => ({ ...item, itemType: 'Hotspot NASA' }));
     return [...miningData, ...plantationData, ...lainnyaData, ...caseData, ...hotspotData];
-  }, [minings, plantations, others, criminalCases, hotspots]);
+  }, [minings, plantations, others, criminalCases, filteredHotspotsByTime]);
 
   const mapMarkers = useMemo(() => {
-    let filteredHotspots = hotspots || [];
+    let filteredHotspots = filteredHotspotsByTime || [];
     if (highConfidenceOnly) {
       filteredHotspots = filteredHotspots.filter(h => {
          const confidence = String(h.confidence || '').toLowerCase();

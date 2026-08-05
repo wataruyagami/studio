@@ -11,7 +11,7 @@ const db = admin.firestore();
 
 // API Key NASA FIRMS
 const NASA_FIRMS_API_KEY = '26222161c7f9afa5917b34f92e2ffd4f';
-const DAYS = 1;
+const DAYS = 2; // Mengambil data 48 jam terakhir
 
 const SATELLITE_SOURCES = [
     'MODIS_NRT',
@@ -58,11 +58,13 @@ export const fetchNasaHotspots = functions.scheduler.onSchedule(
         
         let allRecords: any[] = [];
 
-        // 1. Fetch CSV data from all sources
+        // 1. Fetch CSV data from all sources using Bounding Box for Kaltim
+        const BBOX = '114,-2,119,2'; // Kalimantan Timur BBOX
+
         for (const source of SATELLITE_SOURCES) {
             try {
-                console.log(`Mengambil data dari ${source}...`);
-                const endpoint = `https://firms.modaps.eosdis.nasa.gov/api/country/csv/${NASA_FIRMS_API_KEY}/${source}/IDN/${DAYS}`;
+                console.log(`Mengambil data dari ${source} dengan BBOX ${BBOX}...`);
+                const endpoint = `https://firms.modaps.eosdis.nasa.gov/api/area/csv/${NASA_FIRMS_API_KEY}/${source}/${BBOX}/${DAYS}`;
                 const response = await axios.get(endpoint);
                 const csvData = response.data;
                 
@@ -81,22 +83,14 @@ export const fetchNasaHotspots = functions.scheduler.onSchedule(
 
         console.log(`Total titik panas terkumpul dari seluruh Indonesia: ${allRecords.length}`);
 
-        // 3. Filter data for Kalimantan Timur / Kutai Kartanegara area (approximate Bounding Box)
-        // Kukar/Kaltim approx bounds: Lat: -1.8 to 1.5, Lng: 115.0 to 118.0
-        const MIN_LAT = -2.0;
-        const MAX_LAT = 2.0;
-        const MIN_LNG = 114.0;
-        const MAX_LNG = 119.0;
+        // 3. (Opsional) Filter dihapus karena pengguna meminta seluruh Indonesia.
+        // Jika data terlalu besar (misal > 10.000 titik), Firestore batch write bisa memakan waktu lama.
+        const filteredRecords = allRecords;
 
-        const filteredRecords = allRecords.filter((record: any) => {
-            const lat = parseFloat(record.latitude);
-            const lng = parseFloat(record.longitude);
-            return lat >= MIN_LAT && lat <= MAX_LAT && lng >= MIN_LNG && lng <= MAX_LNG;
-        });
-
-        console.log(`Terdapat ${filteredRecords.length} titik panas di area Kaltim/Kukar.`);
+        console.log(`Menyiapkan ${filteredRecords.length} titik panas untuk diunggah ke Firestore.`);
 
         if (filteredRecords.length === 0) {
+            console.log('Tidak ada data hotspot untuk diproses.');
             return;
         }
 
@@ -118,7 +112,9 @@ export const fetchNasaHotspots = functions.scheduler.onSchedule(
                 const acq_date = record.acq_date;
                 const acq_time = record.acq_time;
                 
+                // Kaltim BBOX cukup kecil, aman menggunakan Reverse Geocoding
                 const locationName = await reverseGeocode(lat, lng);
+                // const locationName = `Lat: ${lat.toFixed(4)}, Lng: ${lng.toFixed(4)}`;
                 
                 const docId = `${lat}_${lng}_${acq_date}_${acq_time}`.replace(/[\.\-]/g, '_');
                 const docRef = collectionRef.doc(docId);

@@ -51,6 +51,7 @@ type MapComponentProps = {
   zoom?: number;
   kmlUrls?: string[];
   showKml?: boolean;
+  showRealtime?: boolean;
 };
 
 const KUTAI_KARTANEGARA_CENTER = {lat: -0.444, lng: 116.992};
@@ -107,24 +108,66 @@ function GoToCurrentLocationButton() {
   );
 }
 
-function MapLegend() {
+function MapLegend({ 
+  showKml, 
+  showRealtime, 
+  realtimeCount = 0, 
+  highConfidenceCount = 0 
+}: { 
+  showKml?: boolean; 
+  showRealtime?: boolean; 
+  realtimeCount?: number; 
+  highConfidenceCount?: number;
+}) {
+  if (!showKml && !showRealtime) return null;
+
   return (
-    <div className="absolute bottom-8 left-2 z-10 bg-background/90 backdrop-blur-sm rounded-md shadow-md border p-2.5 max-w-[220px] pointer-events-auto">
-      <h4 className="text-[11px] font-semibold mb-2 flex items-center gap-1.5 uppercase tracking-wider text-muted-foreground"><Flame className="w-3.5 h-3.5 text-orange-500" /> Legenda Hotspot NASA</h4>
-      <div className="space-y-2">
-        <div className="flex items-start gap-2">
-           <div className="w-6 h-6 rounded-full bg-red-50 border-2 border-red-300 flex items-center justify-center flex-shrink-0 mt-0.5">
-             <Flame className="w-3.5 h-3.5 text-red-500 animate-pulse" />
-           </div>
-           <p className="text-[10px] leading-tight text-muted-foreground"><strong className="text-foreground">Tingkat Tinggi (h):</strong> Probabilitas sangat tinggi bahwa anomali suhu merupakan kebakaran aktual.</p>
+    <div className="absolute bottom-8 left-2 z-10 bg-background/90 backdrop-blur-sm rounded-md shadow-md border p-2.5 max-w-[280px] pointer-events-auto">
+      <h4 className="text-[11px] font-semibold mb-2 flex items-center gap-1.5 uppercase tracking-wider text-muted-foreground">
+        <Flame className="w-3.5 h-3.5 text-orange-500" /> Legenda Hotspot NASA
+      </h4>
+      
+      {showRealtime && (
+        <div className="mb-3 pb-2 border-b border-border/50">
+          <p className="text-[10px] text-muted-foreground font-medium mb-2">
+            Data Satelit Real-time (Total: {realtimeCount} titik)
+          </p>
+          <div className="space-y-2">
+            <div className="flex items-start gap-2">
+              <div className="w-6 h-6 rounded-full bg-red-50 border-red-300 border shadow-md flex items-center justify-center flex-shrink-0 mt-0.5">
+                <Flame className="w-3.5 h-3.5 text-red-500 animate-pulse" />
+              </div>
+              <p className="text-[10px] leading-tight text-muted-foreground">
+                <strong className="text-foreground">Tingkat Tinggi (h):</strong> {highConfidenceCount} titik dengan probabilitas sangat tinggi.
+              </p>
+            </div>
+            <div className="flex items-start gap-2">
+              <div className="w-6 h-6 rounded-full bg-background border-orange-200 border shadow-sm flex items-center justify-center flex-shrink-0 mt-0.5">
+                <Flame className="w-3.5 h-3.5 text-orange-500" />
+              </div>
+              <p className="text-[10px] leading-tight text-muted-foreground">
+                <strong className="text-foreground">Nominal / Rendah (n/l):</strong> {realtimeCount - highConfidenceCount} titik terdeteksi.
+              </p>
+            </div>
+          </div>
         </div>
-        <div className="flex items-start gap-2">
-           <div className="w-6 h-6 rounded-full bg-background border-2 border-orange-200 flex items-center justify-center flex-shrink-0 mt-0.5">
-             <Flame className="w-3.5 h-3.5 text-orange-500" />
-           </div>
-           <p className="text-[10px] leading-tight text-muted-foreground"><strong className="text-foreground">Nominal / Rendah (n/l):</strong> Titik panas terdeteksi, dengan rentang false-positive yang lebih besar.</p>
+      )}
+
+      {showKml && (
+        <div>
+          <p className="text-[10px] text-muted-foreground font-medium mb-1.5">
+            Data Historis (KMZ)
+          </p>
+          <div className="flex items-start gap-2">
+            <div className="w-6 h-6 rounded-md bg-orange-100/50 border border-orange-300 flex items-center justify-center flex-shrink-0 mt-0.5">
+              <MapIcon className="w-3.5 h-3.5 text-orange-600" />
+            </div>
+            <p className="text-[10px] leading-tight text-muted-foreground">
+              Menampilkan area deteksi kebakaran LANCE dari produk Anomali Termal MODIS.
+            </p>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
@@ -289,6 +332,7 @@ export function MapComponent({
   zoom,
   kmlUrls,
   showKml = true,
+  showRealtime = true,
 }: MapComponentProps) {
   const apiKey = GOOGLE_MAPS_API_KEY;
   const { toast } = useToast();
@@ -301,6 +345,10 @@ export function MapComponent({
   const hotspotsData = useMemo(() => {
     return validMarkers.filter((m: MarkerData) => (m.subType || "").toLowerCase().includes('confidence'));
   }, [validMarkers]);
+
+  const highConfidenceData = useMemo(() => {
+    return hotspotsData.filter((m: MarkerData) => (m.subType || "").toLowerCase().includes('high') || (m.subType || "").toLowerCase().includes(': h'));
+  }, [hotspotsData]);
 
   const handleGetDirections = (lat: number, lng: number) => {
     if (navigator.geolocation) {
@@ -440,7 +488,12 @@ export function MapComponent({
             </InfoWindow>
           )}
         </Map>
-        <MapLegend />
+        <MapLegend 
+          showKml={showKml} 
+          showRealtime={showRealtime} 
+          realtimeCount={hotspotsData.length} 
+          highConfidenceCount={highConfidenceData.length} 
+        />
         <GoToCurrentLocationButton />
       </APIProvider>
     </Card>

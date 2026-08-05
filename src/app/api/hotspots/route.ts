@@ -1,0 +1,82 @@
+import { NextResponse } from 'next/server';
+import { parse } from 'csv-parse/sync';
+
+// API Key NASA FIRMS (from existing function)
+const NASA_FIRMS_API_KEY = '26222161c7f9afa5917b34f92e2ffd4f';
+const DAYS = 1;
+
+const SATELLITE_SOURCES = [
+    'MODIS_NRT',
+    'VIIRS_SNPP_NRT',
+    'VIIRS_NOAA20_NRT',
+    'VIIRS_NOAA21_NRT'
+];
+
+export const revalidate = 0; // Disable cache
+
+export async function GET(request: Request) {
+    try {
+        const { searchParams } = new URL(request.url);
+        const daysParam = searchParams.get('days') || String(DAYS);
+        const limitDays = parseInt(daysParam, 10);
+
+        let allRecords: any[] = [];
+        const BBOX = '114,-2,119,2'; // Kalimantan Timur BBOX
+
+        for (const source of SATELLITE_SOURCES) {
+            try {
+                const endpoint = `https://firms.modaps.eosdis.nasa.gov/api/area/csv/${NASA_FIRMS_API_KEY}/${source}/${BBOX}/${limitDays}`;
+                const response = await fetch(endpoint, { cache: 'no-store' });
+                if (!response.ok) continue;
+                
+                const csvData = await response.text();
+                
+                if (csvData) {
+                    const records = parse(csvData, {
+                        columns: true,
+                        skip_empty_lines: true
+                    });
+                    allRecords = allRecords.concat(records);
+                }
+            } catch (err: any) {
+                console.error(`Gagal mengambil data dari ${source}:`, err.message);
+            }
+        }
+
+        // Filter sudah dilakukan oleh NASA API via BBOX, tidak perlu filter lokal
+        const filteredRecords = allRecords;
+
+        // Format to match what the dashboard expects
+        const hotspotsData = filteredRecords.map((record: any) => {
+            const lat = parseFloat(record.latitude);
+            const lng = parseFloat(record.longitude);
+            const acq_date = record.acq_date;
+            const acq_time = record.acq_time;
+            
+            const docId = `${lat}_${lng}_${acq_date}_${acq_time}`.replace(/[\.\-]/g, '_');
+            
+            // Format time as HH:MM
+            const hour = acq_time.length >= 2 ? acq_time.substring(0, 2) : '00';
+            const min = acq_time.length >= 4 ? acq_time.substring(2, 4) : '00';
+            
+            return {
+                id: docId,
+                name: `Titik Panas (Satelit NASA)`,
+                subType: `Confidence: ${record.confidence}`,
+                latitude: lat,
+                longitude: lng,
+                brightness: parseFloat(record.brightness),
+                confidence: record.confidence,
+                acq_date: acq_date,
+                acq_time: acq_time,
+                satellite: record.satellite,
+                location: `Lat: ${lat.toFixed(4)}, Lng: ${lng.toFixed(4)}`, // Simplified
+                createdAt: new Date(`${acq_date}T${hour}:${min}:00Z`).toISOString(), // Fake a createdAt for sorting
+            };
+        });
+
+        return NextResponse.json({ hotspots: hotspotsData });
+    } catch (error: any) {
+        return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+}
