@@ -59,19 +59,27 @@ export async function GET(request: Request) {
             const hour = acq_time.length >= 2 ? acq_time.substring(0, 2) : '00';
             const min = acq_time.length >= 4 ? acq_time.substring(2, 4) : '00';
             
+            const brightnessVal = record.brightness || record.bright_ti4 || record.bright_t31;
+            const frpVal = record.frp ? parseFloat(record.frp) : null;
+
             return {
                 id: docId,
-                name: `Titik Panas (Satelit NASA)`,
+                name: `Titik Panas (${record.satellite || 'NASA'})`,
                 subType: `Confidence: ${record.confidence}`,
                 latitude: lat,
                 longitude: lng,
-                brightness: parseFloat(record.brightness),
+                brightness: brightnessVal ? parseFloat(brightnessVal) : null,
                 confidence: record.confidence,
                 acq_date: acq_date,
                 acq_time: acq_time,
                 satellite: record.satellite,
-                location: `Lat: ${lat.toFixed(4)}, Lng: ${lng.toFixed(4)}`, // Simplified
-                createdAt: new Date(`${acq_date}T${hour}:${min}:00Z`).toISOString(), // Fake a createdAt for sorting
+                instrument: record.instrument || (record.satellite?.includes('N') || record.satellite?.includes('V') ? 'VIIRS' : 'MODIS'),
+                frp: frpVal,
+                daynight: record.daynight,
+                scan: record.scan ? parseFloat(record.scan) : null,
+                track: record.track ? parseFloat(record.track) : null,
+                location: `Lat: ${lat.toFixed(4)}, Lng: ${lng.toFixed(4)}`,
+                createdAt: new Date(`${acq_date}T${hour}:${min}:00Z`).toISOString(),
             };
         });
 
@@ -80,3 +88,4 @@ export async function GET(request: Request) {
         return NextResponse.json({ error: error.message }, { status: 500 });
     }
 }
+

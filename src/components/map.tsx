@@ -33,6 +33,7 @@ import {Button} from './ui/button';
 import {useToast} from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { KmlLayer } from './kml-layer';
+import { FirmsWmsLayer } from './wms-layer';
 
 type MarkerData = {
   id: string;
@@ -41,6 +42,14 @@ type MarkerData = {
   name: string;
   subType: string;
   location?: string;
+  brightness?: number | null;
+  confidence?: string;
+  acq_date?: string;
+  acq_time?: string;
+  satellite?: string;
+  instrument?: string;
+  frp?: number | null;
+  daynight?: string;
 };
 
 type MapComponentProps = {
@@ -51,8 +60,13 @@ type MapComponentProps = {
   zoom?: number;
   kmlUrls?: string[];
   showKml?: boolean;
+  showWms?: boolean;
+  wmsLayers?: string;
+  wmsOpacity?: number;
   showRealtime?: boolean;
 };
+
+
 
 const KUTAI_KARTANEGARA_CENTER = {lat: -0.444, lng: 116.992};
 
@@ -110,27 +124,43 @@ function GoToCurrentLocationButton() {
 
 function MapLegend({ 
   showKml, 
+  showWms,
   showRealtime, 
   realtimeCount = 0, 
   highConfidenceCount = 0 
 }: { 
   showKml?: boolean; 
+  showWms?: boolean;
   showRealtime?: boolean; 
   realtimeCount?: number; 
   highConfidenceCount?: number;
 }) {
-  if (!showKml && !showRealtime) return null;
+  if (!showKml && !showWms && !showRealtime) return null;
 
   return (
     <div className="absolute bottom-8 left-2 z-10 bg-background/90 backdrop-blur-sm rounded-md shadow-md border p-2.5 max-w-[280px] pointer-events-auto">
       <h4 className="text-[11px] font-semibold mb-2 flex items-center gap-1.5 uppercase tracking-wider text-muted-foreground">
-        <Flame className="w-3.5 h-3.5 text-orange-500" /> Legenda Hotspot NASA
+        <Flame className="w-3.5 h-3.5 text-orange-500" /> Legenda Hotspot NASA FIRMS
       </h4>
+
+      {showWms && (
+        <div className="mb-3 pb-2 border-b border-border/50">
+          <p className="text-[10px] text-muted-foreground font-medium mb-1.5">
+            Satelit NASA FIRMS WMS Overlay
+          </p>
+          <div className="flex items-start gap-2">
+            <div className="w-6 h-6 rounded bg-gradient-to-r from-yellow-500 via-orange-500 to-red-600 border border-orange-400 flex items-center justify-center flex-shrink-0 mt-0.5 shadow-sm" />
+            <p className="text-[10px] leading-tight text-muted-foreground">
+              Citra thermal anomaly WMS layer dari satelit VIIRS SNPP, NOAA-20 & MODIS (real-time).
+            </p>
+          </div>
+        </div>
+      )}
       
       {showRealtime && (
-        <div className="mb-3 pb-2 border-b border-border/50">
+        <div className={cn("mb-3 pb-2", showKml && "border-b border-border/50")}>
           <p className="text-[10px] text-muted-foreground font-medium mb-2">
-            Data Satelit Real-time (Total: {realtimeCount} titik)
+            Data Titik Satelit Real-time (Total: {realtimeCount} titik)
           </p>
           <div className="space-y-2">
             <div className="flex items-start gap-2">
@@ -332,6 +362,9 @@ export function MapComponent({
   zoom,
   kmlUrls,
   showKml = true,
+  showWms = true,
+  wmsLayers,
+  wmsOpacity = 0.85,
   showRealtime = true,
 }: MapComponentProps) {
   const apiKey = GOOGLE_MAPS_API_KEY;
@@ -440,6 +473,10 @@ export function MapComponent({
           fullscreenControl={false}
         >
           <MapControl center={currentCenter} zoom={currentZoom} />
+          
+          <FirmsWmsLayer visible={showWms} opacity={wmsOpacity} layers={wmsLayers} />
+
+
           {hotspotsData.length > 0 && <HeatmapLayer data={hotspotsData} />}
           
           {kmlUrls && showKml && kmlUrls.map((url, i) => (
@@ -471,14 +508,36 @@ export function MapComponent({
                 onMarkerClick && onMarkerClick(selectedMarker.id)
               }
             >
-              <div className="p-3 w-60">
+              <div className="p-3 w-64">
                 <h4 className="font-semibold text-sm truncate text-slate-50">{selectedMarker.name}</h4>
-                <p className="text-xs text-slate-300 font-medium">{selectedMarker.subType}</p>
+                <p className="text-xs text-orange-400 font-medium mt-0.5">{selectedMarker.subType}</p>
+                
+                {(selectedMarker.satellite || selectedMarker.frp != null || selectedMarker.brightness != null) && (
+                  <div className="mt-2 text-[11px] space-y-1 bg-slate-800/80 p-2 rounded border border-slate-700 text-slate-300">
+                    {selectedMarker.satellite && (
+                      <p><strong className="text-slate-200">Satelit:</strong> {selectedMarker.satellite} {selectedMarker.instrument ? `(${selectedMarker.instrument})` : ''}</p>
+                    )}
+                    {selectedMarker.frp != null && (
+                      <p><strong className="text-slate-200">Radiative Power (FRP):</strong> {selectedMarker.frp} MW</p>
+                    )}
+                    {selectedMarker.brightness != null && (
+                      <p><strong className="text-slate-200">Brightness Temp:</strong> {selectedMarker.brightness} K</p>
+                    )}
+                    {selectedMarker.daynight && (
+                      <p><strong className="text-slate-200">Pass:</strong> {selectedMarker.daynight === 'D' ? 'Siang (Day)' : 'Malam (Night)'}</p>
+                    )}
+                    {selectedMarker.acq_date && (
+                      <p><strong className="text-slate-200">Waktu:</strong> {selectedMarker.acq_date} {selectedMarker.acq_time ? `${selectedMarker.acq_time} UTC` : ''}</p>
+                    )}
+                  </div>
+                )}
+
                 {selectedMarker.location && <p className="text-xs text-slate-400 mt-1 font-medium">{selectedMarker.location}</p>}
+                
                 <Button 
                     variant="outline" 
                     size="sm" 
-                    className="w-full mt-4 h-8 border-slate-600 bg-slate-800 text-slate-100 hover:bg-slate-700 hover:text-white"
+                    className="w-full mt-3 h-8 border-slate-600 bg-slate-800 text-slate-100 hover:bg-slate-700 hover:text-white"
                     onClick={() => handleGetDirections(selectedMarker.lat!, selectedMarker.lng!)}
                 >
                     <Navigation className="mr-2 h-3 w-3"/>
@@ -490,6 +549,7 @@ export function MapComponent({
         </Map>
         <MapLegend 
           showKml={showKml} 
+          showWms={showWms}
           showRealtime={showRealtime} 
           realtimeCount={hotspotsData.length} 
           highConfidenceCount={highConfidenceData.length} 
@@ -499,3 +559,4 @@ export function MapComponent({
     </Card>
   );
 }
+

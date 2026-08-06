@@ -35,11 +35,20 @@ function AdminDashboard() {
   const [selectedItem, setSelectedItem] = useState<any | null>(null);
   const [hotspotTimeRange, setHotspotTimeRange] = useState<number>(24); // default 24 hours
   const [showKml, setShowKml] = useState<boolean>(true);
+  const [showWms, setShowWms] = useState<boolean>(true);
   const [highConfidenceOnly, setHighConfidenceOnly] = useState<boolean>(true);
 
+  const wmsLayers = useMemo(() => {
+    if (hotspotTimeRange === 12 || hotspotTimeRange === 24) return 'fires_viirs_24,fires_modis_24';
+    if (hotspotTimeRange === 48) return 'fires_viirs_48,fires_modis_48';
+    return 'fires_viirs_7,fires_modis_7';
+  }, [hotspotTimeRange]);
+
+
   const NASA_KMZ_URLS = useMemo(() => [
-    "https://firebasestorage.googleapis.com/v0/b/studio-7050084680-2c4aa.firebasestorage.app/o/data%20hotspot%20(05082026_043126).kmz?alt=media"
+    "https://firebasestorage.googleapis.com/v0/b/studio-7050084680-2c4aa.firebasestorage.app/o/data%20hotspot%20(07082026_054908).kmz?alt=media"
   ], []);
+
 
   const [serverStats, setServerStats] = useState({
     totalMinings: 0,
@@ -200,8 +209,17 @@ function AdminDashboard() {
         name: d.name,
         subType: d.subType || ((d as any).confidence ? `Confidence: ${(d as any).confidence}` : ""),
         location: d.location,
+        brightness: (d as any).brightness,
+        confidence: (d as any).confidence,
+        acq_date: (d as any).acq_date,
+        acq_time: (d as any).acq_time,
+        satellite: (d as any).satellite,
+        instrument: (d as any).instrument,
+        frp: (d as any).frp,
+        daynight: (d as any).daynight,
       }));
-  }, [minings, plantations, others, hotspots, highConfidenceOnly]);
+  }, [minings, plantations, others, filteredHotspotsByTime, highConfidenceOnly]);
+
   
   const recentActivityData = useMemo(() => {
     return combinedData
@@ -318,6 +336,10 @@ function AdminDashboard() {
 
   const MapControls = () => (
     <div className="absolute top-2 right-14 z-10 flex flex-wrap justify-end gap-2 pointer-events-auto">
+      <div className="bg-background/80 backdrop-blur-sm rounded-md shadow-sm border px-2 flex items-center gap-2 h-9">
+        <Label htmlFor="wms-toggle" className="text-[11px] cursor-pointer text-muted-foreground font-semibold uppercase tracking-wider">Citra WMS</Label>
+        <Switch checked={showWms} onCheckedChange={setShowWms} id="wms-toggle" className="scale-75 data-[state=checked]:bg-yellow-500" />
+      </div>
       <div className="bg-background/80 backdrop-blur-sm rounded-md shadow-sm border px-2 flex items-center gap-2 h-9">
         <Label htmlFor="high-conf-toggle" className="text-[11px] cursor-pointer text-muted-foreground font-semibold uppercase tracking-wider">Hanya Tingkat Tinggi</Label>
         <Switch checked={highConfidenceOnly} onCheckedChange={setHighConfidenceOnly} id="high-conf-toggle" className="scale-75 data-[state=checked]:bg-red-500" />
@@ -555,6 +577,8 @@ function AdminDashboard() {
               onMarkerClick={handleItemClick}
               kmlUrls={NASA_KMZ_URLS}
               showKml={showKml}
+              showWms={showWms}
+              wmsLayers={wmsLayers}
               center={selectedItem?.latitude && selectedItem?.longitude ? { lat: selectedItem.latitude, lng: selectedItem.longitude } : undefined}
               zoom={selectedItem ? 14 : undefined}
             />
@@ -577,11 +601,15 @@ function AdminDashboard() {
               onMarkerClick={handleItemClick}
               kmlUrls={NASA_KMZ_URLS}
               showKml={showKml}
+              showWms={showWms}
+              wmsLayers={wmsLayers}
               center={selectedItem?.latitude && selectedItem?.longitude ? { lat: selectedItem.latitude, lng: selectedItem.longitude } : undefined}
               zoom={selectedItem ? 14 : undefined}
             />
           </div>
         )}
+
+
         {mobileTab === 'activity' && (
           <Card className="flex-1 flex flex-col overflow-hidden h-[55vh]">
             <CardHeader className="pb-2 p-3">
