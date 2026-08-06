@@ -18,14 +18,24 @@ export async function GET(request: Request) {
     try {
         const { searchParams } = new URL(request.url);
         const daysParam = searchParams.get('days') || String(DAYS);
-        const limitDays = parseInt(daysParam, 10);
+        const limitDays = Math.min(Math.max(parseInt(daysParam, 10) || 1, 1), 10);
+        const areaParam = (searchParams.get('area') || 'kaltim').toLowerCase();
+
+        let areaTarget = '114,-2,119,2'; // Default Kaltim
+        if (areaParam === 'world' || areaParam === 'global') {
+            areaTarget = 'world';
+        } else if (areaParam === 'indonesia') {
+            areaTarget = '95,-11,141,6';
+        } else if (areaParam.includes(',')) {
+            areaTarget = areaParam;
+        }
 
         let allRecords: any[] = [];
-        const BBOX = '114,-2,119,2'; // Kalimantan Timur BBOX
 
+        // Fetch satellite sources
         for (const source of SATELLITE_SOURCES) {
             try {
-                const endpoint = `https://firms.modaps.eosdis.nasa.gov/api/area/csv/${NASA_FIRMS_API_KEY}/${source}/${BBOX}/${limitDays}`;
+                const endpoint = `https://firms.modaps.eosdis.nasa.gov/api/area/csv/${NASA_FIRMS_API_KEY}/${source}/${areaTarget}/${limitDays}`;
                 const response = await fetch(endpoint, { cache: 'no-store' });
                 if (!response.ok) continue;
                 
@@ -42,6 +52,7 @@ export async function GET(request: Request) {
                 console.error(`Gagal mengambil data dari ${source}:`, err.message);
             }
         }
+
 
         // Filter sudah dilakukan oleh NASA API via BBOX, tidak perlu filter lokal
         const filteredRecords = allRecords;

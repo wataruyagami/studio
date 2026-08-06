@@ -34,6 +34,7 @@ function AdminDashboard() {
   const { user } = useUser();
   const [selectedItem, setSelectedItem] = useState<any | null>(null);
   const [hotspotTimeRange, setHotspotTimeRange] = useState<number>(24); // default 24 hours
+  const [hotspotArea, setHotspotArea] = useState<string>('kaltim'); // default kaltim, supports 'indonesia', 'world'
   const [showKml, setShowKml] = useState<boolean>(true);
   const [showWms, setShowWms] = useState<boolean>(true);
   const [highConfidenceOnly, setHighConfidenceOnly] = useState<boolean>(true);
@@ -48,7 +49,6 @@ function AdminDashboard() {
   const NASA_KMZ_URLS = useMemo(() => [
     "https://firebasestorage.googleapis.com/v0/b/studio-7050084680-2c4aa.firebasestorage.app/o/data%20hotspot%20(07082026_054908).kmz?alt=media"
   ], []);
-
 
   const [serverStats, setServerStats] = useState({
     totalMinings: 0,
@@ -115,8 +115,8 @@ function AdminDashboard() {
     async function fetchLiveHotspots() {
       setIsLoadingHotspots(true);
       try {
-        // We fetch up to 2 days of data to cover 48 hours
-        const res = await fetch('/api/hotspots?days=2');
+        // We fetch up to 2 days of data to cover 48 hours for the chosen area scope
+        const res = await fetch(`/api/hotspots?days=2&area=${encodeURIComponent(hotspotArea)}`);
         if (res.ok) {
           const data = await res.json();
           if (isMounted) {
@@ -133,7 +133,8 @@ function AdminDashboard() {
     }
     fetchLiveHotspots();
     return () => { isMounted = false; };
-  }, []); // Run once on mount. A refresh button could re-trigger this.
+  }, [hotspotArea]);
+ // Run once on mount. A refresh button could re-trigger this.
   
   // Filter hotspots based on the selected time range
   const filteredHotspotsByTime = useMemo(() => {
@@ -349,6 +350,18 @@ function AdminDashboard() {
         <Switch checked={showKml} onCheckedChange={setShowKml} id="kmz-toggle" className="scale-75 data-[state=checked]:bg-orange-500" />
       </div>
       <div className="bg-background/80 backdrop-blur-sm rounded-md shadow-sm border">
+        <Select value={hotspotArea} onValueChange={(v) => setHotspotArea(v)}>
+          <SelectTrigger className="w-[130px] h-9 text-xs">
+            <SelectValue placeholder="Cakupan Wilayah" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="kaltim">Kutai / Kaltim</SelectItem>
+            <SelectItem value="indonesia">Indonesia</SelectItem>
+            <SelectItem value="world">Dunia (Global)</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="bg-background/80 backdrop-blur-sm rounded-md shadow-sm border">
         <Select value={hotspotTimeRange.toString()} onValueChange={(v) => setHotspotTimeRange(Number(v))}>
           <SelectTrigger className="w-[140px] h-9 text-xs">
             <SelectValue placeholder="Waktu Hotspot" />
@@ -363,6 +376,7 @@ function AdminDashboard() {
       </div>
     </div>
   );
+
 
   return (
     <div className="flex flex-col h-full space-y-4 p-4 md:p-6">

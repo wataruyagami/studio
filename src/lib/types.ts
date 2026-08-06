@@ -6,7 +6,8 @@ export type User = {
   avatar: string;
   phone?: string;
   role: 'Pimpinan' | 'Kanit' | 'Staf' | 'Lapangan' | 'Admin';
-  subRole?: 'Kapolres' | 'Wakapolres' | 'Kasat';
+  subRole?: 'Kapolres' | 'Wakapolres' | 'Kabag Ops' | 'Kasat';
+
   nrp?: string;
   pangkat?: string;
   unit?: 'Pidum' | 'PPA' | 'Eksus' | 'Tipidter' | 'Tipidkor';

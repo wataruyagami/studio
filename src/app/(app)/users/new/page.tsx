@@ -43,7 +43,7 @@ const userSchema = z.object({
   unit: z.enum(['Pidum', 'PPA', 'Eksus', 'Tipidter', 'Tipidkor']).optional(),
   satuan: z.string().optional(),
   role: z.enum(['Pimpinan', 'Kanit', 'Staf', 'Lapangan']),
-  subRole: z.enum(['Kapolres', 'Wakapolres', 'Kasat']).optional(),
+  subRole: z.enum(['Kapolres', 'Wakapolres', 'Kabag Ops', 'Kasat']).optional(),
 }).superRefine((data, ctx) => {
     if (data.role === 'Pimpinan' && !data.subRole) {
         ctx.addIssue({
@@ -284,7 +284,7 @@ export default function NewUserPage() {
                                     </SelectTrigger>
                                 </FormControl>
                                 <SelectContent>
-                                    {['Kapolres', 'Wakapolres', 'Kasat'].map(r => (
+                                    {['Kapolres', 'Wakapolres', 'Kabag Ops', 'Kasat'].map(r => (
                                         <SelectItem key={r} value={r}>{r}</SelectItem>
                                     ))}
                                 </SelectContent>
@@ -293,6 +293,7 @@ export default function NewUserPage() {
                             </FormItem>
                             )}
                         />
+
                        
                          <FormField
                             control={form.control}

@@ -29,7 +29,7 @@ export function AboutDialog({ open, onOpenChange }: AboutDialogProps) {
             <section>
               <h3 className="text-lg font-semibold mb-3">Informasi Pengembang</h3>
               <div className="bg-muted p-4 rounded-lg text-sm space-y-2">
-                <p><strong>Developed by:</strong> Elnath Splendidta, Gusti Roby, Redika Silalahi</p>
+                <p><strong>Developed by:</strong> Gusti Roby N</p>
                 <p><strong>Copyright:</strong> 2026</p>
               </div>
             </section>
