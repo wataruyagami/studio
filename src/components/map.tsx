@@ -51,6 +51,7 @@ import {useToast} from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { KmlLayer } from './kml-layer';
 import { FirmsWmsLayer } from './wms-layer';
+import { FirmsWfsLayer } from './wfs-layer';
 
 type MarkerData = {
   id: string;
@@ -82,6 +83,7 @@ type MapComponentProps = {
   kmlUrls?: string[];
   showKml?: boolean;
   showWms?: boolean;
+  showWfs?: boolean;
   wmsLayers?: string;
   wmsOpacity?: number;
   showRealtime?: boolean;
@@ -212,6 +214,7 @@ function CustomRightMapControls() {
 function MapLegend({ 
   showKml, 
   showWms,
+  showWfs,
   showRealtime, 
   realtimeCount = 0, 
   highConfidenceCount = 0,
@@ -220,6 +223,7 @@ function MapLegend({
 }: { 
   showKml?: boolean; 
   showWms?: boolean;
+  showWfs?: boolean;
   showRealtime?: boolean; 
   realtimeCount?: number; 
   highConfidenceCount?: number;
@@ -228,7 +232,7 @@ function MapLegend({
 }) {
   const [isCollapsed, setIsCollapsed] = useCookieState<boolean>('app_map_legend_minimized', false);
 
-  if (!showKml && !showWms && !showRealtime) return null;
+  if (!showKml && !showWms && !showWfs && !showRealtime) return null;
 
   if (isCollapsed) {
     return (
@@ -268,6 +272,22 @@ function MapLegend({
             <div className="w-5 h-5 rounded bg-gradient-to-r from-yellow-500 via-orange-500 to-red-600 border border-orange-400 flex items-center justify-center flex-shrink-0 mt-0.5 shadow-sm" />
             <p className="text-[9px] sm:text-[10px] leading-tight text-muted-foreground">
               Thermal anomaly WMS layer (VIIRS SNPP, NOAA-20 & MODIS).
+            </p>
+          </div>
+        </div>
+      )}
+
+      {showWfs && (
+        <div className="mb-2.5 pb-2 border-b border-border/50">
+          <p className="text-[9px] sm:text-[10px] text-muted-foreground font-medium mb-1">
+            FIRMS WFS (Web Feature Services)
+          </p>
+          <div className="flex items-start gap-1.5">
+            <div className="w-5 h-5 rounded bg-blue-500/20 border border-blue-400 flex items-center justify-center flex-shrink-0 mt-0.5 shadow-sm">
+              <Flame className="w-3 h-3 text-orange-400" />
+            </div>
+            <p className="text-[9px] sm:text-[10px] leading-tight text-muted-foreground">
+              Real-time WFS vector features (SouthEast Asia).
             </p>
           </div>
         </div>
@@ -729,6 +749,7 @@ export function MapComponent({
   kmlUrls,
   showKml = false,
   showWms = false,
+  showWfs = false,
   wmsLayers,
   wmsOpacity = 0.85,
   showRealtime = false,
@@ -786,7 +807,7 @@ export function MapComponent({
   const isHotspotMarker = useCallback((m: MarkerData) => {
     const subType = (m.subType || "").toLowerCase();
     const name = (m.name || "").toLowerCase();
-    return subType.includes('confidence') || name.includes('titik panas');
+    return (m as any).isWfs || (m as any).isHotspot || subType.includes('confidence') || name.includes('titik panas');
   }, []);
 
   const validMarkers = useMemo(
@@ -949,6 +970,7 @@ export function MapComponent({
           <MapControl center={center} zoom={zoom} />
           
           <FirmsWmsLayer visible={showWms} opacity={wmsOpacity} layers={wmsLayers} />
+          <FirmsWfsLayer visible={showWfs} />
 
 
           {hotspotsData.length > 0 && <HeatmapLayer data={hotspotsData} />}
@@ -1045,13 +1067,14 @@ export function MapComponent({
         <MapLegend 
           showKml={showKml} 
           showWms={showWms}
+          showWfs={showWfs}
           showRealtime={showRealtime} 
           realtimeCount={hotspotsData.length} 
           highConfidenceCount={highConfidenceData.length} 
           mediumConfidenceCount={mediumConfidenceData.length}
           lowConfidenceCount={lowConfidenceData.length}
         />
-        {!showKml && !showWms && !showRealtime && (
+        {!showKml && !showWms && !showWfs && !showRealtime && (
           <SectorLegend markers={regularMarkers} />
         )}
       </APIProvider>

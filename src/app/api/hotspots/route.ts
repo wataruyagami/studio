@@ -282,26 +282,14 @@ export async function GET(request: Request) {
         const areaParam = (searchParams.get('area') || 'kukar').toLowerCase();
         const kmzUrlParam = searchParams.get('kmzUrl') || DEFAULT_KMZ_URL;
 
-        let areaTarget = '115.0,-1.5,117.8,1.35'; // Kutai Kartanegara complete regency bounds
-        let bounds: { minLng: number; minLat: number; maxLng: number; maxLat: number } | null = {
+        let areaTarget = '115.0,-1.5,117.8,1.35'; // Kutai Kartanegara bounds
+        let bounds: { minLng: number; minLat: number; maxLng: number; maxLat: number } = {
             minLng: 115.0, minLat: -1.5, maxLng: 117.8, maxLat: 1.35
         };
 
         if (areaParam === 'kaltim') {
-            areaTarget = '113.8,-2.5,119.5,2.5';
+            areaTarget = '113.8,-2.5,119.5,2.5'; // Kalimantan Timur bounds
             bounds = { minLng: 113.8, minLat: -2.5, maxLng: 119.5, maxLat: 2.5 };
-        } else if (areaParam === 'world' || areaParam === 'global') {
-            areaTarget = 'world';
-            bounds = null;
-        } else if (areaParam === 'indonesia') {
-            areaTarget = '95,-11,141,6';
-            bounds = { minLng: 94, minLat: -11.5, maxLng: 141.5, maxLat: 6.5 };
-        } else if (areaParam.includes(',')) {
-            areaTarget = areaParam;
-            const parts = areaParam.split(',').map(Number);
-            if (parts.length === 4 && parts.every(n => !isNaN(n))) {
-                bounds = { minLng: parts[0] - 0.5, minLat: parts[1] - 0.5, maxLng: parts[2] + 0.5, maxLat: parts[3] + 0.5 };
-            }
         }
 
         let rawItems: HotspotRawItem[] = [];

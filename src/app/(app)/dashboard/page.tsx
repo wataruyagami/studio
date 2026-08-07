@@ -37,9 +37,11 @@ function AdminDashboard() {
   const { user } = useUser();
   const [selectedItem, setSelectedItem] = useState<any | null>(null);
   const [hotspotTimeRange, setHotspotTimeRange] = useCookieState<number>('app_hotspot_time_range', 24);
-  const [hotspotArea, setHotspotArea] = useCookieState<string>('app_hotspot_area', 'kukar');
+  const [rawHotspotArea, setHotspotArea] = useCookieState<string>('app_hotspot_area', 'kukar');
+  const hotspotArea = useMemo(() => (rawHotspotArea === 'kaltim' ? 'kaltim' : 'kukar'), [rawHotspotArea]);
   const [showKml, setShowKml] = useCookieState<boolean>('app_show_kml', true);
   const [showWms, setShowWms] = useCookieState<boolean>('app_show_wms', true);
+  const [showWfs, setShowWfs] = useCookieState<boolean>('app_show_wfs', true);
 
   const wmsLayers = useMemo(() => {
     if (hotspotTimeRange === 12 || hotspotTimeRange === 24) return 'fires_viirs_24,fires_modis_24';
@@ -111,7 +113,7 @@ function AdminDashboard() {
   const [hotspots, setHotspots] = useState<any[]>([]);
   const [isLoadingHotspots, setIsLoadingHotspots] = useState(true);
 
-  // Fetch hotspots directly from NRT API instead of Firestore
+  // Fetch hotspots directly from NRT API and auto-refresh every 60 minutes
   useEffect(() => {
     let isMounted = true;
     async function fetchLiveHotspots() {
@@ -130,8 +132,16 @@ function AdminDashboard() {
         }
       }
     }
+
     fetchLiveHotspots();
-    return () => { isMounted = false; };
+
+    // Auto-refresh hotspot data every 60 minutes
+    const intervalId = setInterval(fetchLiveHotspots, 60 * 60 * 1000);
+
+    return () => {
+      isMounted = false;
+      clearInterval(intervalId);
+    };
   }, [hotspotArea]);
  // Run once on mount. A refresh button could re-trigger this.
   
@@ -335,6 +345,10 @@ function AdminDashboard() {
   const MapControls = () => (
     <div className="absolute top-2 right-14 z-10 flex flex-wrap justify-end gap-2 pointer-events-auto">
       <div className="bg-background/65 backdrop-blur-md hover:bg-background/85 transition-all duration-300 rounded-md shadow-md border border-border/50 px-2 flex items-center gap-2 h-9">
+        <Label htmlFor="wfs-toggle" className="text-[11px] cursor-pointer text-muted-foreground font-semibold uppercase tracking-wider">FIRMS WFS</Label>
+        <Switch checked={showWfs} onCheckedChange={setShowWfs} id="wfs-toggle" className="scale-75 data-[state=checked]:bg-blue-500" />
+      </div>
+      <div className="bg-background/65 backdrop-blur-md hover:bg-background/85 transition-all duration-300 rounded-md shadow-md border border-border/50 px-2 flex items-center gap-2 h-9">
         <Label htmlFor="wms-toggle" className="text-[11px] cursor-pointer text-muted-foreground font-semibold uppercase tracking-wider">Citra WMS</Label>
         <Switch checked={showWms} onCheckedChange={setShowWms} id="wms-toggle" className="scale-75 data-[state=checked]:bg-yellow-500" />
       </div>
@@ -350,8 +364,6 @@ function AdminDashboard() {
           <SelectContent>
             <SelectItem value="kukar">Kutai Kartanegara</SelectItem>
             <SelectItem value="kaltim">Kaltim (Provinsi)</SelectItem>
-            <SelectItem value="indonesia">Indonesia</SelectItem>
-            <SelectItem value="world">Dunia (Global)</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -601,6 +613,7 @@ function AdminDashboard() {
               kmlUrls={showKml ? NASA_KMZ_URLS : undefined}
               showKml={showKml}
               showWms={showWms}
+              showWfs={showWfs}
               showRealtime={true}
               wmsLayers={wmsLayers}
               center={selectedItem?.latitude && selectedItem?.longitude ? { lat: selectedItem.latitude, lng: selectedItem.longitude } : undefined}
@@ -626,6 +639,7 @@ function AdminDashboard() {
               kmlUrls={showKml ? NASA_KMZ_URLS : undefined}
               showKml={showKml}
               showWms={showWms}
+              showWfs={showWfs}
               showRealtime={true}
               wmsLayers={wmsLayers}
               center={selectedItem?.latitude && selectedItem?.longitude ? { lat: selectedItem.latitude, lng: selectedItem.longitude } : undefined}

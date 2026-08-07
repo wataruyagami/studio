@@ -51,7 +51,7 @@ async function reverseGeocode(lat: number, lng: number): Promise<string> {
 }
 
 export const fetchNasaHotspots = functions.scheduler.onSchedule(
-    { schedule: '0 */3 * * *', timeoutSeconds: 300 }, 
+    { schedule: 'every 60 minutes', timeoutSeconds: 300 }, 
     async (event) => {
     try {
         console.log('Mulai mengambil data hotspot dari semua satelit NASA FIRMS...');
@@ -59,7 +59,7 @@ export const fetchNasaHotspots = functions.scheduler.onSchedule(
         let allRecords: any[] = [];
 
         // 1. Fetch CSV data from all sources using Bounding Box for Kaltim
-        const BBOX = '114,-2,119,2'; // Kalimantan Timur BBOX
+        const BBOX = '113.8,-2.5,119.5,2.5'; // Kalimantan Timur BBOX
 
         for (const source of SATELLITE_SOURCES) {
             try {
@@ -81,13 +81,17 @@ export const fetchNasaHotspots = functions.scheduler.onSchedule(
             }
         }
 
-        console.log(`Total titik panas terkumpul dari seluruh Indonesia: ${allRecords.length}`);
+        console.log(`Total titik panas mentah terkumpul: ${allRecords.length}`);
 
-        // 3. (Opsional) Filter dihapus karena pengguna meminta seluruh Indonesia.
-        // Jika data terlalu besar (misal > 10.000 titik), Firestore batch write bisa memakan waktu lama.
-        const filteredRecords = allRecords;
+        // 3. Filter data strictly to East Kalimantan bounds (minLng: 113.8, maxLng: 119.5, minLat: -2.5, maxLat: 2.5)
+        const filteredRecords = allRecords.filter((rec: any) => {
+            const lat = parseFloat(rec.latitude);
+            const lng = parseFloat(rec.longitude);
+            if (isNaN(lat) || isNaN(lng)) return false;
+            return lng >= 113.8 && lng <= 119.5 && lat >= -2.5 && lat <= 2.5;
+        });
 
-        console.log(`Menyiapkan ${filteredRecords.length} titik panas untuk diunggah ke Firestore.`);
+        console.log(`Menyiapkan ${filteredRecords.length} titik panas Kalimantan Timur untuk diunggah ke Firestore.`);
 
         if (filteredRecords.length === 0) {
             console.log('Tidak ada data hotspot untuk diproses.');

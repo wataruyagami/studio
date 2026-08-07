@@ -47,7 +47,7 @@ admin.initializeApp();
 const db = admin.firestore();
 // API Key NASA FIRMS
 const NASA_FIRMS_API_KEY = '26222161c7f9afa5917b34f92e2ffd4f';
-const DAYS = 1;
+const DAYS = 2; // Mengambil data 48 jam terakhir
 const SATELLITE_SOURCES = [
     'MODIS_NRT',
     'VIIRS_SNPP_NRT',
@@ -86,15 +86,16 @@ async function reverseGeocode(lat, lng) {
     }
     return `Lat: ${lat.toFixed(4)}, Lng: ${lng.toFixed(4)}`;
 }
-exports.fetchNasaHotspots = functions.scheduler.onSchedule({ schedule: '0 */3 * * *', timeoutSeconds: 300 }, async (event) => {
+exports.fetchNasaHotspots = functions.scheduler.onSchedule({ schedule: 'every 60 minutes', timeoutSeconds: 300 }, async (event) => {
     try {
         console.log('Mulai mengambil data hotspot dari semua satelit NASA FIRMS...');
         let allRecords = [];
-        // 1. Fetch CSV data from all sources
+        // 1. Fetch CSV data from all sources using Bounding Box for Kaltim
+        const BBOX = '113.8,-2.5,119.5,2.5'; // Kalimantan Timur BBOX
         for (const source of SATELLITE_SOURCES) {
             try {
-                console.log(`Mengambil data dari ${source}...`);
-                const endpoint = `https://firms.modaps.eosdis.nasa.gov/api/country/csv/${NASA_FIRMS_API_KEY}/${source}/IDN/${DAYS}`;
+                console.log(`Mengambil data dari ${source} dengan BBOX ${BBOX}...`);
+                const endpoint = `https://firms.modaps.eosdis.nasa.gov/api/area/csv/${NASA_FIRMS_API_KEY}/${source}/${BBOX}/${DAYS}`;
                 const response = await axios_1.default.get(endpoint);
                 const csvData = response.data;
                 if (csvData) {
@@ -110,20 +111,18 @@ exports.fetchNasaHotspots = functions.scheduler.onSchedule({ schedule: '0 */3 * 
                 console.error(`Gagal mengambil data dari ${source}:`, err.message);
             }
         }
-        console.log(`Total titik panas terkumpul dari seluruh Indonesia: ${allRecords.length}`);
-        // 3. Filter data for Kalimantan Timur / Kutai Kartanegara area (approximate Bounding Box)
-        // Kukar/Kaltim approx bounds: Lat: -1.8 to 1.5, Lng: 115.0 to 118.0
-        const MIN_LAT = -2.0;
-        const MAX_LAT = 2.0;
-        const MIN_LNG = 114.0;
-        const MAX_LNG = 119.0;
-        const filteredRecords = allRecords.filter((record) => {
-            const lat = parseFloat(record.latitude);
-            const lng = parseFloat(record.longitude);
-            return lat >= MIN_LAT && lat <= MAX_LAT && lng >= MIN_LNG && lng <= MAX_LNG;
+        console.log(`Total titik panas mentah terkumpul: ${allRecords.length}`);
+        // 3. Filter data strictly to East Kalimantan bounds (minLng: 113.8, maxLng: 119.5, minLat: -2.5, maxLat: 2.5)
+        const filteredRecords = allRecords.filter((rec) => {
+            const lat = parseFloat(rec.latitude);
+            const lng = parseFloat(rec.longitude);
+            if (isNaN(lat) || isNaN(lng))
+                return false;
+            return lng >= 113.8 && lng <= 119.5 && lat >= -2.5 && lat <= 2.5;
         });
-        console.log(`Terdapat ${filteredRecords.length} titik panas di area Kaltim/Kukar.`);
+        console.log(`Menyiapkan ${filteredRecords.length} titik panas Kalimantan Timur untuk diunggah ke Firestore.`);
         if (filteredRecords.length === 0) {
+            console.log('Tidak ada data hotspot untuk diproses.');
             return;
         }
         // 4. Batch Write to Firestore
@@ -140,7 +139,9 @@ exports.fetchNasaHotspots = functions.scheduler.onSchedule({ schedule: '0 */3 * 
                 const lng = parseFloat(record.longitude);
                 const acq_date = record.acq_date;
                 const acq_time = record.acq_time;
+                // Kaltim BBOX cukup kecil, aman menggunakan Reverse Geocoding
                 const locationName = await reverseGeocode(lat, lng);
+                // const locationName = `Lat: ${lat.toFixed(4)}, Lng: ${lng.toFixed(4)}`;
                 const docId = `${lat}_${lng}_${acq_date}_${acq_time}`.replace(/[\.\-]/g, '_');
                 const docRef = collectionRef.doc(docId);
                 const hotspotData = {
