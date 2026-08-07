@@ -130,10 +130,10 @@ export default function PertambanganPage() {
   const displayId = selectedObject?.id || hoveredObject?.id;
 
   return (
-    <div className="h-page flex flex-col p-4 md:p-6">
-        <div className="flex-1 grid grid-cols-1 md:grid-cols-10 gap-4 overflow-hidden">
-        {/* Kolom 1 */}
-        <div className="md:col-span-3 flex flex-col h-full overflow-hidden">
+    <div className="min-h-[calc(100vh-4rem)] lg:h-page flex flex-col p-3 sm:p-4 md:p-6">
+      <div className="flex-1 grid grid-cols-1 lg:grid-cols-10 gap-4 lg:overflow-hidden">
+        {/* Kolom 1 - Peta */}
+        <div className="lg:col-span-3 flex flex-col h-[320px] sm:h-[400px] lg:h-full overflow-hidden rounded-lg border">
           <MapComponent 
             markers={markers} 
             selectedMarkerId={displayId} 
@@ -143,14 +143,14 @@ export default function PertambanganPage() {
           />
         </div>
 
-        {/* Kolom 2 */}
-        <div className="md:col-span-4 flex flex-col md:grid md:grid-rows-4 gap-4 h-full overflow-hidden">
-          <Card className="row-span-1 p-2 hidden md:block">
+        {/* Kolom 2 - Grafik & Tabel */}
+        <div className="lg:col-span-4 flex flex-col lg:grid lg:grid-rows-4 gap-4 min-h-[400px] lg:h-full lg:overflow-hidden">
+          <Card className="lg:row-span-1 p-2 hidden lg:block">
             <CardContent className="p-0.5 h-full" ref={chartRef}>
               <BiaxialBarChart data={data || []} />
             </CardContent>
           </Card>
-          <Card className="flex-1 md:row-span-3 flex flex-col overflow-hidden">
+          <Card className="flex-1 lg:row-span-3 flex flex-col overflow-hidden min-h-[350px]">
             <CardContent className="p-2 h-full flex flex-col">
               {isLoading ? (
                 <div className="space-y-4 h-full">
@@ -184,9 +184,8 @@ export default function PertambanganPage() {
           </Card>
         </div>
 
-
-        {/* Kolom 3 */}
-        <Card className="md:col-span-3 flex flex-col h-full overflow-hidden">
+        {/* Kolom 3 - Detail */}
+        <Card className="lg:col-span-3 flex flex-col h-auto lg:h-full max-h-[600px] lg:max-h-none overflow-hidden">
           <ScrollArea className="flex-1">
             <ObjectDetail object={selectedObject} data={data || []} hoveredObject={hoveredObject} />
           </ScrollArea>

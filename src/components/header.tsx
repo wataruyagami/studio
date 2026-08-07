@@ -13,7 +13,18 @@ import {
   AlertTriangle,
   RefreshCcw,
   WifiOff,
+  Menu,
+  Boxes,
+  Maximize,
+  Minimize,
 } from 'lucide-react';
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from './ui/sheet';
 import { useOnlineStatus } from '@/hooks/use-online-status';
 import { AppLogo } from '@/components/icons';
 import { UserNav } from '@/components/user-nav';
@@ -48,11 +59,11 @@ interface Notification {
 }
 
 const navItems = [
-  { href: '/dashboard', label: 'Dashboard' },
-  { href: '/pertambangan', label: 'Pertambangan' },
-  { href: '/perkebunan', label: 'Perkebunan' },
-  { href: '/lainnya', label: 'Objek Lainnya' },
-  { href: '/laporan-polisi', label: 'Data Perkara' },
+  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/pertambangan', label: 'Pertambangan', icon: Landmark },
+  { href: '/perkebunan', label: 'Perkebunan', icon: GanttChartSquare },
+  { href: '/lainnya', label: 'Objek Lainnya', icon: Boxes },
+  { href: '/laporan-polisi', label: 'Data Perkara', icon: ShieldHalf },
 ];
 
 export function Header() {
@@ -292,17 +303,142 @@ export function Header() {
     return true;
   });
 
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullscreen(!!document.fullscreenElement);
+    };
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
+  }, []);
+
+  const toggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(err => {
+        console.warn("Fullscreen request failed:", err);
+      });
+    } else {
+      if (document.exitFullscreen) {
+        document.exitFullscreen();
+      }
+    }
+  };
+
   return (
     <>
-      <header className="sticky top-0 z-10 flex h-16 items-center border-b-2 bg-card px-4 md:px-6">
-        <div className={cn("flex items-center", !showFullHeader ? "w-full" : "w-1/4")}>
-          <Link href={isStaf ? '/staf' : '/dashboard'} className="flex items-center gap-2 transition-opacity hover:opacity-80">
-            <AppLogo className="h-11 w-11" />
-            <div className="hidden md:flex flex-col gap-0.5 mt-0.5">
-              <h1 className="text-lg font-normal font-['Orbitron',_sans-serif] text-yellow-500 tracking-[0.15em] leading-tight drop-shadow-sm">
-                <span className="font-bold">SENTINEL</span> SYSTEM
+      <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b-2 bg-card/95 backdrop-blur px-3 sm:px-4 md:px-6 gap-2">
+        <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
+          {showFullHeader && (
+            <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+              <SheetTrigger asChild>
+                <Button variant="ghost" size="icon" className="lg:hidden h-9 w-9">
+                  <Menu className="h-5 w-5" />
+                  <span className="sr-only">Toggle Menu</span>
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="left" className="w-72 sm:w-80 p-0 flex flex-col">
+                <SheetHeader className="p-4 border-b text-left">
+                  <div className="flex items-center gap-2">
+                    <AppLogo className="h-9 w-9" />
+                    <div>
+                      <SheetTitle className="text-base font-bold text-yellow-500 font-['Orbitron',_sans-serif] tracking-wider leading-tight">
+                        SENTINEL SYSTEM
+                      </SheetTitle>
+                      <p className="text-[10px] text-muted-foreground">Satreskrim Polres Kutai Kartanegara</p>
+                    </div>
+                  </div>
+                </SheetHeader>
+                <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                  <div className="space-y-1">
+                    <p className="text-xs font-semibold text-muted-foreground uppercase px-2 mb-2">Navigasi Utama</p>
+                    {filteredNavItems.map((item) => {
+                      const Icon = item.icon;
+                      const isActive = pathname.startsWith(item.href);
+                      return (
+                        <Link
+                          key={item.href}
+                          href={item.href}
+                          onClick={() => setMobileMenuOpen(false)}
+                          className={cn(
+                            'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
+                            isActive
+                              ? 'bg-accent text-accent-foreground font-semibold'
+                              : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                          )}
+                        >
+                          <Icon className="h-4 w-4" />
+                          <span>{item.label}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+
+                  {canCreateMasterData && (
+                    <div className="pt-2 border-t space-y-1">
+                      <p className="text-xs font-semibold text-muted-foreground uppercase px-2 mb-2">Entri Baru</p>
+                      <Link
+                        href="/pertambangan/new"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+                      >
+                        <Landmark className="h-4 w-4 text-amber-500" />
+                        <span>Objek Pertambangan</span>
+                      </Link>
+                      <Link
+                        href="/perkebunan/new"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+                      >
+                        <GanttChartSquare className="h-4 w-4 text-emerald-500" />
+                        <span>Objek Perkebunan</span>
+                      </Link>
+                      <Link
+                        href="/lainnya/new"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+                      >
+                        <Boxes className="h-4 w-4 text-blue-500" />
+                        <span>Objek Lainnya</span>
+                      </Link>
+                      <button
+                        onClick={() => {
+                          setMobileMenuOpen(false);
+                          setIsUnitDialogOpen(true);
+                        }}
+                        className="w-full flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground text-left"
+                      >
+                        <ShieldHalf className="h-4 w-4 text-rose-500" />
+                        <span>Laporan Perkara</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {user?.role === 'Admin' && (
+                    <div className="pt-2 border-t space-y-1">
+                      <Link
+                        href="/users"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+                      >
+                        <Users className="h-4 w-4 text-purple-500" />
+                        <span>Manajemen Pengguna</span>
+                      </Link>
+                    </div>
+                  )}
+                </div>
+              </SheetContent>
+            </Sheet>
+          )}
+
+          <Link href={isStaf ? '/staf' : '/dashboard'} className="flex items-center gap-2 transition-opacity hover:opacity-80 flex-shrink-0">
+            <AppLogo className="h-9 w-9 sm:h-10 sm:w-10" />
+            <div className="flex flex-col gap-0 mt-0.5">
+              <h1 className="text-sm sm:text-base md:text-lg font-normal font-['Orbitron',_sans-serif] text-yellow-500 tracking-[0.12em] leading-tight drop-shadow-sm">
+                <span className="font-bold">SENTINEL</span> <span className="hidden xs:inline">SYSTEM</span>
               </h1>
-              <p className="text-[10px] sm:text-xs text-muted-foreground font-medium">
+              <p className="hidden md:block text-[10px] sm:text-xs text-muted-foreground font-medium truncate max-w-[200px] lg:max-w-none">
                 Data Center Satreskrim Polres Kutai Kartanegara
               </p>
             </div>
@@ -310,37 +446,37 @@ export function Header() {
         </div>
 
         {showFullHeader && (
-          <nav className="flex w-1/2 justify-center items-center space-x-2">
-              {filteredNavItems.map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={cn(
-                    'rounded-full px-4 py-1.5 text-sm font-medium transition-colors hover:bg-muted whitespace-nowrap',
-                    pathname.startsWith(item.href)
-                      ? 'bg-accent text-accent-foreground'
-                      : 'text-muted-foreground'
-                  )}
-                >
-                  {item.label}
-                </Link>
-              ))}
+          <nav className="hidden lg:flex items-center space-x-1 xl:space-x-2">
+            {filteredNavItems.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={cn(
+                  'rounded-full px-3 py-1.5 text-xs xl:text-sm font-medium transition-colors hover:bg-muted whitespace-nowrap',
+                  pathname.startsWith(item.href)
+                    ? 'bg-accent text-accent-foreground shadow-sm'
+                    : 'text-muted-foreground'
+                )}
+              >
+                {item.label}
+              </Link>
+            ))}
           </nav>
         )}
 
-        <div className={cn("flex items-center justify-end gap-2", !showFullHeader ? "w-auto" : "w-1/4")}>
+        <div className="flex items-center justify-end gap-1.5 sm:gap-2 flex-shrink-0">
           {!isOnline && (
-            <div className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-400 text-xs font-medium animate-pulse">
-              <WifiOff className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Modus Offline (Cache Aktif)</span>
+            <div className="flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-400 text-[10px] sm:text-xs font-medium animate-pulse">
+              <WifiOff className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+              <span className="hidden sm:inline">Offline</span>
             </div>
           )}
           <DropdownMenu onOpenChange={(open) => open && handleNotificationClick()}>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="relative">
-                <Bell />
+              <Button variant="ghost" size="icon" className="relative h-9 w-9">
+                <Bell className="h-4 w-4 sm:h-5 sm:w-5" />
                 {notificationCount > 0 && (
-                  <span className="absolute top-1.5 right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-xs text-white">
+                  <span className="absolute top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white">
                     {notificationCount}
                   </span>
                 )}
@@ -350,82 +486,92 @@ export function Header() {
             <DropdownMenuContent align="end" className="w-80">
               <DropdownMenuLabel>Notifikasi Terbaru</DropdownMenuLabel>
               <DropdownMenuSeparator />
-                  {notifications.length > 0 ? (
-                    <>
-                      {notifications.map(notif => (
-                        <DropdownMenuItem key={notif.id} onSelect={() => router.push(notif.targetUrl || '/laporan-polisi')}>
-                          <div className="flex items-start gap-3">
-                             {notif.type === 'attention' ? (
-                                <AlertTriangle className="h-4 w-4 text-destructive mt-1 flex-shrink-0" />
-                             ) : (
-                                <RefreshCcw className="h-4 w-4 text-muted-foreground mt-1 flex-shrink-0" />
-                             )}
-                             <div className="flex flex-col">
-                               <p className="text-sm font-medium">{notif.title}</p>
-                               <p className="text-xs text-muted-foreground">
-                                {notif.subtitle}
-                               </p>
-                               <p className="text-xs text-muted-foreground">
-                                {notif.timestamp?.toDate ? formatDistanceToNow(notif.timestamp.toDate(), { addSuffix: true, locale: id }) : 'Baru saja'}
-                               </p>
-                            </div>
-                          </div>
-                        </DropdownMenuItem>
-                      ))}
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem onSelect={(e) => e.preventDefault()} onClick={handleMarkAllAsRead} className="flex items-center justify-center text-xs text-muted-foreground cursor-pointer">
-                        <CheckCheck className="mr-2 h-3 w-3" />
-                        Tandai semua dibaca
-                      </DropdownMenuItem>
-                    </>
-                  ) : (
-                    <div className="px-2 py-4 text-center text-sm text-muted-foreground">
-                        Tidak ada notifikasi baru.
-                    </div>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
-              
-              {showFullHeader && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon">
-                      <PlusCircle />
-                      <span className="sr-only">New Entry</span>
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuLabel>Buat Entri Baru</DropdownMenuLabel>
-                    <DropdownMenuSeparator />
-                    {canCreateMasterData && (
-                      <>
-                        <DropdownMenuItem onClick={() => router.push('/pertambangan/new')}>
-                          <Landmark className="mr-2" />
-                          <span>Objek Pertambangan</span>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => router.push('/perkebunan/new')}>
-                          <GanttChartSquare className="mr-2" />
-                          <span>Objek Perkebunan</span>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => router.push('/lainnya/new')}>
-                          <PlusCircle className="mr-2" />
-                          <span>Objek Lainnya</span>
-                        </DropdownMenuItem>
-                      </>
-                    )}
-                    <DropdownMenuItem onSelect={() => setIsUnitDialogOpen(true)}>
-                      <ShieldHalf className="mr-2" />
-                      <span>Laporan Perkara</span>
+              {notifications.length > 0 ? (
+                <>
+                  {notifications.map(notif => (
+                    <DropdownMenuItem key={notif.id} onSelect={() => router.push(notif.targetUrl || '/laporan-polisi')}>
+                      <div className="flex items-start gap-3">
+                        {notif.type === 'attention' ? (
+                          <AlertTriangle className="h-4 w-4 text-destructive mt-1 flex-shrink-0" />
+                        ) : (
+                          <RefreshCcw className="h-4 w-4 text-muted-foreground mt-1 flex-shrink-0" />
+                        )}
+                        <div className="flex flex-col">
+                          <p className="text-sm font-medium">{notif.title}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {notif.subtitle}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {notif.timestamp?.toDate ? formatDistanceToNow(notif.timestamp.toDate(), { addSuffix: true, locale: id }) : 'Baru saja'}
+                          </p>
+                        </div>
+                      </div>
                     </DropdownMenuItem>
-                    {user?.role === 'Admin' && (
-                      <DropdownMenuItem onClick={() => router.push('/users')}>
-                        <Users className="mr-2" />
-                        <span>Manajemen Pengguna</span>
-                      </DropdownMenuItem>
-                    )}
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                  ))}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={(e) => e.preventDefault()} onClick={handleMarkAllAsRead} className="flex items-center justify-center text-xs text-muted-foreground cursor-pointer">
+                    <CheckCheck className="mr-2 h-3 w-3" />
+                    Tandai semua dibaca
+                  </DropdownMenuItem>
+                </>
+              ) : (
+                <div className="px-2 py-4 text-center text-sm text-muted-foreground">
+                  Tidak ada notifikasi baru.
+                </div>
               )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+              
+          {showFullHeader && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-9 w-9">
+                  <PlusCircle className="h-4 w-4 sm:h-5 sm:w-5" />
+                  <span className="sr-only">New Entry</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel>Buat Entri Baru</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {canCreateMasterData && (
+                  <>
+                    <DropdownMenuItem onClick={() => router.push('/pertambangan/new')}>
+                      <Landmark className="mr-2 h-4 w-4" />
+                      <span>Objek Pertambangan</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => router.push('/perkebunan/new')}>
+                      <GanttChartSquare className="mr-2 h-4 w-4" />
+                      <span>Objek Perkebunan</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => router.push('/lainnya/new')}>
+                      <PlusCircle className="mr-2 h-4 w-4" />
+                      <span>Objek Lainnya</span>
+                    </DropdownMenuItem>
+                  </>
+                )}
+                <DropdownMenuItem onSelect={() => setIsUnitDialogOpen(true)}>
+                  <ShieldHalf className="mr-2 h-4 w-4" />
+                  <span>Laporan Perkara</span>
+                </DropdownMenuItem>
+                {user?.role === 'Admin' && (
+                  <DropdownMenuItem onClick={() => router.push('/users')}>
+                    <Users className="mr-2 h-4 w-4" />
+                    <span>Manajemen Pengguna</span>
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9"
+            onClick={toggleFullscreen}
+            title={isFullscreen ? "Keluar Layar Penuh (Smart TV)" : "Mode Layar Penuh (Smart TV)"}
+          >
+            {isFullscreen ? <Minimize className="h-4 w-4 sm:h-5 sm:w-5" /> : <Maximize className="h-4 w-4 sm:h-5 sm:w-5" />}
+            <span className="sr-only">Mode TV Layar Penuh</span>
+          </Button>
           <UserNav />
         </div>
       </header>

@@ -83,7 +83,7 @@ export default function StafPage() {
   );
 
   return (
-    <div className="h-page flex flex-col p-4 md:p-6 space-y-4">
+    <div className="min-h-[calc(100vh-4rem)] lg:h-page flex flex-col p-3 sm:p-4 md:p-6 space-y-4">
       <div>
         <h2 className="text-2xl font-bold tracking-tight font-headline">
           Halo, {user.pangkat} {user.name}

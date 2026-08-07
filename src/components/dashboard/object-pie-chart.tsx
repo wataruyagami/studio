@@ -45,11 +45,10 @@ export function ObjectPieChart({ miningCount, plantationCount, lainnyaCount }: O
     return chartData.reduce((acc, curr) => acc + curr.value, 0);
   }, [chartData]);
 
-
   return (
     <ChartContainer
       config={chartConfig}
-      className="mx-auto aspect-square h-full"
+      className="mx-auto aspect-square h-full min-h-[190px] max-h-[240px] sm:max-h-[260px]"
     >
       <PieChart>
         <ChartTooltip
@@ -60,8 +59,8 @@ export function ObjectPieChart({ miningCount, plantationCount, lainnyaCount }: O
           data={chartData}
           dataKey="value"
           nameKey="name"
-          innerRadius={40}
-          strokeWidth={5}
+          innerRadius={48}
+          strokeWidth={6}
         >
         </Pie>
          <ChartLegend

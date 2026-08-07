@@ -179,103 +179,103 @@ export default function LaporanPolisiPage() {
 
   return (
     <>
-      <div className="h-page flex flex-col p-4 md:p-6 space-y-4">
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
+      <div className="min-h-[calc(100vh-4rem)] lg:h-page flex flex-col p-3 sm:p-4 md:p-6 space-y-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 p-3 sm:p-4">
+              <CardTitle className="text-xs sm:text-sm font-medium">
                 Total Perkara
               </CardTitle>
               <FileStack className="h-4 w-4 text-chart-1" />
             </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{isLoading ? '...' : stats.total}</div>
-              <p className="text-xs text-muted-foreground">Jumlah semua laporan perkara</p>
+            <CardContent className="p-3 sm:p-4 pt-0">
+              <div className="text-xl sm:text-2xl font-bold">{isLoading ? '...' : stats.total}</div>
+              <p className="text-[10px] sm:text-xs text-muted-foreground">Semua laporan perkara</p>
             </CardContent>
           </Card>
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">
-                Tahap Penyelidikan (Lidik)
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 p-3 sm:p-4">
+              <CardTitle className="text-xs sm:text-sm font-medium">
+                Penyelidikan (Lidik)
               </CardTitle>
               <FolderOpen className="h-4 w-4 text-chart-2" />
             </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{isLoading ? '...' : stats.lidik}</div>
-               <p className="text-xs text-muted-foreground">Perkara dalam proses lidik</p>
+            <CardContent className="p-3 sm:p-4 pt-0">
+              <div className="text-xl sm:text-2xl font-bold">{isLoading ? '...' : stats.lidik}</div>
+              <p className="text-[10px] sm:text-xs text-muted-foreground">Proses lidik</p>
             </CardContent>
           </Card>
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">
-                Tahap Penyidikan (Sidik)
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 p-3 sm:p-4">
+              <CardTitle className="text-xs sm:text-sm font-medium">
+                Penyidikan (Sidik)
               </CardTitle>
               <BookCopy className="h-4 w-4 text-chart-4" />
             </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{isLoading ? '...' : stats.sidik}</div>
-               <p className="text-xs text-muted-foreground">Perkara dalam proses sidik</p>
+            <CardContent className="p-3 sm:p-4 pt-0">
+              <div className="text-xl sm:text-2xl font-bold">{isLoading ? '...' : stats.sidik}</div>
+              <p className="text-[10px] sm:text-xs text-muted-foreground">Proses sidik</p>
             </CardContent>
           </Card>
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">
-                  Selesai (P21)
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 p-3 sm:p-4">
+              <CardTitle className="text-xs sm:text-sm font-medium">
+                Selesai (P21)
               </CardTitle>
               <CheckCircle className="h-4 w-4 text-green-500" />
             </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{isLoading ? '...' : stats.p21}</div>
-               <p className="text-xs text-muted-foreground">Perkara dinyatakan lengkap</p>
+            <CardContent className="p-3 sm:p-4 pt-0">
+              <div className="text-xl sm:text-2xl font-bold">{isLoading ? '...' : stats.p21}</div>
+              <p className="text-[10px] sm:text-xs text-muted-foreground">Dinyatakan lengkap</p>
             </CardContent>
           </Card>
-          <Card className={cn(stats.atensi > 0 && "border-destructive")}>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">
+          <Card className={cn("col-span-2 sm:col-span-1", stats.atensi > 0 && "border-destructive")}>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 p-3 sm:p-4">
+              <CardTitle className="text-xs sm:text-sm font-medium">
                 Perkara Atensi
               </CardTitle>
               <AlertTriangle className={cn("h-4 w-4 text-muted-foreground", stats.atensi > 0 && "text-destructive")} />
             </CardHeader>
-            <CardContent>
-              <div className={cn("text-2xl font-bold", stats.atensi > 0 && "text-destructive")}>
+            <CardContent className="p-3 sm:p-4 pt-0">
+              <div className={cn("text-xl sm:text-2xl font-bold", stats.atensi > 0 && "text-destructive")}>
                 {isLoading ? '...' : stats.atensi}
               </div>
-              <p className="text-xs text-muted-foreground">Perkara butuh perhatian khusus</p>
+              <p className="text-[10px] sm:text-xs text-muted-foreground">Butuh perhatian khusus</p>
             </CardContent>
           </Card>
         </div>
 
-        <div className="flex-1 grid grid-cols-1 md:grid-cols-10 gap-4 overflow-hidden">
+        <div className="flex-1 grid grid-cols-1 lg:grid-cols-10 gap-4 lg:overflow-hidden">
           {/* Kolom Kiri - Chart & Tabel */}
-          <div className="md:col-span-6 flex flex-col md:grid md:grid-rows-4 gap-4 h-full overflow-hidden">
-             <Card className="row-span-1 p-2 hidden md:block" ref={chartRef}>
+          <div className="lg:col-span-6 flex flex-col lg:grid lg:grid-rows-4 gap-4 min-h-[400px] lg:h-full lg:overflow-hidden">
+             <Card className="lg:row-span-1 p-2 hidden lg:block" ref={chartRef}>
                  <CaseStatusByUnitChart data={data || []} />
              </Card>
-             <div className="flex-1 md:row-span-3 flex flex-col overflow-hidden">
+             <div className="flex-1 lg:row-span-3 flex flex-col overflow-hidden min-h-[350px]">
                <DataTable
-              columns={tableColumns}
-              data={data || []}
-              isLoading={isLoading}
-              toolbarProps={{
-                filterColumnId: "nomor_laporan",
-                filterColumns: [
-                  { columnId: "status_perkara", title: "Filter by Status" },
-                  { columnId: "unit", title: "Filter by Unit" }
-                ],
-                onAddButtonClick: () => setIsUnitDialogOpen(true),
-                addLabel: "Tambah Perkara"
-              }}
-              onExport={handleExport}
-              onExportPdf={handleExportPdf}
-              onRowClick={handleRowClick}
-              selectedRowId={selectedCase?.id}
-              attentionRowIds={attentionCases}
-            />
+                columns={tableColumns}
+                data={data || []}
+                isLoading={isLoading}
+                toolbarProps={{
+                  filterColumnId: "nomor_laporan",
+                  filterColumns: [
+                    { columnId: "status_perkara", title: "Filter by Status" },
+                    { columnId: "unit", title: "Filter by Unit" }
+                  ],
+                  onAddButtonClick: () => setIsUnitDialogOpen(true),
+                  addLabel: "Tambah Perkara"
+                }}
+                onExport={handleExport}
+                onExportPdf={handleExportPdf}
+                onRowClick={handleRowClick}
+                selectedRowId={selectedCase?.id}
+                attentionRowIds={attentionCases}
+              />
              </div>
           </div>
 
           {/* Kolom Kanan - Detail */}
-          <Card className="md:col-span-4 flex flex-col h-full overflow-hidden">
+          <Card className="lg:col-span-4 flex flex-col h-auto lg:h-full max-h-[600px] lg:max-h-none overflow-hidden">
               <ScrollArea className="flex-1">
                   <LaporanPolisiDetail caseData={selectedCase} data={data || []} />
               </ScrollArea>

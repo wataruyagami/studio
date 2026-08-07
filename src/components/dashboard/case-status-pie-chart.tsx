@@ -42,7 +42,7 @@ export function CaseStatusPieChart({ processedCount, completedCount }: CaseStatu
   return (
     <ChartContainer
       config={chartConfig}
-      className="mx-auto aspect-square h-full"
+      className="mx-auto aspect-square h-full min-h-[190px] max-h-[240px] sm:max-h-[260px]"
     >
       <PieChart>
         <ChartTooltip
@@ -53,8 +53,8 @@ export function CaseStatusPieChart({ processedCount, completedCount }: CaseStatu
           data={chartData}
           dataKey="value"
           nameKey="name"
-          innerRadius={40}
-          strokeWidth={5}
+          innerRadius={48}
+          strokeWidth={6}
         >
         </Pie>
         <ChartLegend

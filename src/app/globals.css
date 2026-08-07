@@ -76,4 +76,60 @@
     color: inherit;
     @apply flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm;
   }
+
+  /* Smart TV & Remote Control D-Pad Spatial Focus Styles */
+  :focus-visible,
+  a:focus-visible,
+  button:focus-visible,
+  [tabindex]:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    outline: 3px solid hsl(var(--accent)) !important;
+    outline-offset: 2px !important;
+    box-shadow: 0 0 16px rgba(245, 158, 11, 0.6) !important;
+    z-index: 20 !important;
+  }
+
+  .h-page {
+    height: calc(100vh - 7.5rem);
+    max-height: calc(100vh - 7.5rem);
+    overflow: hidden;
+  }
+}
+
+/* Adaptive Fluid Typography System (Desktop Baseline Benchmark Ratio) */
+html {
+  font-size: clamp(13.5px, 0.9vw + 10px, 15px);
+  -webkit-text-size-adjust: 100%;
+}
+
+@media (min-width: 640px) {
+  html {
+    font-size: clamp(14.5px, 0.6vw + 11px, 15.5px);
+  }
+}
+
+@media (min-width: 1024px) {
+  html {
+    font-size: 16px; /* 100% Standard Desktop Benchmark Ratio */
+  }
+}
+
+@media (min-width: 1536px) {
+  html {
+    font-size: clamp(16px, 0.4vw + 10px, 17.5px);
+  }
+}
+
+/* 10-Foot UI Optimizations for Smart TVs & Large 4K Displays */
+@media (min-width: 1920px) {
+  html {
+    font-size: clamp(17.5px, 0.5vw + 8px, 20px);
+  }
+}
+
+@media (min-width: 2560px) {
+  html {
+    font-size: clamp(20px, 0.6vw + 6px, 24px);
+  }
 }

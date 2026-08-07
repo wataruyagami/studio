@@ -70,22 +70,22 @@ function AppBody({ children }: { children: React.ReactNode }) {
 
   if ((isUserLoading && !isPublicRoute) || (!user && !isPublicRoute)) {
     return (
-      <div className="flex flex-col h-screen">
-        <header className="sticky top-0 z-10 flex h-16 items-center border-b-2 bg-card px-4 md:px-6">
-          <Skeleton className="h-10 w-1/4" />
-          <div className="flex w-1/2 justify-center items-center space-x-2">
+      <div className="flex flex-col min-h-screen lg:h-screen">
+        <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b-2 bg-card px-4 md:px-6">
+          <Skeleton className="h-9 w-36 sm:w-48" />
+          <div className="hidden lg:flex items-center space-x-2">
             <Skeleton className="h-8 w-24 rounded-full" />
             <Skeleton className="h-8 w-24 rounded-full" />
             <Skeleton className="h-8 w-24 rounded-full" />
             <Skeleton className="h-8 w-24 rounded-full" />
           </div>
-          <div className="flex w-1/4 justify-end">
+          <div className="flex items-center space-x-2">
             <Skeleton className="h-9 w-9 rounded-full" />
           </div>
         </header>
-        <main className="flex-1 overflow-hidden p-0.5">
-          <div className="h-full w-full rounded-lg bg-card p-6">
-            <Skeleton className="h-full w-full" />
+        <main className="flex-1 overflow-y-auto lg:overflow-hidden p-2 sm:p-4">
+          <div className="h-full w-full rounded-lg bg-card p-4 sm:p-6">
+            <Skeleton className="h-full min-h-[300px] w-full" />
           </div>
         </main>
         <footer className="flex items-center justify-center h-12 bg-card border-t-2 px-4 md:px-6">
@@ -96,7 +96,7 @@ function AppBody({ children }: { children: React.ReactNode }) {
   }
 
   if (isPublicRoute) {
-    return <div className="h-screen">{children}</div>;
+    return <div className="min-h-screen">{children}</div>;
   }
   
   if (!user) {
@@ -104,9 +104,9 @@ function AppBody({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="flex flex-col h-screen">
+    <div className="flex flex-col min-h-screen lg:h-screen">
       <Header />
-      <main className="flex-1 overflow-hidden">
+      <main className="flex-1 overflow-y-auto lg:overflow-hidden pb-2 mb-1">
         <div className="h-full m-0.5">{children}</div>
       </main>
       <Footer />

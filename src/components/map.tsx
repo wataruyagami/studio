@@ -37,6 +37,13 @@ import {
   TreePine,
   Navigation,
   Flame,
+  Layers,
+  Plus,
+  Minus,
+  ChevronDown,
+  ChevronUp,
+  Minimize2,
+  Maximize2,
 } from 'lucide-react';
 import {Button} from './ui/button';
 import {useToast} from '@/hooks/use-toast';
@@ -83,11 +90,33 @@ type MapComponentProps = {
 
 const KUTAI_KARTANEGARA_CENTER = {lat: -0.444, lng: 116.992};
 
-function GoToCurrentLocationButton() {
+function CustomRightMapControls() {
   const map = useMap();
-  const {toast} = useToast();
+  const { toast } = useToast();
+  const [mapTypeId, setMapTypeId] = useState<'roadmap' | 'hybrid'>('roadmap');
 
-  const handleClick = () => {
+  const handleZoomIn = () => {
+    if (!map) return;
+    map.setZoom((map.getZoom() ?? 8) + 1);
+  };
+
+  const handleZoomOut = () => {
+    if (!map) return;
+    map.setZoom((map.getZoom() ?? 8) - 1);
+  };
+
+  const handleToggleMapStyle = () => {
+    if (!map) return;
+    const nextType = mapTypeId === 'roadmap' ? 'hybrid' : 'roadmap';
+    map.setMapTypeId(nextType);
+    setMapTypeId(nextType);
+    toast({
+      title: nextType === 'hybrid' ? 'Tampilan Satelit' : 'Tampilan Peta Jalan',
+      description: `Jenis peta diubah ke mode ${nextType === 'hybrid' ? 'Satelit + Label' : 'Peta Jalan (Vektor)'}.`,
+    });
+  };
+
+  const handleGoToLocation = () => {
     if (!map) return;
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
@@ -123,15 +152,53 @@ function GoToCurrentLocationButton() {
   };
 
   return (
-    <Button
-      variant="outline"
-      size="icon"
-      onClick={handleClick}
-      className="absolute top-2 right-2 z-10 bg-background/80 hover:bg-background"
-      aria-label="Go to my current location"
-    >
-      <LocateFixed className="h-4 w-4" />
-    </Button>
+    <div className="absolute bottom-4 right-3 z-10 flex flex-col gap-1.5 pointer-events-auto shadow-lg">
+      <Button
+        variant="outline"
+        size="icon"
+        onClick={handleGoToLocation}
+        className="h-9 w-9 rounded-md bg-background/80 hover:bg-background backdrop-blur-md border-border/60 shadow-md text-foreground"
+        title="Lokasi Saya saat Ini"
+        aria-label="Go to my current location"
+      >
+        <LocateFixed className="h-4 w-4" />
+      </Button>
+      <Button
+        variant="outline"
+        size="icon"
+        onClick={handleToggleMapStyle}
+        className={cn(
+          "h-9 w-9 rounded-md bg-background/80 hover:bg-background backdrop-blur-md border-border/60 shadow-md transition-colors",
+          mapTypeId === 'hybrid' && "bg-amber-500/20 border-amber-500/50 text-amber-500"
+        )}
+        title={mapTypeId === 'roadmap' ? 'Ganti ke Tampilan Satelit' : 'Ganti ke Tampilan Peta Jalan'}
+        aria-label="Toggle map style"
+      >
+        <Layers className="h-4 w-4" />
+      </Button>
+      <div className="flex flex-col rounded-md border border-border/60 bg-background/80 backdrop-blur-md shadow-md divide-y divide-border/50 overflow-hidden">
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={handleZoomIn}
+          className="h-9 w-9 rounded-none hover:bg-muted/80 text-foreground"
+          title="Perbesar (Zoom In)"
+          aria-label="Zoom In"
+        >
+          <Plus className="h-4 w-4" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={handleZoomOut}
+          className="h-9 w-9 rounded-none hover:bg-muted/80 text-foreground"
+          title="Perkecil (Zoom Out)"
+          aria-label="Zoom Out"
+        >
+          <Minus className="h-4 w-4" />
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -152,56 +219,81 @@ function MapLegend({
   mediumConfidenceCount?: number;
   lowConfidenceCount?: number;
 }) {
+  const [isCollapsed, setIsCollapsed] = useState(false);
+
   if (!showKml && !showWms && !showRealtime) return null;
 
+  if (isCollapsed) {
+    return (
+      <button
+        onClick={() => setIsCollapsed(false)}
+        className="absolute bottom-4 left-3 z-10 bg-background/85 hover:bg-background backdrop-blur-md transition-all duration-200 rounded-lg shadow-md border border-border/60 px-3 py-2 pointer-events-auto flex items-center gap-2 text-xs font-semibold text-foreground hover:border-accent"
+        title="Buka / Tampilkan Legenda Peta"
+      >
+        <Flame className="w-4 h-4 text-orange-500" />
+        <span>Legenda Hotspot</span>
+        <Maximize2 className="w-3.5 h-3.5 text-muted-foreground ml-1" />
+      </button>
+    );
+  }
+
   return (
-    <div className="absolute bottom-8 left-2 z-10 bg-background/65 backdrop-blur-md hover:bg-background/85 transition-all duration-300 rounded-lg shadow-lg border border-border/50 p-3 max-w-[280px] pointer-events-auto">
-      <h4 className="text-[11px] font-semibold mb-2 flex items-center gap-1.5 uppercase tracking-wider text-muted-foreground">
-        <Flame className="w-3.5 h-3.5 text-orange-500" /> Legenda Hotspot NASA FIRMS
-      </h4>
+    <div className="absolute bottom-4 left-3 z-10 bg-background/80 backdrop-blur-md hover:bg-background/95 transition-all duration-300 rounded-lg shadow-lg border border-border/60 p-2 sm:p-3 max-w-[200px] xs:max-w-[240px] sm:max-w-[280px] max-h-[35vh] sm:max-h-[220px] overflow-y-auto pointer-events-auto">
+      <div className="flex items-center justify-between gap-1 mb-2 pb-1 border-b border-border/40">
+        <h4 className="text-[10px] sm:text-[11px] font-semibold flex items-center gap-1.5 uppercase tracking-wider text-muted-foreground truncate">
+          <Flame className="w-3.5 h-3.5 text-orange-500 flex-shrink-0" /> Legenda Hotspot NASA
+        </h4>
+        <button
+          onClick={() => setIsCollapsed(true)}
+          className="text-muted-foreground hover:text-foreground p-1 rounded-md hover:bg-muted/60 transition-colors flex-shrink-0 flex items-center gap-1 text-[10px]"
+          title="Minimize Legenda Peta"
+        >
+          <Minimize2 className="w-3.5 h-3.5" />
+        </button>
+      </div>
 
       {showWms && (
-        <div className="mb-3 pb-2 border-b border-border/50">
-          <p className="text-[10px] text-muted-foreground font-medium mb-1.5">
-            Satelit NASA FIRMS WMS Overlay
+        <div className="mb-2.5 pb-2 border-b border-border/50">
+          <p className="text-[9px] sm:text-[10px] text-muted-foreground font-medium mb-1">
+            Satelit FIRMS WMS Overlay
           </p>
-          <div className="flex items-start gap-2">
-            <div className="w-6 h-6 rounded bg-gradient-to-r from-yellow-500 via-orange-500 to-red-600 border border-orange-400 flex items-center justify-center flex-shrink-0 mt-0.5 shadow-sm" />
-            <p className="text-[10px] leading-tight text-muted-foreground">
-              Citra thermal anomaly WMS layer dari satelit VIIRS SNPP, NOAA-20 & MODIS (real-time).
+          <div className="flex items-start gap-1.5">
+            <div className="w-5 h-5 rounded bg-gradient-to-r from-yellow-500 via-orange-500 to-red-600 border border-orange-400 flex items-center justify-center flex-shrink-0 mt-0.5 shadow-sm" />
+            <p className="text-[9px] sm:text-[10px] leading-tight text-muted-foreground">
+              Thermal anomaly WMS layer (VIIRS SNPP, NOAA-20 & MODIS).
             </p>
           </div>
         </div>
       )}
       
       {showRealtime && (
-        <div className={cn("mb-3 pb-2", showKml && "border-b border-border/50")}>
-          <p className="text-[10px] text-muted-foreground font-medium mb-2">
-            Data Titik Satelit Real-time (Total: {realtimeCount} titik)
+        <div className={cn("mb-2.5 pb-2", showKml && "border-b border-border/50")}>
+          <p className="text-[9px] sm:text-[10px] text-muted-foreground font-medium mb-1.5">
+            Titik Satelit Real-time ({realtimeCount} titik)
           </p>
-          <div className="space-y-2">
-            <div className="flex items-start gap-2">
-              <div className="w-6 h-6 rounded-full bg-red-50 border-red-300 border shadow-md flex items-center justify-center flex-shrink-0 mt-0.5">
-                <Flame className="w-3.5 h-3.5 text-red-500 animate-pulse" />
+          <div className="space-y-1.5">
+            <div className="flex items-start gap-1.5">
+              <div className="w-5 h-5 rounded-full bg-red-50 border-red-300 border shadow-md flex items-center justify-center flex-shrink-0 mt-0.5">
+                <Flame className="w-3 h-3 text-red-500 animate-pulse" />
               </div>
-              <p className="text-[10px] leading-tight text-muted-foreground">
-                <strong className="text-foreground">Tinggi / High (Merah):</strong> {highConfidenceCount} titik.
+              <p className="text-[9px] sm:text-[10px] leading-tight text-muted-foreground">
+                <strong className="text-foreground">Tinggi (Merah):</strong> {highConfidenceCount} titik.
               </p>
             </div>
-            <div className="flex items-start gap-2">
-              <div className="w-6 h-6 rounded-full bg-yellow-50 border-yellow-300 border shadow-sm flex items-center justify-center flex-shrink-0 mt-0.5">
-                <Flame className="w-3.5 h-3.5 text-yellow-500" />
+            <div className="flex items-start gap-1.5">
+              <div className="w-5 h-5 rounded-full bg-yellow-50 border-yellow-300 border shadow-sm flex items-center justify-center flex-shrink-0 mt-0.5">
+                <Flame className="w-3 h-3 text-yellow-500" />
               </div>
-              <p className="text-[10px] leading-tight text-muted-foreground">
-                <strong className="text-foreground">Sedang / Medium (Kuning):</strong> {mediumConfidenceCount} titik.
+              <p className="text-[9px] sm:text-[10px] leading-tight text-muted-foreground">
+                <strong className="text-foreground">Sedang (Kuning):</strong> {mediumConfidenceCount} titik.
               </p>
             </div>
-            <div className="flex items-start gap-2">
-              <div className="w-6 h-6 rounded-full bg-emerald-50 border-emerald-300 border shadow-sm flex items-center justify-center flex-shrink-0 mt-0.5">
-                <Flame className="w-3.5 h-3.5 text-emerald-500" />
+            <div className="flex items-start gap-1.5">
+              <div className="w-5 h-5 rounded-full bg-emerald-50 border-emerald-300 border shadow-sm flex items-center justify-center flex-shrink-0 mt-0.5">
+                <Flame className="w-3 h-3 text-emerald-500" />
               </div>
-              <p className="text-[10px] leading-tight text-muted-foreground">
-                <strong className="text-foreground">Rendah / Low (Hijau):</strong> {lowConfidenceCount} titik.
+              <p className="text-[9px] sm:text-[10px] leading-tight text-muted-foreground">
+                <strong className="text-foreground">Rendah (Hijau):</strong> {lowConfidenceCount} titik.
               </p>
             </div>
           </div>
@@ -210,15 +302,15 @@ function MapLegend({
 
       {showKml && (
         <div>
-          <p className="text-[10px] text-muted-foreground font-medium mb-1.5">
+          <p className="text-[9px] sm:text-[10px] text-muted-foreground font-medium mb-1">
             Data Historis (KMZ)
           </p>
-          <div className="flex items-start gap-2">
-            <div className="w-6 h-6 rounded-md bg-orange-100/50 border border-orange-300 flex items-center justify-center flex-shrink-0 mt-0.5">
-              <MapIcon className="w-3.5 h-3.5 text-orange-600" />
+          <div className="flex items-start gap-1.5">
+            <div className="w-5 h-5 rounded-md bg-orange-100/50 border border-orange-300 flex items-center justify-center flex-shrink-0 mt-0.5">
+              <MapIcon className="w-3 h-3 text-orange-600" />
             </div>
-            <p className="text-[10px] leading-tight text-muted-foreground">
-              Menampilkan area deteksi kebakaran LANCE dari produk Anomali Termal MODIS.
+            <p className="text-[9px] sm:text-[10px] leading-tight text-muted-foreground">
+              Area deteksi kebakaran LANCE MODIS.
             </p>
           </div>
         </div>
@@ -553,6 +645,8 @@ const CustomMarkerIcon = ({ subType, isSelected }: { subType: string, isSelected
 };
 
 function SectorLegend({ markers }: { markers: MarkerData[] }) {
+  const [isCollapsed, setIsCollapsed] = useState(false);
+
   const uniqueSubTypes = useMemo(() => {
     const set = new Set<string>();
     markers.forEach(m => {
@@ -565,20 +659,43 @@ function SectorLegend({ markers }: { markers: MarkerData[] }) {
 
   if (uniqueSubTypes.length === 0) return null;
 
+  if (isCollapsed) {
+    return (
+      <button
+        onClick={() => setIsCollapsed(false)}
+        className="absolute bottom-4 left-3 z-10 bg-background/85 hover:bg-background backdrop-blur-md transition-all duration-200 rounded-lg shadow-md border border-border/60 px-3 py-2 pointer-events-auto flex items-center gap-2 text-xs font-semibold text-foreground hover:border-accent"
+        title="Buka / Tampilkan Legenda Objek"
+      >
+        <MapIcon className="w-4 h-4 text-primary" />
+        <span>Legenda Objek ({uniqueSubTypes.length})</span>
+        <Maximize2 className="w-3.5 h-3.5 text-muted-foreground ml-1" />
+      </button>
+    );
+  }
+
   return (
-    <div className="absolute bottom-8 left-2 z-10 bg-background/65 backdrop-blur-md hover:bg-background/85 transition-all duration-300 rounded-lg shadow-lg border border-border/50 p-3 max-w-[260px] pointer-events-auto">
-      <h4 className="text-[11px] font-semibold mb-2 flex items-center gap-1.5 uppercase tracking-wider text-muted-foreground">
-        <MapIcon className="w-3.5 h-3.5 text-primary" /> Legenda Kategori Objek
-      </h4>
+    <div className="absolute bottom-4 left-3 z-10 bg-background/80 backdrop-blur-md hover:bg-background/95 transition-all duration-300 rounded-lg shadow-lg border border-border/60 p-2 sm:p-3 max-w-[200px] xs:max-w-[240px] sm:max-w-[260px] max-h-[35vh] sm:max-h-[220px] overflow-y-auto pointer-events-auto">
+      <div className="flex items-center justify-between gap-1 mb-2 pb-1 border-b border-border/40">
+        <h4 className="text-[10px] sm:text-[11px] font-semibold flex items-center gap-1.5 uppercase tracking-wider text-muted-foreground truncate">
+          <MapIcon className="w-3.5 h-3.5 text-primary flex-shrink-0" /> Legenda Objek
+        </h4>
+        <button
+          onClick={() => setIsCollapsed(true)}
+          className="text-muted-foreground hover:text-foreground p-1 rounded-md hover:bg-muted/60 transition-colors flex-shrink-0 flex items-center gap-1 text-[10px]"
+          title="Minimize Legenda Objek"
+        >
+          <Minimize2 className="w-3.5 h-3.5" />
+        </button>
+      </div>
       <div className="space-y-1.5 max-h-[160px] overflow-y-auto pr-1">
         {uniqueSubTypes.map(st => {
           const style = getCategoryStyle(st, false);
           return (
             <div key={st} className="flex items-center gap-2">
-              <div className={cn("rounded-full flex items-center justify-center flex-shrink-0 w-6 h-6 border", style.className.replace('hover:scale-110', ''))}>
+              <div className={cn("rounded-full flex items-center justify-center flex-shrink-0 w-5 h-5 border", style.className.replace('hover:scale-110', ''))}>
                 {React.cloneElement(style.icon, { className: 'h-3 w-3' })}
               </div>
-              <span className="text-[11px] font-medium text-foreground truncate">{st}</span>
+              <span className="text-[10px] sm:text-[11px] font-medium text-foreground truncate">{st}</span>
             </div>
           );
         })}
@@ -818,7 +935,7 @@ export function MapComponent({
           gestureHandling={'greedy'}
           disableDefaultUI={true}
           mapId={'9fb983ff186ad4fab6235a86'}
-          mapTypeControl={true}
+          mapTypeControl={false}
           streetViewControl={false}
           fullscreenControl={false}
         >
@@ -916,6 +1033,7 @@ export function MapComponent({
               </div>
             </InfoWindow>
           )}
+          <CustomRightMapControls />
         </Map>
         <MapLegend 
           showKml={showKml} 
@@ -929,7 +1047,6 @@ export function MapComponent({
         {!showKml && !showWms && !showRealtime && (
           <SectorLegend markers={regularMarkers} />
         )}
-        <GoToCurrentLocationButton />
       </APIProvider>
     </Card>
   );

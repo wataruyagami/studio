@@ -372,123 +372,130 @@ function AdminDashboard() {
 
 
   return (
-    <div className="flex flex-col h-full space-y-4 p-4 md:p-6">
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2 md:gap-4">
+    <div className="min-h-[calc(100vh-7.5rem)] lg:h-page lg:max-h-[calc(100vh-7.5rem)] flex flex-col space-y-3 p-3 sm:p-4 overflow-hidden pb-4 mb-2">
+      {/* Translucent Muted Yellow Highlight Container for Stat Cards Row */}
+      <div className="bg-amber-500/10 dark:bg-amber-500/15 backdrop-blur-md border border-amber-500/30 p-2.5 sm:p-3 rounded-xl shadow-md ring-1 ring-amber-500/20 flex-shrink-0 relative">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3 md:gap-4">
         {canAccessMasterData && (
           <>
-            <Card className="bg-amber-50/50 dark:bg-amber-900/10 border-amber-200 dark:border-amber-800/50">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-xs md:text-sm font-medium text-amber-900 dark:text-amber-200">
+            <Card className="bg-amber-50/50 dark:bg-amber-900/10 border-amber-200 dark:border-amber-800/50 p-2.5 sm:p-3 flex items-center justify-between">
+              <div className="flex items-center gap-2 overflow-hidden">
+                <Landmark className="h-4 w-4 text-amber-600 dark:text-amber-400 flex-shrink-0" />
+                <span className="text-xs sm:text-sm font-medium text-amber-900 dark:text-amber-200 truncate">
                   Objek Tambang
-                </CardTitle>
-                <Landmark className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-xl md:text-2xl font-bold text-amber-950 dark:text-amber-100">{isLoading ? '...' : stats.totalMinings}</div>
-              </CardContent>
+                </span>
+              </div>
+              <span className="text-base sm:text-lg font-bold text-amber-950 dark:text-amber-100 ml-2 flex-shrink-0">
+                {isLoading ? '...' : stats.totalMinings}
+              </span>
             </Card>
-            <Card className="bg-emerald-50/50 dark:bg-emerald-900/10 border-emerald-200 dark:border-emerald-800/50">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-xs md:text-sm font-medium text-emerald-900 dark:text-emerald-200">
+            <Card className="bg-emerald-50/50 dark:bg-emerald-900/10 border-emerald-200 dark:border-emerald-800/50 p-2.5 sm:p-3 flex items-center justify-between">
+              <div className="flex items-center gap-2 overflow-hidden">
+                <GanttChartSquare className="h-4 w-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
+                <span className="text-xs sm:text-sm font-medium text-emerald-900 dark:text-emerald-200 truncate">
                   Objek Perkebunan
-                </CardTitle>
-                <GanttChartSquare className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-xl md:text-2xl font-bold text-emerald-950 dark:text-emerald-100">{isLoading ? '...' : stats.totalPlantations}</div>
-              </CardContent>
+                </span>
+              </div>
+              <span className="text-base sm:text-lg font-bold text-emerald-950 dark:text-emerald-100 ml-2 flex-shrink-0">
+                {isLoading ? '...' : stats.totalPlantations}
+              </span>
             </Card>
-            <Card className="bg-blue-50/50 dark:bg-blue-900/10 border-blue-200 dark:border-blue-800/50">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-xs md:text-sm font-medium text-blue-900 dark:text-blue-200">
+            <Card className="bg-blue-50/50 dark:bg-blue-900/10 border-blue-200 dark:border-blue-800/50 p-2.5 sm:p-3 flex items-center justify-between">
+              <div className="flex items-center gap-2 overflow-hidden">
+                <FolderGit2 className="h-4 w-4 text-blue-600 dark:text-blue-400 flex-shrink-0" />
+                <span className="text-xs sm:text-sm font-medium text-blue-900 dark:text-blue-200 truncate">
                   Objek Lainnya
-                </CardTitle>
-                <FolderGit2 className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-xl md:text-2xl font-bold text-blue-950 dark:text-blue-100">{isLoading ? '...' : stats.totalOthers}</div>
-              </CardContent>
+                </span>
+              </div>
+              <span className="text-base sm:text-lg font-bold text-blue-950 dark:text-blue-100 ml-2 flex-shrink-0">
+                {isLoading ? '...' : stats.totalOthers}
+              </span>
             </Card>
           </>
         )}
         {isKanitNonTipidter && (
           <>
-            <Card className="bg-slate-50/50 dark:bg-slate-900/10 border-slate-200 dark:border-slate-800/50">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-xs md:text-sm font-medium text-slate-900 dark:text-slate-200">
+            <Card className="bg-slate-50/50 dark:bg-slate-900/10 border-slate-200 dark:border-slate-800/50 p-2.5 sm:p-3 flex items-center justify-between">
+              <div className="flex items-center gap-2 overflow-hidden">
+                <List className="h-4 w-4 text-slate-600 dark:text-slate-400 flex-shrink-0" />
+                <span className="text-xs sm:text-sm font-medium text-slate-900 dark:text-slate-200 truncate">
                   Jumlah Laporan
-                </CardTitle>
-                <List className="h-4 w-4 text-slate-600 dark:text-slate-400" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-xl md:text-2xl font-bold text-slate-950 dark:text-slate-100">{isLoading ? '...' : stats.totalCases}</div>
-              </CardContent>
+                </span>
+              </div>
+              <span className="text-base sm:text-lg font-bold text-slate-950 dark:text-slate-100 ml-2 flex-shrink-0">
+                {isLoading ? '...' : stats.totalCases}
+              </span>
             </Card>
-            <Card className="bg-red-50/50 dark:bg-red-900/10 border-red-200 dark:border-red-800/50">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-xs md:text-sm font-medium text-red-900 dark:text-red-200">
+            <Card className="bg-red-50/50 dark:bg-red-900/10 border-red-200 dark:border-red-800/50 p-2.5 sm:p-3 flex items-center justify-between">
+              <div className="flex items-center gap-2 overflow-hidden">
+                <ShieldHalf className="h-4 w-4 text-red-600 dark:text-red-400 flex-shrink-0" />
+                <span className="text-xs sm:text-sm font-medium text-red-900 dark:text-red-200 truncate">
                   Perkara Dihentikan
-                </CardTitle>
-                <ShieldHalf className="h-4 w-4 text-red-600 dark:text-red-400" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-xl md:text-2xl font-bold text-red-950 dark:text-red-100">{isLoading ? '...' : stats.stoppedCases}</div>
-              </CardContent>
+                </span>
+              </div>
+              <span className="text-base sm:text-lg font-bold text-red-950 dark:text-red-100 ml-2 flex-shrink-0">
+                {isLoading ? '...' : stats.stoppedCases}
+              </span>
             </Card>
-            <Card className="bg-indigo-50/50 dark:bg-indigo-900/10 border-indigo-200 dark:border-indigo-800/50">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-xs md:text-sm font-medium text-indigo-900 dark:text-indigo-200">
+            <Card className="bg-indigo-50/50 dark:bg-indigo-900/10 border-indigo-200 dark:border-indigo-800/50 p-2.5 sm:p-3 flex items-center justify-between">
+              <div className="flex items-center gap-2 overflow-hidden">
+                <FileText className="h-4 w-4 text-indigo-600 dark:text-indigo-400 flex-shrink-0" />
+                <span className="text-xs sm:text-sm font-medium text-indigo-900 dark:text-indigo-200 truncate">
                   Unit Terbanyak
-                </CardTitle>
-                <FileText className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-sm md:text-base font-bold text-indigo-950 dark:text-indigo-100 line-clamp-1" title={stats.topUnit}>
-                  {isLoading ? '...' : (stats.topUnit !== '-' ? `${stats.topUnit} (${stats.topUnitCount})` : '-')}
-                </div>
-              </CardContent>
+                </span>
+              </div>
+              <span className="text-xs sm:text-sm font-bold text-indigo-950 dark:text-indigo-100 ml-2 truncate" title={stats.topUnit}>
+                {isLoading ? '...' : (stats.topUnit !== '-' ? `${stats.topUnit} (${stats.topUnitCount})` : '-')}
+              </span>
             </Card>
           </>
         )}
-        <Card className={cn("bg-purple-50/50 dark:bg-purple-900/10 border-purple-200 dark:border-purple-800/50", (!canAccessMasterData && !isKanitNonTipidter) && "lg:col-start-1")}>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-xs md:text-sm font-medium text-purple-900 dark:text-purple-200">
+        <Card className={cn("bg-purple-50/50 dark:bg-purple-900/10 border-purple-200 dark:border-purple-800/50 p-2.5 sm:p-3 flex items-center justify-between", (!canAccessMasterData && !isKanitNonTipidter) && "lg:col-start-1")}>
+          <div className="flex items-center gap-2 overflow-hidden">
+            <ShieldHalf className="h-4 w-4 text-purple-600 dark:text-purple-400 flex-shrink-0" />
+            <span className="text-xs sm:text-sm font-medium text-purple-900 dark:text-purple-200 truncate">
               Perkara Proses
-            </CardTitle>
-            <ShieldHalf className="h-4 w-4 text-purple-600 dark:text-purple-400" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-xl md:text-2xl font-bold text-purple-950 dark:text-purple-100">{isLoading ? '...' : stats.processedCases}</div>
-          </CardContent>
+            </span>
+          </div>
+          <span className="text-base sm:text-lg font-bold text-purple-950 dark:text-purple-100 ml-2 flex-shrink-0">
+            {isLoading ? '...' : stats.processedCases}
+          </span>
         </Card>
-        <Card className="bg-teal-50/50 dark:bg-teal-900/10 border-teal-200 dark:border-teal-800/50">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-xs md:text-sm font-medium text-teal-900 dark:text-teal-200">
+        <Card className="bg-teal-50/50 dark:bg-teal-900/10 border-teal-200 dark:border-teal-800/50 p-2.5 sm:p-3 flex items-center justify-between">
+          <div className="flex items-center gap-2 overflow-hidden">
+            <CheckCircle className="h-4 w-4 text-teal-600 dark:text-teal-400 flex-shrink-0" />
+            <span className="text-xs sm:text-sm font-medium text-teal-900 dark:text-teal-200 truncate">
               Perkara Selesai
-            </CardTitle>
-            <CheckCircle className="h-4 w-4 text-teal-600 dark:text-teal-400" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-xl md:text-2xl font-bold text-teal-950 dark:text-teal-100">{isLoading ? '...' : stats.completedCases}</div>
-          </CardContent>
+            </span>
+          </div>
+          <span className="text-base sm:text-lg font-bold text-teal-950 dark:text-teal-100 ml-2 flex-shrink-0">
+            {isLoading ? '...' : stats.completedCases}
+          </span>
         </Card>
-        <Card className={cn("bg-rose-50/50 dark:bg-rose-900/10 border-rose-200 dark:border-rose-800/50", stats.attentionCases > 0 && "border-rose-500 bg-rose-100 dark:bg-rose-900/30")}>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-xs md:text-sm font-medium text-rose-900 dark:text-rose-200">
+        <Card className={cn("bg-rose-50/50 dark:bg-rose-900/10 border-rose-200 dark:border-rose-800/50 p-2.5 sm:p-3 flex items-center justify-between", stats.attentionCases > 0 && "border-rose-500 bg-rose-100 dark:bg-rose-900/30")}>
+          <div className="flex items-center gap-2 overflow-hidden">
+            <AlertTriangle className={cn("h-4 w-4 text-rose-600 dark:text-rose-400 flex-shrink-0", stats.attentionCases > 0 && "text-rose-600 dark:text-rose-500 animate-pulse")} />
+            <span className="text-xs sm:text-sm font-medium text-rose-900 dark:text-rose-200 truncate">
               Perkara Atensi
-            </CardTitle>
-            <AlertTriangle className={cn("h-4 w-4 text-rose-600 dark:text-rose-400", stats.attentionCases > 0 && "text-rose-600 dark:text-rose-500 animate-pulse")} />
-          </CardHeader>
-          <CardContent>
-            <div className={cn("text-xl md:text-2xl font-bold text-rose-950 dark:text-rose-100", stats.attentionCases > 0 && "text-rose-600 dark:text-rose-400")}>
-              {isLoading ? '...' : stats.attentionCases}
-            </div>
-          </CardContent>
+            </span>
+          </div>
+          <span className={cn("text-base sm:text-lg font-bold text-rose-950 dark:text-rose-100 ml-2 flex-shrink-0", stats.attentionCases > 0 && "text-rose-600 dark:text-rose-400")}>
+            {isLoading ? '...' : stats.attentionCases}
+          </span>
         </Card>
+        </div>
+      </div>
+
+      {/* Real Ruler-Shaped Horizontal Divider Line (Pembatas Nyata Berbentuk Penggaris) */}
+      <div className="relative my-0.5 flex items-center justify-center flex-shrink-0 select-none" aria-hidden="true">
+        <div className="w-full h-2.5 rounded bg-amber-500/10 border-t border-b border-amber-500/40 relative overflow-hidden flex items-end justify-between px-1 shadow-sm">
+          <div className="absolute inset-0 bg-[repeating-linear-gradient(90deg,rgba(245,158,11,0.6)_0_1.5px,transparent_1.5px_12px)] opacity-75" />
+          <div className="absolute inset-0 bg-[repeating-linear-gradient(90deg,rgba(217,119,6,0.95)_0_2px,transparent_2px_48px)] h-1.5" />
+        </div>
       </div>
 
       {/* Mobile Tab Navigator (Hidden on Desktop) */}
-      <div className="flex lg:hidden rounded-lg bg-muted/60 p-1 gap-1">
+      <div className="flex lg:hidden rounded-lg bg-muted/60 p-1 gap-1 flex-shrink-0">
         <button
           onClick={() => setMobileTab('map')}
           className={cn(
@@ -525,15 +532,15 @@ function AdminDashboard() {
       </div>
 
       {/* Desktop Grid Layout (Hidden on Mobile) */}
-      <div className="hidden lg:grid lg:grid-cols-4 gap-4 flex-1 overflow-hidden">
-        <Card className="lg:col-span-1 flex flex-col overflow-hidden">
-          <CardHeader className="pb-2">
+      <div className="hidden lg:grid lg:grid-cols-4 gap-4 flex-1 min-h-0 overflow-hidden lg:max-h-[calc(100vh-13rem)]">
+        <Card className="lg:col-span-1 flex flex-col overflow-hidden h-full max-h-[calc(100vh-13rem)]">
+          <CardHeader className="pb-2 flex-shrink-0">
             <CardTitle className="text-base flex items-center gap-2">
               <List className="h-4 w-4" />
               Aktivitas Terbaru
             </CardTitle>
           </CardHeader>
-          <CardContent className="p-0 flex-1">
+          <CardContent className="p-0 flex-1 min-h-0 overflow-hidden">
              <ScrollArea className="h-full">
                 {isLoadingMasterData ? (
                     <div className="p-4 space-y-4">
@@ -548,8 +555,16 @@ function AdminDashboard() {
                             return (
                                 <div 
                                     key={item.id} 
-                                    className={cn("flex items-center p-2 rounded-md hover:bg-muted/50 cursor-pointer", isSelected && "bg-accent text-accent-foreground")}
+                                    tabIndex={0}
+                                    role="button"
+                                    className={cn("flex items-center p-2 rounded-md hover:bg-muted/50 focus-visible:bg-accent focus-visible:text-accent-foreground cursor-pointer transition-colors", isSelected && "bg-accent text-accent-foreground")}
                                     onClick={() => handleItemClick(item.id)}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Enter' || e.key === ' ') {
+                                            e.preventDefault();
+                                            handleItemClick(item.id);
+                                        }
+                                    }}
                                 >
                                     <Icon className="h-5 w-5 mr-3 flex-shrink-0" />
                                     <div className="flex-1 overflow-hidden">
@@ -576,7 +591,7 @@ function AdminDashboard() {
             </ScrollArea>
           </CardContent>
         </Card>
-        <div className="lg:col-span-2 relative">
+        <div className="lg:col-span-2 relative h-full min-h-[380px] max-h-[calc(100vh-13rem)] rounded-lg overflow-hidden border">
             <MapControls />
             <MapComponent 
               markers={mapMarkers}
@@ -591,7 +606,7 @@ function AdminDashboard() {
               zoom={selectedItem ? 14 : undefined}
             />
         </div>
-        <Card className="lg:col-span-1 flex flex-col overflow-hidden">
+        <Card className="lg:col-span-1 flex flex-col overflow-hidden h-full max-h-[calc(100vh-13rem)]">
           <ScrollArea className="h-full w-full">
             {renderDetailView()}
           </ScrollArea>
