@@ -139,13 +139,17 @@ function MapLegend({
   showWms,
   showRealtime, 
   realtimeCount = 0, 
-  highConfidenceCount = 0 
+  highConfidenceCount = 0,
+  mediumConfidenceCount = 0,
+  lowConfidenceCount = 0,
 }: { 
   showKml?: boolean; 
   showWms?: boolean;
   showRealtime?: boolean; 
   realtimeCount?: number; 
   highConfidenceCount?: number;
+  mediumConfidenceCount?: number;
+  lowConfidenceCount?: number;
 }) {
   if (!showKml && !showWms && !showRealtime) return null;
 
@@ -180,15 +184,23 @@ function MapLegend({
                 <Flame className="w-3.5 h-3.5 text-red-500 animate-pulse" />
               </div>
               <p className="text-[10px] leading-tight text-muted-foreground">
-                <strong className="text-foreground">Tingkat Tinggi (h):</strong> {highConfidenceCount} titik dengan probabilitas sangat tinggi.
+                <strong className="text-foreground">Tinggi / High (Merah):</strong> {highConfidenceCount} titik.
               </p>
             </div>
             <div className="flex items-start gap-2">
-              <div className="w-6 h-6 rounded-full bg-background border-orange-200 border shadow-sm flex items-center justify-center flex-shrink-0 mt-0.5">
-                <Flame className="w-3.5 h-3.5 text-orange-500" />
+              <div className="w-6 h-6 rounded-full bg-yellow-50 border-yellow-300 border shadow-sm flex items-center justify-center flex-shrink-0 mt-0.5">
+                <Flame className="w-3.5 h-3.5 text-yellow-500" />
               </div>
               <p className="text-[10px] leading-tight text-muted-foreground">
-                <strong className="text-foreground">Nominal / Rendah (n/l):</strong> {realtimeCount - highConfidenceCount} titik terdeteksi.
+                <strong className="text-foreground">Sedang / Medium (Kuning):</strong> {mediumConfidenceCount} titik.
+              </p>
+            </div>
+            <div className="flex items-start gap-2">
+              <div className="w-6 h-6 rounded-full bg-emerald-50 border-emerald-300 border shadow-sm flex items-center justify-center flex-shrink-0 mt-0.5">
+                <Flame className="w-3.5 h-3.5 text-emerald-500" />
+              </div>
+              <p className="text-[10px] leading-tight text-muted-foreground">
+                <strong className="text-foreground">Rendah / Low (Hijau):</strong> {lowConfidenceCount} titik.
               </p>
             </div>
           </div>
@@ -320,6 +332,8 @@ const getCategoryStyle = (subType: string, isSelected: boolean) => {
   // Hotspots
   if (st.includes('confidence')) {
     const isHigh = st.includes('high') || st.includes(': h');
+    const isLow = st.includes('low') || st.includes(': l');
+
     if (isHigh) {
       return {
         icon: <Flame className="h-3.5 w-3.5 text-red-500 animate-pulse" />,
@@ -328,11 +342,20 @@ const getCategoryStyle = (subType: string, isSelected: boolean) => {
           : 'w-6 h-6 bg-red-50/70 border-red-300/80 shadow-md hover:scale-110 opacity-70'
       };
     }
+    if (isLow) {
+      return {
+        icon: <Flame className="h-3.5 w-3.5 text-emerald-500" />,
+        className: isSelected 
+          ? 'w-8 h-8 bg-emerald-100/90 text-emerald-600 border-emerald-500 shadow-lg z-50 ring-2 ring-emerald-400 opacity-90' 
+          : 'w-6 h-6 bg-emerald-50/70 border-emerald-300/80 shadow-sm hover:scale-110 opacity-70'
+      };
+    }
+    // Medium / Nominal (Kuning)
     return {
-      icon: <Flame className="h-3.5 w-3.5 text-orange-500" />,
+      icon: <Flame className="h-3.5 w-3.5 text-yellow-500" />,
       className: isSelected 
-        ? 'w-8 h-8 bg-orange-100/90 text-orange-600 border-orange-500 shadow-lg z-50 ring-2 ring-orange-400 opacity-90' 
-        : 'w-6 h-6 bg-background/70 border-orange-200/80 shadow-sm hover:scale-110 opacity-70'
+        ? 'w-8 h-8 bg-yellow-100/90 text-yellow-600 border-yellow-500 shadow-lg z-50 ring-2 ring-yellow-400 opacity-90' 
+        : 'w-6 h-6 bg-yellow-50/70 border-yellow-300/80 shadow-sm hover:scale-110 opacity-70'
     };
   }
 
@@ -582,7 +605,24 @@ export function MapComponent({
   }, [validMarkers, showRealtime, showKml, isHotspotMarker]);
 
   const highConfidenceData = useMemo(() => {
-    return hotspotsData.filter((m: MarkerData) => (m.subType || "").toLowerCase().includes('high') || (m.subType || "").toLowerCase().includes(': h'));
+    return hotspotsData.filter((m: MarkerData) => {
+      const conf = (m.confidence || m.subType || "").toLowerCase();
+      return conf.includes('high') || conf.includes(': h');
+    });
+  }, [hotspotsData]);
+
+  const mediumConfidenceData = useMemo(() => {
+    return hotspotsData.filter((m: MarkerData) => {
+      const conf = (m.confidence || m.subType || "").toLowerCase();
+      return conf.includes('medium') || conf.includes('nominal') || conf.includes(': m') || conf.includes(': n');
+    });
+  }, [hotspotsData]);
+
+  const lowConfidenceData = useMemo(() => {
+    return hotspotsData.filter((m: MarkerData) => {
+      const conf = (m.confidence || m.subType || "").toLowerCase();
+      return conf.includes('low') || conf.includes(': l');
+    });
   }, [hotspotsData]);
 
   // Handle marker clicks: hotspots open popup internally, non-hotspots propagate to dashboard
@@ -812,6 +852,8 @@ export function MapComponent({
           showRealtime={showRealtime} 
           realtimeCount={hotspotsData.length} 
           highConfidenceCount={highConfidenceData.length} 
+          mediumConfidenceCount={mediumConfidenceData.length}
+          lowConfidenceCount={lowConfidenceData.length}
         />
         {!showKml && !showWms && !showRealtime && (
           <SectorLegend markers={regularMarkers} />

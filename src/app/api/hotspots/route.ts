@@ -127,6 +127,20 @@ function parseKmzPlacemarks(kmlText: string): HotspotRawItem[] {
 /**
  * Deduplicates exact nearby points within ~0.003 degrees (~300m) while preserving exact real GPS coordinates.
  */
+function formatConfidence(conf: any): 'High' | 'Medium' | 'Low' {
+    if (conf == null) return 'Medium';
+    const confStr = String(conf).trim().toLowerCase();
+    const num = Number(confStr);
+    if (!isNaN(num)) {
+        if (num >= 80) return 'High';
+        if (num >= 40) return 'Medium';
+        return 'Low';
+    }
+    if (confStr.includes('h') || confStr === 'high') return 'High';
+    if (confStr.includes('l') || confStr === 'low') return 'Low';
+    return 'Medium'; // default 'n' or 'nominal' or 'm' or 'medium'
+}
+
 function mergeNearbyHotspots(rawItems: HotspotRawItem[], thresholdDeg = 0.003) {
     const clusters: Array<{
         id: string;
@@ -165,10 +179,12 @@ function mergeNearbyHotspots(rawItems: HotspotRawItem[], thresholdDeg = 0.003) {
 
             if (item.satellite) matchedCluster.sources.add(item.satellite);
 
-            // High confidence priority
-            const itemConf = String(item.confidence || '').toLowerCase();
-            if (itemConf.includes('h') || itemConf.includes('high')) {
-                matchedCluster.confidence = 'High';
+            // Confidence priority: High (3) > Medium (2) > Low (1)
+            const confRank: Record<string, number> = { 'High': 3, 'Medium': 2, 'Low': 1 };
+            const itemConf = formatConfidence(item.confidence);
+            const currentConf = formatConfidence(matchedCluster.confidence);
+            if ((confRank[itemConf] || 1) > (confRank[currentConf] || 1)) {
+                matchedCluster.confidence = itemConf;
             }
 
             // Prefer rich administrative location
@@ -200,7 +216,7 @@ function mergeNearbyHotspots(rawItems: HotspotRawItem[], thresholdDeg = 0.003) {
                 id: item.id,
                 latitude: item.latitude,
                 longitude: item.longitude,
-                confidence: item.confidence || 'n',
+                confidence: formatConfidence(item.confidence),
                 sources: initialSources,
                 location: item.location || `Lat: ${item.latitude.toFixed(4)}, Lng: ${item.longitude.toFixed(4)}`,
                 desa: item.desa,
@@ -227,8 +243,7 @@ function mergeNearbyHotspots(rawItems: HotspotRawItem[], thresholdDeg = 0.003) {
         const hasKmz = c.mergedPoints.some(p => p.isKmz || (p.satellite && p.satellite.includes('KMZ')));
         const hasSatellite = c.mergedPoints.some(p => !p.isKmz && (p.satellite && !p.satellite.includes('KMZ')));
 
-        const confLower = String(c.confidence).toLowerCase();
-        const formattedConf = (confLower.includes('h') || confLower.includes('high')) ? 'High' : (confLower.includes('n') || confLower.includes('nominal')) ? 'Nominal' : 'Low';
+        const formattedConf = formatConfidence(c.confidence);
 
         return {
             id: c.id,
