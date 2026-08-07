@@ -3,6 +3,14 @@
 import { GOOGLE_MAPS_API_KEY } from '@/firebase/config';
 
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
+
+type GeoLocationData = {
+  desa: string;
+  kecamatan: string;
+  kabupaten: string;
+  provinsi: string;
+  isLoading: boolean;
+};
 import {
   APIProvider,
   Map,
@@ -42,6 +50,10 @@ type MarkerData = {
   name: string;
   subType: string;
   location?: string;
+  desa?: string;
+  kecamatan?: string;
+  kabupaten?: string;
+  provinsi?: string;
   brightness?: number | null;
   confidence?: string;
   acq_date?: string;
@@ -236,7 +248,24 @@ const ClusteredHotspotMarkers = ({
 
   useEffect(() => {
     if (!map) return;
-    const newClusterer = new MarkerClusterer({ map });
+    const renderer = {
+      render: ({ count, position }: { count: number; position: google.maps.LatLng }) => {
+        const color = count > 50 ? 'rgba(239, 68, 68, 0.75)' : count > 20 ? 'rgba(249, 115, 22, 0.75)' : 'rgba(234, 179, 8, 0.75)';
+        const div = document.createElement('div');
+        div.className = 'flex items-center justify-center rounded-full text-white font-bold text-xs shadow-md border border-white/60 backdrop-blur-xs transition-transform hover:scale-110';
+        div.style.backgroundColor = color;
+        div.style.width = count > 50 ? '36px' : count > 20 ? '32px' : '28px';
+        div.style.height = count > 50 ? '36px' : count > 20 ? '32px' : '28px';
+        div.innerText = String(count);
+
+        return new google.maps.marker.AdvancedMarkerElement({
+          position,
+          content: div,
+          zIndex: 1000 + count,
+        });
+      }
+    };
+    const newClusterer = new MarkerClusterer({ map, renderer });
     setClusterer(newClusterer);
     return () => {
       newClusterer.clearMarkers();
@@ -292,12 +321,16 @@ const getCategoryStyle = (subType: string, isSelected: boolean) => {
     if (isHigh) {
       return {
         icon: <Flame className="h-3.5 w-3.5 text-red-500 animate-pulse" />,
-        className: isSelected ? 'w-8 h-8 bg-red-100 text-red-600 border-red-500 shadow-lg z-50 ring-2 ring-red-400' : 'w-6 h-6 bg-red-50 border-red-300 shadow-md hover:scale-110'
+        className: isSelected 
+          ? 'w-8 h-8 bg-red-100/90 text-red-600 border-red-500 shadow-lg z-50 ring-2 ring-red-400 opacity-90' 
+          : 'w-6 h-6 bg-red-50/70 border-red-300/80 shadow-md hover:scale-110 opacity-70'
       };
     }
     return {
       icon: <Flame className="h-3.5 w-3.5 text-orange-500" />,
-      className: isSelected ? 'w-8 h-8 bg-orange-100 text-orange-600 border-orange-500 shadow-lg z-50 ring-2 ring-orange-400' : 'w-6 h-6 bg-background border-orange-200 shadow-sm hover:scale-110'
+      className: isSelected 
+        ? 'w-8 h-8 bg-orange-100/90 text-orange-600 border-orange-500 shadow-lg z-50 ring-2 ring-orange-400 opacity-90' 
+        : 'w-6 h-6 bg-background/70 border-orange-200/80 shadow-sm hover:scale-110 opacity-70'
     };
   }
 
@@ -479,6 +512,54 @@ export function MapComponent({
   wmsOpacity = 0.85,
   showRealtime = false,
 }: MapComponentProps) {
+  // Internal state for hotspot InfoWindow popup (independent from dashboard sidebar)
+  const [selectedHotspot, setSelectedHotspot] = useState<MarkerData | null>(null);
+  // Reverse geocoding data for selected hotspot
+  const [geoLocationData, setGeoLocationData] = useState<GeoLocationData>({
+    desa: '-', kecamatan: '-', kabupaten: '-', provinsi: '-', isLoading: false,
+  });
+  // Cache for reverse geocode results to avoid refetching
+  const geoCache = useRef<Record<string, Omit<GeoLocationData, 'isLoading'>>>({});
+
+  // Fetch reverse geocoding data when a hotspot is selected
+  useEffect(() => {
+    if (!selectedHotspot || selectedHotspot.lat == null || selectedHotspot.lng == null) {
+      return;
+    }
+
+    const cacheKey = `${selectedHotspot.lat.toFixed(4)}_${selectedHotspot.lng.toFixed(4)}`;
+    const cached = geoCache.current[cacheKey];
+    if (cached) {
+      setGeoLocationData({ ...cached, isLoading: false });
+      return;
+    }
+
+    // Show loading state immediately
+    setGeoLocationData({ desa: '-', kecamatan: '-', kabupaten: '-', provinsi: '-', isLoading: true });
+
+    const controller = new AbortController();
+    fetch(`/api/reverse-geocode?lat=${selectedHotspot.lat}&lng=${selectedHotspot.lng}`, {
+      signal: controller.signal,
+    })
+      .then(res => res.json())
+      .then(data => {
+        const result = {
+          desa: data.desa || '-',
+          kecamatan: data.kecamatan || '-',
+          kabupaten: data.kabupaten || '-',
+          provinsi: data.provinsi || '-',
+        };
+        geoCache.current[cacheKey] = result;
+        setGeoLocationData({ ...result, isLoading: false });
+      })
+      .catch(err => {
+        if (err.name !== 'AbortError') {
+          setGeoLocationData({ desa: '-', kecamatan: '-', kabupaten: '-', provinsi: '-', isLoading: false });
+        }
+      });
+
+    return () => controller.abort();
+  }, [selectedHotspot]);
   const apiKey = GOOGLE_MAPS_API_KEY;
   const { toast } = useToast();
 
@@ -501,6 +582,21 @@ export function MapComponent({
   const highConfidenceData = useMemo(() => {
     return hotspotsData.filter((m: MarkerData) => (m.subType || "").toLowerCase().includes('high') || (m.subType || "").toLowerCase().includes(': h'));
   }, [hotspotsData]);
+
+  // Handle marker clicks: hotspots open popup internally, non-hotspots propagate to dashboard
+  const handleMarkerClick = useCallback((markerId: string) => {
+    const marker = validMarkers.find(m => m.id === markerId);
+    if (!marker) return;
+
+    if (isHotspotMarker(marker)) {
+      // Toggle hotspot popup internally
+      setSelectedHotspot(prev => prev?.id === markerId ? null : marker);
+    } else {
+      // Close any open hotspot popup, then propagate to dashboard sidebar
+      setSelectedHotspot(null);
+      onMarkerClick && onMarkerClick(markerId);
+    }
+  }, [validMarkers, isHotspotMarker, onMarkerClick]);
 
   const handleGetDirections = (lat: number, lng: number) => {
     if (navigator.geolocation) {
@@ -550,12 +646,12 @@ export function MapComponent({
 
   const isMarkerVisible = useCallback((m: MarkerData) => {
     if (!isHotspotMarker(m)) return true;
-    const isKmz = (m.satellite || "").includes("KMZ") || (m.name || "").includes("KMZ");
-    const isRealtime = !isKmz || (m.satellite || "").includes("VIIRS") || (m.satellite || "").includes("MODIS");
+    const hasKmz = (m as any).hasKmz ?? ((m.satellite || "").includes("KMZ") || (m.name || "").includes("KMZ"));
+    const hasSat = (m as any).hasSatellite ?? (!hasKmz || (m.satellite || "").includes("VIIRS") || (m.satellite || "").includes("MODIS") || (m.satellite || "").includes("NASA"));
 
     if (showKml && showRealtime) return true;
-    if (showKml && !showRealtime) return isKmz;
-    if (!showKml && showRealtime) return isRealtime && !isKmz;
+    if (showKml && !showRealtime) return hasKmz;
+    if (!showKml && showRealtime) return hasSat && !hasKmz;
     return false;
   }, [showKml, showRealtime, isHotspotMarker]);
 
@@ -626,8 +722,8 @@ export function MapComponent({
 
           <ClusteredHotspotMarkers 
             markers={hotspotMarkers} 
-            selectedMarkerId={selectedMarkerId} 
-            onMarkerClick={onMarkerClick} 
+            selectedMarkerId={selectedHotspot?.id || null} 
+            onMarkerClick={handleMarkerClick} 
           />
 
           {regularMarkers.map((marker: MarkerData) => (
@@ -635,13 +731,55 @@ export function MapComponent({
               key={marker.id}
               position={{lat: marker.lat!, lng: marker.lng!}}
               clickable={true}
-              onClick={() => onMarkerClick && onMarkerClick(marker.id)}
+              onClick={() => handleMarkerClick(marker.id)}
             >
               <CustomMarkerIcon subType={marker.subType} isSelected={selectedMarkerId === marker.id} />
             </AdvancedMarker>
           ))}
 
-          {selectedMarker && (
+          {/* Hotspot InfoWindow popup (managed internally) */}
+          {selectedHotspot && (
+            <InfoWindow
+              position={{lat: selectedHotspot.lat!, lng: selectedHotspot.lng!}}
+              pixelOffset={[0, -50]}
+              onCloseClick={() => setSelectedHotspot(null)}
+            >
+              <div className="p-3 w-72">
+                <h4 className="font-semibold text-sm truncate text-slate-50 flex items-center gap-1.5">
+                  <Flame className="h-4 w-4 text-orange-400 flex-shrink-0" />
+                  {selectedHotspot.name}
+                </h4>
+                <div className="mt-2 text-xs space-y-1.5 bg-slate-800/90 p-3 rounded-md border border-slate-700 text-slate-200">
+                  <p><strong className="text-slate-100 font-semibold">Tanggal dan waktu:</strong> {selectedHotspot.acq_date || '-'}{selectedHotspot.acq_time ? ` ${selectedHotspot.acq_time} UTC` : ''}</p>
+                  <p><strong className="text-slate-100 font-semibold">Sumber:</strong> {selectedHotspot.satellite || 'Satelit NASA (VIIRS/MODIS)'} {selectedHotspot.instrument ? `(${selectedHotspot.instrument})` : ''}</p>
+                  <p><strong className="text-slate-100 font-semibold">Latitude:</strong> {selectedHotspot.lat?.toFixed(5) ?? '-'}, <strong className="text-slate-100 font-semibold">Longitude:</strong> {selectedHotspot.lng?.toFixed(5) ?? '-'}</p>
+                  <p><strong className="text-slate-100 font-semibold">Kepercayaan:</strong> {selectedHotspot.confidence ? `${selectedHotspot.confidence} (Terkonfirmasi)` : 'Terkonfirmasi'}</p>
+                  <p><strong className="text-slate-100 font-semibold">Desa:</strong> {geoLocationData.isLoading ? <span className="text-slate-400 italic">Memuat...</span> : (geoLocationData.desa !== '-' ? geoLocationData.desa : (selectedHotspot.desa || '-'))}</p>
+                  <p><strong className="text-slate-100 font-semibold">Kecamatan:</strong> {geoLocationData.isLoading ? <span className="text-slate-400 italic">Memuat...</span> : (geoLocationData.kecamatan !== '-' ? geoLocationData.kecamatan : (selectedHotspot.kecamatan || '-'))}</p>
+                  <p><strong className="text-slate-100 font-semibold">Kota/Kabupaten :</strong> {geoLocationData.isLoading ? <span className="text-slate-400 italic">Memuat...</span> : (geoLocationData.kabupaten !== '-' ? geoLocationData.kabupaten : (selectedHotspot.kabupaten || 'Kutai Kartanegara'))}</p>
+                  <p><strong className="text-slate-100 font-semibold">Provinsi:</strong> {geoLocationData.isLoading ? <span className="text-slate-400 italic">Memuat...</span> : (geoLocationData.provinsi !== '-' ? geoLocationData.provinsi : (selectedHotspot.provinsi || 'Kalimantan Timur'))}</p>
+                  {selectedHotspot.frp != null && (
+                    <p><strong className="text-slate-100 font-semibold">Radiative Power (FRP):</strong> {selectedHotspot.frp} MW</p>
+                  )}
+                  {selectedHotspot.brightness != null && (
+                    <p><strong className="text-slate-100 font-semibold">Brightness Temp:</strong> {selectedHotspot.brightness} K</p>
+                  )}
+                </div>
+                <Button 
+                    variant="outline" 
+                    size="sm" 
+                    className="w-full mt-3 h-8 border-slate-600 bg-slate-800 text-slate-100 hover:bg-slate-700 hover:text-white"
+                    onClick={() => handleGetDirections(selectedHotspot.lat!, selectedHotspot.lng!)}
+                >
+                    <Navigation className="mr-2 h-3 w-3"/>
+                    Dapatkan Rute
+                </Button>
+              </div>
+            </InfoWindow>
+          )}
+
+          {/* Non-hotspot InfoWindow popup (managed by dashboard sidebar) */}
+          {selectedMarker && !isHotspotMarker(selectedMarker) && (
             <InfoWindow
               position={{lat: selectedMarker.lat!, lng: selectedMarker.lng!}}
               pixelOffset={[0, -50]}
@@ -649,32 +787,10 @@ export function MapComponent({
                 onMarkerClick && onMarkerClick(selectedMarker.id)
               }
             >
-              <div className="p-3 w-64">
+              <div className="p-3 w-72">
                 <h4 className="font-semibold text-sm truncate text-slate-50">{selectedMarker.name}</h4>
                 <p className="text-xs text-orange-400 font-medium mt-0.5">{selectedMarker.subType}</p>
-                
-                {(selectedMarker.satellite || selectedMarker.frp != null || selectedMarker.brightness != null) && (
-                  <div className="mt-2 text-[11px] space-y-1 bg-slate-800/80 p-2 rounded border border-slate-700 text-slate-300">
-                    {selectedMarker.satellite && (
-                      <p><strong className="text-slate-200">Satelit:</strong> {selectedMarker.satellite} {selectedMarker.instrument ? `(${selectedMarker.instrument})` : ''}</p>
-                    )}
-                    {selectedMarker.frp != null && (
-                      <p><strong className="text-slate-200">Radiative Power (FRP):</strong> {selectedMarker.frp} MW</p>
-                    )}
-                    {selectedMarker.brightness != null && (
-                      <p><strong className="text-slate-200">Brightness Temp:</strong> {selectedMarker.brightness} K</p>
-                    )}
-                    {selectedMarker.daynight && (
-                      <p><strong className="text-slate-200">Pass:</strong> {selectedMarker.daynight === 'D' ? 'Siang (Day)' : 'Malam (Night)'}</p>
-                    )}
-                    {selectedMarker.acq_date && (
-                      <p><strong className="text-slate-200">Waktu:</strong> {selectedMarker.acq_date} {selectedMarker.acq_time ? `${selectedMarker.acq_time} UTC` : ''}</p>
-                    )}
-                  </div>
-                )}
-
                 {selectedMarker.location && <p className="text-xs text-slate-400 mt-1 font-medium">{selectedMarker.location}</p>}
-                
                 <Button 
                     variant="outline" 
                     size="sm" 

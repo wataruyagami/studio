@@ -29,6 +29,10 @@ interface HotspotRawItem {
     brightness?: number | null;
     daynight?: string;
     location?: string;
+    desa?: string;
+    kecamatan?: string;
+    kabupaten?: string;
+    provinsi?: string;
     isKmz?: boolean;
 }
 
@@ -80,19 +84,25 @@ function parseKmzPlacemarks(kmlText: string): HotspotRawItem[] {
         }
 
         const getField = (label: string) => {
-            const r = new RegExp(`${label}\\s*:\\s*([^<|]+)`, 'i');
+            const tdRegex = new RegExp(`(?:<td[^>]*>|<b>|<strong>)\\s*${label}\\s*[:<][\\s\\S]*?<td[^>]*>([^<]+)</td>`, 'i');
+            const tdMatch = tdRegex.exec(desc);
+            if (tdMatch && tdMatch[1].trim()) return tdMatch[1].trim();
+
+            const r = new RegExp(`${label}\\s*[:=]\\s*([^<|&\n\r]+)`, 'i');
             const m = r.exec(desc);
             return m ? m[1].trim() : '';
         };
 
         const desa = getField('Desa');
         const kec = getField('Kecamatan');
-        const kab = getField('Kota/Kabupaten');
+        const kab = getField('Kota/Kabupaten') || getField('Kabupaten') || 'Kutai Kartanegara';
+        const prov = getField('Provinsi') || 'Kalimantan Timur';
         const sumber = getField('Sumber') || 'KMZ NASA';
-        const kepatuhan = getField('Kepercayaan') || 'High';
-        const tanggal = getField('Tanggal');
+        const kepatuhan = getField('Kepercayaan') || getField('Confidence') || 'High';
+        const tanggal = getField('Tanggal') || getField('Date');
+        const waktu = getField('Waktu') || getField('Time');
 
-        const locParts = [desa, kec, kab].filter(Boolean);
+        const locParts = [desa ? `Desa ${desa}` : '', kec ? `Kec. ${kec}` : '', kab ? `Kab. ${kab}` : ''].filter(Boolean);
         const locationStr = locParts.length > 0 ? locParts.join(', ') : `Lat: ${lat.toFixed(4)}, Lng: ${lng.toFixed(4)}`;
 
         placemarks.push({
@@ -102,7 +112,12 @@ function parseKmzPlacemarks(kmlText: string): HotspotRawItem[] {
             confidence: kepatuhan,
             satellite: sumber,
             acq_date: tanggal,
+            acq_time: waktu,
             location: locationStr,
+            desa: desa || undefined,
+            kecamatan: kec || undefined,
+            kabupaten: kab || 'Kutai Kartanegara',
+            provinsi: prov || 'Kalimantan Timur',
             isKmz: true,
         });
     }
@@ -110,9 +125,9 @@ function parseKmzPlacemarks(kmlText: string): HotspotRawItem[] {
 }
 
 /**
- * Spatial clustering algorithm to merge nearby thermal points within ~0.015 degrees (~1.5 km).
+ * Deduplicates exact nearby points within ~0.003 degrees (~300m) while preserving exact real GPS coordinates.
  */
-function mergeNearbyHotspots(rawItems: HotspotRawItem[], thresholdDeg = 0.015) {
+function mergeNearbyHotspots(rawItems: HotspotRawItem[], thresholdDeg = 0.003) {
     const clusters: Array<{
         id: string;
         latitude: number;
@@ -120,6 +135,10 @@ function mergeNearbyHotspots(rawItems: HotspotRawItem[], thresholdDeg = 0.015) {
         confidence: string;
         sources: Set<string>;
         location: string;
+        desa?: string;
+        kecamatan?: string;
+        kabupaten?: string;
+        provinsi?: string;
         acq_date?: string;
         acq_time?: string;
         satellite?: string;
@@ -134,9 +153,8 @@ function mergeNearbyHotspots(rawItems: HotspotRawItem[], thresholdDeg = 0.015) {
         let matchedCluster = null;
 
         for (const c of clusters) {
-            const dLat = Math.abs(c.latitude - item.latitude);
-            const dLng = Math.abs(c.longitude - item.longitude);
-            if (Math.hypot(dLat, dLng) <= thresholdDeg) {
+            const dist = Math.sqrt(Math.pow(c.latitude - item.latitude, 2) + Math.pow(c.longitude - item.longitude, 2));
+            if (dist <= thresholdDeg) {
                 matchedCluster = c;
                 break;
             }
@@ -144,10 +162,6 @@ function mergeNearbyHotspots(rawItems: HotspotRawItem[], thresholdDeg = 0.015) {
 
         if (matchedCluster) {
             matchedCluster.mergedPoints.push(item);
-            const count = matchedCluster.mergedPoints.length;
-            // Update center average
-            matchedCluster.latitude = (matchedCluster.latitude * (count - 1) + item.latitude) / count;
-            matchedCluster.longitude = (matchedCluster.longitude * (count - 1) + item.longitude) / count;
 
             if (item.satellite) matchedCluster.sources.add(item.satellite);
 
@@ -161,6 +175,10 @@ function mergeNearbyHotspots(rawItems: HotspotRawItem[], thresholdDeg = 0.015) {
             if (item.location && !item.location.startsWith('Lat:') && matchedCluster.location.startsWith('Lat:')) {
                 matchedCluster.location = item.location;
             }
+            if (item.desa && !matchedCluster.desa) matchedCluster.desa = item.desa;
+            if (item.kecamatan && !matchedCluster.kecamatan) matchedCluster.kecamatan = item.kecamatan;
+            if (item.kabupaten && !matchedCluster.kabupaten) matchedCluster.kabupaten = item.kabupaten;
+            if (item.provinsi && !matchedCluster.provinsi) matchedCluster.provinsi = item.provinsi;
 
             if (item.frp != null && (matchedCluster.frp == null || item.frp > matchedCluster.frp)) {
                 matchedCluster.frp = item.frp;
@@ -185,6 +203,10 @@ function mergeNearbyHotspots(rawItems: HotspotRawItem[], thresholdDeg = 0.015) {
                 confidence: item.confidence || 'n',
                 sources: initialSources,
                 location: item.location || `Lat: ${item.latitude.toFixed(4)}, Lng: ${item.longitude.toFixed(4)}`,
+                desa: item.desa,
+                kecamatan: item.kecamatan,
+                kabupaten: item.kabupaten || 'Kutai Kartanegara',
+                provinsi: item.provinsi || 'Kalimantan Timur',
                 acq_date: item.acq_date,
                 acq_time: item.acq_time,
                 satellite: item.satellite,
@@ -202,18 +224,18 @@ function mergeNearbyHotspots(rawItems: HotspotRawItem[], thresholdDeg = 0.015) {
         const sourceStr = sourcesArr.length > 0 ? sourcesArr.join(', ') : 'NASA Satellite';
         const isMulti = c.mergedPoints.length > 1;
 
+        const hasKmz = c.mergedPoints.some(p => p.isKmz || (p.satellite && p.satellite.includes('KMZ')));
+        const hasSatellite = c.mergedPoints.some(p => !p.isKmz && (p.satellite && !p.satellite.includes('KMZ')));
+
         const confLower = String(c.confidence).toLowerCase();
         const formattedConf = (confLower.includes('h') || confLower.includes('high')) ? 'High' : (confLower.includes('n') || confLower.includes('nominal')) ? 'Nominal' : 'Low';
 
-        const lat = c.latitude;
-        const lng = c.longitude;
-
         return {
             id: c.id,
-            name: isMulti ? `Titik Panas Satelit & KMZ (${c.mergedPoints.length} titik gabungan)` : `Titik Panas (${sourceStr})`,
+            name: isMulti ? `Titik Panas (${c.mergedPoints.length} Deteksi)` : `Titik Panas (${sourceStr})`,
             subType: `Confidence: ${formattedConf}`,
-            latitude: lat,
-            longitude: lng,
+            latitude: c.latitude,
+            longitude: c.longitude,
             brightness: c.brightness ?? null,
             confidence: formattedConf,
             acq_date: c.acq_date || new Date().toISOString().slice(0, 10),
@@ -224,6 +246,14 @@ function mergeNearbyHotspots(rawItems: HotspotRawItem[], thresholdDeg = 0.015) {
             daynight: c.daynight || 'D',
             mergedCount: c.mergedPoints.length,
             location: c.location,
+            desa: c.desa || '-',
+            kecamatan: c.kecamatan || '-',
+            kabupaten: c.kabupaten || 'Kutai Kartanegara',
+            provinsi: c.provinsi || 'Kalimantan Timur',
+            isHotspot: true,
+            category: 'Hotspot',
+            hasKmz,
+            hasSatellite: hasSatellite || !hasKmz,
             createdAt: new Date().toISOString(),
         };
     });
@@ -234,15 +264,18 @@ export async function GET(request: Request) {
         const { searchParams } = new URL(request.url);
         const daysParam = searchParams.get('days') || String(DAYS);
         const limitDays = Math.min(Math.max(parseInt(daysParam, 10) || 1, 1), 10);
-        const areaParam = (searchParams.get('area') || 'kaltim').toLowerCase();
+        const areaParam = (searchParams.get('area') || 'kukar').toLowerCase();
         const kmzUrlParam = searchParams.get('kmzUrl') || DEFAULT_KMZ_URL;
 
-        let areaTarget = '114,-2,119,2'; // Default Kaltim
+        let areaTarget = '115.0,-1.5,117.8,1.35'; // Kutai Kartanegara complete regency bounds
         let bounds: { minLng: number; minLat: number; maxLng: number; maxLat: number } | null = {
-            minLng: 113.5, minLat: -2.5, maxLng: 119.5, maxLat: 2.5
+            minLng: 115.0, minLat: -1.5, maxLng: 117.8, maxLat: 1.35
         };
 
-        if (areaParam === 'world' || areaParam === 'global') {
+        if (areaParam === 'kaltim') {
+            areaTarget = '113.8,-2.5,119.5,2.5';
+            bounds = { minLng: 113.8, minLat: -2.5, maxLng: 119.5, maxLat: 2.5 };
+        } else if (areaParam === 'world' || areaParam === 'global') {
             areaTarget = 'world';
             bounds = null;
         } else if (areaParam === 'indonesia') {
@@ -276,6 +309,7 @@ export async function GET(request: Request) {
                         const lat = parseFloat(record.latitude);
                         const lng = parseFloat(record.longitude);
                         if (isNaN(lat) || isNaN(lng)) continue;
+                        if (bounds && (lng < bounds.minLng || lng > bounds.maxLng || lat < bounds.minLat || lat > bounds.maxLat)) continue;
 
                         const acq_date = record.acq_date;
                         const acq_time = record.acq_time;
@@ -324,8 +358,8 @@ export async function GET(request: Request) {
             }
         }
 
-        // 3. Perform spatial clustering & deduplication (~1.5km radius)
-        const mergedHotspots = mergeNearbyHotspots(rawItems, 0.015);
+        // 3. Perform exact coordinate deduplication (~300m radius)
+        const mergedHotspots = mergeNearbyHotspots(rawItems, 0.003);
 
         return NextResponse.json({ hotspots: mergedHotspots });
     } catch (error: any) {

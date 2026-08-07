@@ -34,10 +34,9 @@ function AdminDashboard() {
   const { user } = useUser();
   const [selectedItem, setSelectedItem] = useState<any | null>(null);
   const [hotspotTimeRange, setHotspotTimeRange] = useState<number>(24); // default 24 hours
-  const [hotspotArea, setHotspotArea] = useState<string>('kaltim'); // default kaltim, supports 'indonesia', 'world'
+  const [hotspotArea, setHotspotArea] = useState<string>('kukar'); // default kukar (Kutai Kartanegara)
   const [showKml, setShowKml] = useState<boolean>(true);
   const [showWms, setShowWms] = useState<boolean>(true);
-  const [highConfidenceOnly, setHighConfidenceOnly] = useState<boolean>(true);
 
   const wmsLayers = useMemo(() => {
     if (hotspotTimeRange === 12 || hotspotTimeRange === 24) return 'fires_viirs_24,fires_modis_24';
@@ -186,18 +185,11 @@ function AdminDashboard() {
     const plantationData = (plantations || []).map(item => ({ ...item, itemType: 'Perkebunan' }));
     const lainnyaData = (others || []).map(item => ({ ...item, itemType: 'Lainnya' }));
     const caseData = (criminalCases || []).map(item => ({ ...item, itemType: 'Perkara', name: item.nomor_laporan }));
-    const hotspotData = (filteredHotspotsByTime || []).map(item => ({ ...item, itemType: 'Hotspot NASA' }));
-    return [...miningData, ...plantationData, ...lainnyaData, ...caseData, ...hotspotData];
-  }, [minings, plantations, others, criminalCases, filteredHotspotsByTime]);
+    return [...miningData, ...plantationData, ...lainnyaData, ...caseData];
+  }, [minings, plantations, others, criminalCases]);
 
   const mapMarkers = useMemo(() => {
-    let filteredHotspots = filteredHotspotsByTime || [];
-    if (highConfidenceOnly) {
-      filteredHotspots = filteredHotspots.filter(h => {
-         const confidence = String(h.confidence || '').toLowerCase();
-         return confidence.includes('h') || confidence.includes('high');
-      });
-    }
+    const filteredHotspots = filteredHotspotsByTime || [];
 
     return (minings || [])
       .concat(plantations || [])
@@ -210,6 +202,10 @@ function AdminDashboard() {
         name: d.name,
         subType: d.subType || ((d as any).confidence ? `Confidence: ${(d as any).confidence}` : ""),
         location: d.location,
+        desa: (d as any).desa,
+        kecamatan: (d as any).kecamatan,
+        kabupaten: (d as any).kabupaten || "Kutai Kartanegara",
+        provinsi: (d as any).provinsi || "Kalimantan Timur",
         brightness: (d as any).brightness,
         confidence: (d as any).confidence,
         acq_date: (d as any).acq_date,
@@ -218,8 +214,10 @@ function AdminDashboard() {
         instrument: (d as any).instrument,
         frp: (d as any).frp,
         daynight: (d as any).daynight,
+        hasKmz: (d as any).hasKmz,
+        hasSatellite: (d as any).hasSatellite,
       }));
-  }, [minings, plantations, others, filteredHotspotsByTime, highConfidenceOnly]);
+  }, [minings, plantations, others, filteredHotspotsByTime]);
 
   
   const recentActivityData = useMemo(() => {
@@ -228,7 +226,7 @@ function AdminDashboard() {
             id: item.id,
             name: item.name,
             itemType: item.itemType,
-            location: item.location,
+            location: (item as any).location,
             date: item.createdAt,
             status_perkara: (item as CriminalCase).status_perkara,
         }))
@@ -242,20 +240,19 @@ function AdminDashboard() {
 
   const [mobileTab, setMobileTab] = useState<'map' | 'activity' | 'detail'>('map');
 
-  const isLoading = isLoadingMinings || isLoadingPlantations || isLoadingOthers || isLoadingCases || isLoadingHotspots;
+  const isLoadingMasterData = isLoadingMinings || isLoadingPlantations || isLoadingOthers || isLoadingCases;
+  const isLoading = isLoadingMasterData;
 
   const handleItemClick = useCallback((itemId: string | null) => {
-    setSelectedItem((prevSelectedItem: any) => {
-      if (!itemId) {
-        return null;
-      }
-      if (prevSelectedItem?.id === itemId) {
-        return null; // Deselect if clicking the same item
-      }
-      const item = combinedData.find(d => d.id === itemId);
-      return item || null;
-    });
-    setMobileTab('detail');
+    if (!itemId) {
+      setSelectedItem(null);
+      return;
+    }
+    const item = combinedData.find(d => d.id === itemId);
+    if (item) {
+      setSelectedItem((prev: any) => prev?.id === itemId ? null : item);
+      setMobileTab('detail');
+    }
   }, [combinedData]);
 
   useEffect(() => {
@@ -342,10 +339,6 @@ function AdminDashboard() {
         <Switch checked={showWms} onCheckedChange={setShowWms} id="wms-toggle" className="scale-75 data-[state=checked]:bg-yellow-500" />
       </div>
       <div className="bg-background/80 backdrop-blur-sm rounded-md shadow-sm border px-2 flex items-center gap-2 h-9">
-        <Label htmlFor="high-conf-toggle" className="text-[11px] cursor-pointer text-muted-foreground font-semibold uppercase tracking-wider">Hanya Tingkat Tinggi</Label>
-        <Switch checked={highConfidenceOnly} onCheckedChange={setHighConfidenceOnly} id="high-conf-toggle" className="scale-75 data-[state=checked]:bg-red-500" />
-      </div>
-      <div className="bg-background/80 backdrop-blur-sm rounded-md shadow-sm border px-2 flex items-center gap-2 h-9">
         <Label htmlFor="kmz-toggle" className="text-[11px] cursor-pointer text-muted-foreground font-semibold uppercase tracking-wider">Data KMZ</Label>
         <Switch checked={showKml} onCheckedChange={setShowKml} id="kmz-toggle" className="scale-75 data-[state=checked]:bg-orange-500" />
       </div>
@@ -355,7 +348,8 @@ function AdminDashboard() {
             <SelectValue placeholder="Cakupan Wilayah" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="kaltim">Kutai / Kaltim</SelectItem>
+            <SelectItem value="kukar">Kutai Kartanegara</SelectItem>
+            <SelectItem value="kaltim">Kaltim (Provinsi)</SelectItem>
             <SelectItem value="indonesia">Indonesia</SelectItem>
             <SelectItem value="world">Dunia (Global)</SelectItem>
           </SelectContent>
@@ -542,7 +536,7 @@ function AdminDashboard() {
           </CardHeader>
           <CardContent className="p-0 flex-1">
              <ScrollArea className="h-full">
-                {isLoading ? (
+                {isLoadingMasterData ? (
                     <div className="p-4 space-y-4">
                         {Array(5).fill(0).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
                     </div>
@@ -636,7 +630,7 @@ function AdminDashboard() {
             </CardHeader>
             <CardContent className="p-0 flex-1 overflow-hidden">
                <ScrollArea className="h-full">
-                  {isLoading ? (
+                  {isLoadingMasterData ? (
                       <div className="p-3 space-y-3">
                           {Array(5).fill(0).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
                       </div>
