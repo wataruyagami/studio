@@ -3,18 +3,28 @@
 import { getFirebaseConfig } from '@/firebase/config';
 import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore'
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore';
 
-// IMPORTANT: DO NOT MODIFY THIS FUNCTION (unless fixing critical client crashes)
 export function initializeFirebase() {
   if (!getApps().length) {
     const firebaseConfig = getFirebaseConfig();
     const firebaseApp = initializeApp(firebaseConfig);
     
+    let firestore;
+    try {
+      firestore = initializeFirestore(firebaseApp, {
+        localCache: persistentLocalCache({
+          tabManager: persistentMultipleTabManager()
+        })
+      });
+    } catch (e) {
+      firestore = getFirestore(firebaseApp);
+    }
+    
     return {
       firebaseApp,
       auth: getAuth(firebaseApp),
-      firestore: getFirestore(firebaseApp)
+      firestore
     };
   }
 

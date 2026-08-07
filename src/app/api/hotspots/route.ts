@@ -376,7 +376,28 @@ export async function GET(request: Request) {
         // 3. Perform exact coordinate deduplication (~300m radius)
         const mergedHotspots = mergeNearbyHotspots(rawItems, 0.003);
 
-        return NextResponse.json({ hotspots: mergedHotspots });
+        const responsePayload = JSON.stringify({ hotspots: mergedHotspots });
+        const etag = `W/"${Buffer.from(responsePayload).length}_${mergedHotspots.length}"`;
+
+        const clientEtag = request.headers.get('if-none-match');
+        if (clientEtag === etag) {
+            return new NextResponse(null, {
+                status: 304,
+                headers: {
+                    'ETag': etag,
+                    'Cache-Control': 'public, max-age=180, s-maxage=300, stale-while-revalidate=600',
+                },
+            });
+        }
+
+        return new NextResponse(responsePayload, {
+            status: 200,
+            headers: {
+                'Content-Type': 'application/json',
+                'ETag': etag,
+                'Cache-Control': 'public, max-age=180, s-maxage=300, stale-while-revalidate=600',
+            },
+        });
     } catch (error: any) {
         return NextResponse.json({ error: error.message }, { status: 500 });
     }

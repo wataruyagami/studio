@@ -12,7 +12,9 @@ import {
   CheckCheck,
   AlertTriangle,
   RefreshCcw,
+  WifiOff,
 } from 'lucide-react';
+import { useOnlineStatus } from '@/hooks/use-online-status';
 import { AppLogo } from '@/components/icons';
 import { UserNav } from '@/components/user-nav';
 import Link from 'next/link';
@@ -58,6 +60,7 @@ export function Header() {
   const router = useRouter();
   const { user } = useUser();
   const { firestore } = useFirebase();
+  const isOnline = useOnlineStatus();
 
   const [notificationCount, setNotificationCount] = useState(0);
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -326,6 +329,12 @@ export function Header() {
         )}
 
         <div className={cn("flex items-center justify-end gap-2", !showFullHeader ? "w-auto" : "w-1/4")}>
+          {!isOnline && (
+            <div className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-400 text-xs font-medium animate-pulse">
+              <WifiOff className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Modus Offline (Cache Aktif)</span>
+            </div>
+          )}
           <DropdownMenu onOpenChange={(open) => open && handleNotificationClick()}>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon" className="relative">

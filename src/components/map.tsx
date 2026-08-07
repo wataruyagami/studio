@@ -3,6 +3,7 @@
 import { GOOGLE_MAPS_API_KEY } from '@/firebase/config';
 
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
+import { cachedFetch } from '@/lib/data-cache';
 
 type GeoLocationData = {
   desa: string;
@@ -154,7 +155,7 @@ function MapLegend({
   if (!showKml && !showWms && !showRealtime) return null;
 
   return (
-    <div className="absolute bottom-8 left-2 z-10 bg-background/90 backdrop-blur-sm rounded-md shadow-md border p-2.5 max-w-[280px] pointer-events-auto">
+    <div className="absolute bottom-8 left-2 z-10 bg-background/65 backdrop-blur-md hover:bg-background/85 transition-all duration-300 rounded-lg shadow-lg border border-border/50 p-3 max-w-[280px] pointer-events-auto">
       <h4 className="text-[11px] font-semibold mb-2 flex items-center gap-1.5 uppercase tracking-wider text-muted-foreground">
         <Flame className="w-3.5 h-3.5 text-orange-500" /> Legenda Hotspot NASA FIRMS
       </h4>
@@ -230,16 +231,87 @@ function MapControl({
   center,
   zoom,
 }: {
-  center: {lat: number; lng: number};
-  zoom: number;
+  center?: {lat: number; lng: number};
+  zoom?: number;
 }) {
   const map = useMap();
+  const animRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (map && center) {
+    if (!map || !center || zoom === undefined) return;
+
+    const currentCenter = map.getCenter();
+    const currentZoom = map.getZoom();
+
+    if (!currentCenter) {
       map.panTo(center);
       map.setZoom(zoom);
+      return;
     }
+
+    const startLat = currentCenter.lat();
+    const startLng = currentCenter.lng();
+    const startZoom = currentZoom ?? 8;
+
+    const targetLat = center.lat;
+    const targetLng = center.lng;
+    const targetZoom = zoom;
+
+    const dLat = Math.abs(startLat - targetLat);
+    const dLng = Math.abs(startLng - targetLng);
+    const dZoom = Math.abs(startZoom - targetZoom);
+
+    // If target position is virtually identical to current camera, skip animation
+    if (dLat < 0.00001 && dLng < 0.00001 && dZoom < 0.01) {
+      return;
+    }
+
+    if (animRef.current) {
+      cancelAnimationFrame(animRef.current);
+    }
+
+    const duration = 1200; // 1.2 seconds smooth flyTo animation
+    const startTime = performance.now();
+
+    // Smooth cubic ease-in-out curve
+    const easeInOutCubic = (t: number) =>
+      t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+    const step = (now: number) => {
+      const elapsed = now - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      const ease = easeInOutCubic(progress);
+
+      const lat = startLat + (targetLat - startLat) * ease;
+      const lng = startLng + (targetLng - startLng) * ease;
+      const z = startZoom + (targetZoom - startZoom) * ease;
+
+      if ('moveCamera' in map && typeof map.moveCamera === 'function') {
+        map.moveCamera({
+          center: { lat, lng },
+          zoom: z,
+        });
+      } else {
+        map.panTo({ lat, lng });
+        if (progress === 1 || Math.abs(z - startZoom) >= 1) {
+          map.setZoom(Math.round(z));
+        }
+      }
+
+      if (progress < 1) {
+        animRef.current = requestAnimationFrame(step);
+      } else {
+        animRef.current = null;
+      }
+    };
+
+    animRef.current = requestAnimationFrame(step);
+
+    return () => {
+      if (animRef.current) {
+        cancelAnimationFrame(animRef.current);
+      }
+    };
   }, [map, center, zoom]);
 
   return null;
@@ -494,7 +566,7 @@ function SectorLegend({ markers }: { markers: MarkerData[] }) {
   if (uniqueSubTypes.length === 0) return null;
 
   return (
-    <div className="absolute bottom-8 left-2 z-10 bg-background/90 backdrop-blur-sm rounded-md shadow-md border p-2.5 max-w-[260px] pointer-events-auto">
+    <div className="absolute bottom-8 left-2 z-10 bg-background/65 backdrop-blur-md hover:bg-background/85 transition-all duration-300 rounded-lg shadow-lg border border-border/50 p-3 max-w-[260px] pointer-events-auto">
       <h4 className="text-[11px] font-semibold mb-2 flex items-center gap-1.5 uppercase tracking-wider text-muted-foreground">
         <MapIcon className="w-3.5 h-3.5 text-primary" /> Legenda Kategori Objek
       </h4>
@@ -563,10 +635,9 @@ export function MapComponent({
     setGeoLocationData({ desa: '-', kecamatan: '-', kabupaten: '-', provinsi: '-', isLoading: true });
 
     const controller = new AbortController();
-    fetch(`/api/reverse-geocode?lat=${selectedHotspot.lat}&lng=${selectedHotspot.lng}`, {
+    cachedFetch(`/api/reverse-geocode?lat=${selectedHotspot.lat}&lng=${selectedHotspot.lng}`, {
       signal: controller.signal,
-    })
-      .then(res => res.json())
+    }, 24 * 60 * 60 * 1000)
       .then(data => {
         const result = {
           desa: data.desa || '-',
@@ -751,7 +822,7 @@ export function MapComponent({
           streetViewControl={false}
           fullscreenControl={false}
         >
-          <MapControl center={currentCenter} zoom={currentZoom} />
+          <MapControl center={center} zoom={zoom} />
           
           <FirmsWmsLayer visible={showWms} opacity={wmsOpacity} layers={wmsLayers} />
 

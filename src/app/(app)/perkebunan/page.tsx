@@ -109,22 +109,14 @@ export default function PerkebunanPage() {
   const handleRowClick = useCallback((row: any) => {
     const clickedObject = row.original as SectorObject;
     setSelectedObject(prev => (prev && prev.id === clickedObject.id) ? null : clickedObject);
-    if (selectedObject && selectedObject.id === clickedObject.id) {
-        setMapCenter(KUTAI_KARTANEGARA_CENTER);
-        setMapZoom(8);
-    }
-  }, [selectedObject]);
+  }, []);
 
   const handleMarkerClick = useCallback((markerId: string) => {
     const clickedObject = data?.find(d => d.id === markerId);
     if (clickedObject) {
       setSelectedObject(prev => (prev && prev.id === clickedObject.id) ? null : clickedObject);
-      if (selectedObject && selectedObject.id === clickedObject.id) {
-          setMapCenter(KUTAI_KARTANEGARA_CENTER);
-          setMapZoom(8);
-      }
     }
-  }, [data, selectedObject]);
+  }, [data]);
   
   const markers = data?.map(d => ({
     lat: d.latitude,

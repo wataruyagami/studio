@@ -60,7 +60,24 @@ export async function GET(request: Request) {
         }
         cache.set(cacheKey, result);
 
-        return NextResponse.json(result);
+        const etag = `W/"geo_${cacheKey}"`;
+        const clientEtag = request.headers.get('if-none-match');
+        if (clientEtag === etag) {
+            return new NextResponse(null, {
+                status: 304,
+                headers: {
+                    'ETag': etag,
+                    'Cache-Control': 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800',
+                },
+            });
+        }
+
+        return NextResponse.json(result, {
+            headers: {
+                'ETag': etag,
+                'Cache-Control': 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800',
+            },
+        });
     } catch (error: any) {
         console.error('Reverse geocode error:', error.message);
         // Return fallback defaults so the UI still renders

@@ -29,6 +29,8 @@ import { ObjectPieChart } from "@/components/dashboard/object-pie-chart";
 import { CaseStatusPieChart } from "@/components/dashboard/case-status-pie-chart";
 
 
+import { cachedFetch } from '@/lib/data-cache';
+
 function AdminDashboard() {
   const { firestore } = useFirebase();
   const { user } = useUser();
@@ -114,13 +116,10 @@ function AdminDashboard() {
     async function fetchLiveHotspots() {
       setIsLoadingHotspots(true);
       try {
-        // We fetch up to 2 days of data to cover 48 hours for the chosen area scope
-        const res = await fetch(`/api/hotspots?days=2&area=${encodeURIComponent(hotspotArea)}`);
-        if (res.ok) {
-          const data = await res.json();
-          if (isMounted) {
-            setHotspots(data.hotspots || []);
-          }
+        // Fetch hotspots using SWR + ETag cachedFetch (3 mins TTL)
+        const data = await cachedFetch(`/api/hotspots?days=2&area=${encodeURIComponent(hotspotArea)}`, {}, 3 * 60 * 1000);
+        if (isMounted && data && Array.isArray(data.hotspots)) {
+          setHotspots(data.hotspots);
         }
       } catch (err) {
         console.error("Failed to fetch live hotspots:", err);
@@ -334,17 +333,17 @@ function AdminDashboard() {
 
   const MapControls = () => (
     <div className="absolute top-2 right-14 z-10 flex flex-wrap justify-end gap-2 pointer-events-auto">
-      <div className="bg-background/80 backdrop-blur-sm rounded-md shadow-sm border px-2 flex items-center gap-2 h-9">
+      <div className="bg-background/65 backdrop-blur-md hover:bg-background/85 transition-all duration-300 rounded-md shadow-md border border-border/50 px-2 flex items-center gap-2 h-9">
         <Label htmlFor="wms-toggle" className="text-[11px] cursor-pointer text-muted-foreground font-semibold uppercase tracking-wider">Citra WMS</Label>
         <Switch checked={showWms} onCheckedChange={setShowWms} id="wms-toggle" className="scale-75 data-[state=checked]:bg-yellow-500" />
       </div>
-      <div className="bg-background/80 backdrop-blur-sm rounded-md shadow-sm border px-2 flex items-center gap-2 h-9">
+      <div className="bg-background/65 backdrop-blur-md hover:bg-background/85 transition-all duration-300 rounded-md shadow-md border border-border/50 px-2 flex items-center gap-2 h-9">
         <Label htmlFor="kmz-toggle" className="text-[11px] cursor-pointer text-muted-foreground font-semibold uppercase tracking-wider">Data KMZ</Label>
         <Switch checked={showKml} onCheckedChange={setShowKml} id="kmz-toggle" className="scale-75 data-[state=checked]:bg-orange-500" />
       </div>
-      <div className="bg-background/80 backdrop-blur-sm rounded-md shadow-sm border">
+      <div className="bg-background/65 backdrop-blur-md hover:bg-background/85 transition-all duration-300 rounded-md shadow-md border border-border/50">
         <Select value={hotspotArea} onValueChange={(v) => setHotspotArea(v)}>
-          <SelectTrigger className="w-[130px] h-9 text-xs">
+          <SelectTrigger className="w-[130px] h-9 text-xs bg-transparent border-0">
             <SelectValue placeholder="Cakupan Wilayah" />
           </SelectTrigger>
           <SelectContent>
@@ -355,9 +354,9 @@ function AdminDashboard() {
           </SelectContent>
         </Select>
       </div>
-      <div className="bg-background/80 backdrop-blur-sm rounded-md shadow-sm border">
+      <div className="bg-background/65 backdrop-blur-md hover:bg-background/85 transition-all duration-300 rounded-md shadow-md border border-border/50">
         <Select value={hotspotTimeRange.toString()} onValueChange={(v) => setHotspotTimeRange(Number(v))}>
-          <SelectTrigger className="w-[140px] h-9 text-xs">
+          <SelectTrigger className="w-[140px] h-9 text-xs bg-transparent border-0">
             <SelectValue placeholder="Waktu Hotspot" />
           </SelectTrigger>
           <SelectContent>
