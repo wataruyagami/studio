@@ -20,7 +20,7 @@ import {
   useMapsLibrary,
   ControlPosition,
 } from '@vis.gl/react-google-maps';
-import { MarkerClusterer } from '@googlemaps/markerclusterer';
+import { MarkerClusterer, SuperClusterAlgorithm } from '@googlemaps/markerclusterer';
 import {Card, CardContent} from './ui/card';
 import {
   MapIcon,
@@ -250,12 +250,12 @@ const ClusteredHotspotMarkers = ({
     if (!map) return;
     const renderer = {
       render: ({ count, position }: { count: number; position: google.maps.LatLng }) => {
-        const color = count > 50 ? 'rgba(239, 68, 68, 0.75)' : count > 20 ? 'rgba(249, 115, 22, 0.75)' : 'rgba(234, 179, 8, 0.75)';
+        const color = count > 100 ? 'rgba(239, 68, 68, 0.2)' : count > 70 ? 'rgba(249, 115, 22, 0.2)' : 'rgba(234, 179, 8, 0.2)';
         const div = document.createElement('div');
-        div.className = 'flex items-center justify-center rounded-full text-white font-bold text-xs shadow-md border border-white/60 backdrop-blur-xs transition-transform hover:scale-110';
+        div.className = 'flex items-center justify-center rounded-full text-white/60 font-bold text-xs shadow-sm border border-white/20 transition-transform hover:scale-110';
         div.style.backgroundColor = color;
-        div.style.width = count > 50 ? '36px' : count > 20 ? '32px' : '28px';
-        div.style.height = count > 50 ? '36px' : count > 20 ? '32px' : '28px';
+        div.style.width = count > 100 ? '36px' : count > 70 ? '32px' : '28px';
+        div.style.height = count > 100 ? '36px' : count > 70 ? '32px' : '28px';
         div.innerText = String(count);
 
         return new google.maps.marker.AdvancedMarkerElement({
@@ -265,7 +265,9 @@ const ClusteredHotspotMarkers = ({
         });
       }
     };
-    const newClusterer = new MarkerClusterer({ map, renderer });
+    // Only cluster when 50+ points are very close together
+    const algorithm = new SuperClusterAlgorithm({ minPoints: 50, radius: 80 });
+    const newClusterer = new MarkerClusterer({ map, renderer, algorithm });
     setClusterer(newClusterer);
     return () => {
       newClusterer.clearMarkers();
