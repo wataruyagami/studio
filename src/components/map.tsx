@@ -2,7 +2,7 @@
 
 import { GOOGLE_MAPS_API_KEY } from '@/firebase/config';
 
-import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import {
   APIProvider,
   Map,
@@ -232,6 +232,7 @@ const ClusteredHotspotMarkers = ({
 }) => {
   const map = useMap();
   const [clusterer, setClusterer] = useState<MarkerClusterer | null>(null);
+  const markersRef = useRef<{[key: string]: google.maps.marker.AdvancedMarkerElement}>({});
 
   useEffect(() => {
     if (!map) return;
@@ -242,27 +243,23 @@ const ClusteredHotspotMarkers = ({
     };
   }, [map]);
 
-  const [markerElements, setMarkerElements] = useState<{[key: string]: google.maps.marker.AdvancedMarkerElement}>({});
+  const setMarkerRef = useCallback((marker: google.maps.marker.AdvancedMarkerElement | null, key: string) => {
+    if (marker) {
+      markersRef.current[key] = marker;
+    } else {
+      delete markersRef.current[key];
+    }
+  }, []);
 
   useEffect(() => {
     if (!clusterer) return;
-    clusterer.clearMarkers();
-    clusterer.addMarkers(Object.values(markerElements));
-  }, [clusterer, markerElements]);
-
-  const setMarkerRef = useCallback((marker: google.maps.marker.AdvancedMarkerElement | null, key: string) => {
-    setMarkerElements(prev => {
-      if (marker && prev[key] !== marker) {
-        return { ...prev, [key]: marker };
-      }
-      if (!marker && prev[key]) {
-        const next = { ...prev };
-        delete next[key];
-        return next;
-      }
-      return prev;
-    });
-  }, []);
+    clusterer.clearMarkers(true);
+    const validMarkers = Object.values(markersRef.current).filter(Boolean);
+    if (validMarkers.length > 0) {
+      clusterer.addMarkers(validMarkers, true);
+    }
+    clusterer.render();
+  }, [clusterer, markers]);
 
   return (
     <>
@@ -455,32 +452,12 @@ function SectorLegend({ markers }: { markers: MarkerData[] }) {
   );
 }
 
+/**
+ * HeatmapLayer legacy wrapper.
+ * Note: google.maps.visualization.HeatmapLayer is no longer available in Google Maps API v3.65+.
+ * Hotspot density & location clustering is handled natively via ClusteredHotspotMarkers.
+ */
 function HeatmapLayer({ data }: { data: MarkerData[] }) {
-  const map = useMap();
-  const visualization = useMapsLibrary('visualization');
-  const [heatmap, setHeatmap] = useState<google.maps.visualization.HeatmapLayer | null>(null);
-
-  useEffect(() => {
-    if (!visualization || !map || data.length === 0) return;
-
-    const heatmapData = data.map(
-      (m) => new google.maps.LatLng(m.lat!, m.lng!)
-    );
-
-    const newHeatmap = new visualization.HeatmapLayer({
-      data: heatmapData,
-      radius: 30,
-      opacity: 0.6,
-      map,
-    });
-
-    setHeatmap(newHeatmap);
-
-    return () => {
-      newHeatmap.setMap(null);
-    };
-  }, [visualization, map, data]);
-
   return null;
 }
 
