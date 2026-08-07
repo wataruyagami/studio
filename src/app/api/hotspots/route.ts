@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server';
 import { parse } from 'csv-parse/sync';
+import zlib from 'zlib';
 
-// API Key NASA FIRMS (from existing function)
 const NASA_FIRMS_API_KEY = '26222161c7f9afa5917b34f92e2ffd4f';
 const DAYS = 1;
+
+const DEFAULT_KMZ_URL = "https://firebasestorage.googleapis.com/v0/b/studio-7050084680-2c4aa.firebasestorage.app/o/data%20hotspot%20(07082026_054908).kmz?alt=media";
 
 const SATELLITE_SOURCES = [
     'MODIS_NRT',
@@ -14,89 +16,319 @@ const SATELLITE_SOURCES = [
 
 export const revalidate = 0; // Disable cache
 
+interface HotspotRawItem {
+    id: string;
+    latitude: number;
+    longitude: number;
+    confidence: string;
+    satellite: string;
+    instrument?: string;
+    acq_date?: string;
+    acq_time?: string;
+    frp?: number | null;
+    brightness?: number | null;
+    daynight?: string;
+    location?: string;
+    isKmz?: boolean;
+}
+
+/**
+ * Extracts doc.kml from a KMZ buffer using Zip local file headers and zlib.
+ */
+function unzipKmlFromKmz(buffer: Buffer): string | null {
+    let pos = 0;
+    while (pos < buffer.length - 30) {
+        if (buffer[pos] === 0x50 && buffer[pos + 1] === 0x4b && buffer[pos + 2] === 0x03 && buffer[pos + 3] === 0x04) {
+            const method = buffer.readUInt16LE(pos + 8);
+            const compSize = buffer.readUInt32LE(pos + 18);
+            const fileNameLen = buffer.readUInt16LE(pos + 26);
+            const extraLen = buffer.readUInt16LE(pos + 28);
+            const fileName = buffer.toString('utf8', pos + 30, pos + 30 + fileNameLen);
+            const dataStart = pos + 30 + fileNameLen + extraLen;
+            const compData = buffer.subarray(dataStart, dataStart + compSize);
+
+            if (fileName.endsWith('.kml')) {
+                const decomp = method === 8 ? zlib.inflateRawSync(compData) : compData;
+                return decomp.toString('utf8');
+            }
+        }
+        pos++;
+    }
+    return null;
+}
+
+/**
+ * Parses Placemark entries from KML text.
+ */
+function parseKmzPlacemarks(kmlText: string): HotspotRawItem[] {
+    const placemarks: HotspotRawItem[] = [];
+    const regex = /<Placemark[\s\S]*?>([\s\S]*?)<\/Placemark>/gi;
+    let match;
+    while ((match = regex.exec(kmlText)) !== null) {
+        const content = match[1];
+        const coordMatch = /<coordinates>\s*([\d\.\-]+)\s*,\s*([\d\.\-]+)/i.exec(content);
+        if (!coordMatch) continue;
+
+        const lng = parseFloat(coordMatch[1]);
+        const lat = parseFloat(coordMatch[2]);
+        if (isNaN(lat) || isNaN(lng)) continue;
+
+        let desc = '';
+        const descMatch = /<description>([\s\S]*?)<\/description>/i.exec(content);
+        if (descMatch) {
+            desc = descMatch[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+        }
+
+        const getField = (label: string) => {
+            const r = new RegExp(`${label}\\s*:\\s*([^<|]+)`, 'i');
+            const m = r.exec(desc);
+            return m ? m[1].trim() : '';
+        };
+
+        const desa = getField('Desa');
+        const kec = getField('Kecamatan');
+        const kab = getField('Kota/Kabupaten');
+        const sumber = getField('Sumber') || 'KMZ NASA';
+        const kepatuhan = getField('Kepercayaan') || 'High';
+        const tanggal = getField('Tanggal');
+
+        const locParts = [desa, kec, kab].filter(Boolean);
+        const locationStr = locParts.length > 0 ? locParts.join(', ') : `Lat: ${lat.toFixed(4)}, Lng: ${lng.toFixed(4)}`;
+
+        placemarks.push({
+            id: `kmz_${lat}_${lng}`.replace(/[\.\-]/g, '_'),
+            latitude: lat,
+            longitude: lng,
+            confidence: kepatuhan,
+            satellite: sumber,
+            acq_date: tanggal,
+            location: locationStr,
+            isKmz: true,
+        });
+    }
+    return placemarks;
+}
+
+/**
+ * Spatial clustering algorithm to merge nearby thermal points within ~0.015 degrees (~1.5 km).
+ */
+function mergeNearbyHotspots(rawItems: HotspotRawItem[], thresholdDeg = 0.015) {
+    const clusters: Array<{
+        id: string;
+        latitude: number;
+        longitude: number;
+        confidence: string;
+        sources: Set<string>;
+        location: string;
+        acq_date?: string;
+        acq_time?: string;
+        satellite?: string;
+        instrument?: string;
+        frp?: number | null;
+        brightness?: number | null;
+        daynight?: string;
+        mergedPoints: HotspotRawItem[];
+    }> = [];
+
+    for (const item of rawItems) {
+        let matchedCluster = null;
+
+        for (const c of clusters) {
+            const dLat = Math.abs(c.latitude - item.latitude);
+            const dLng = Math.abs(c.longitude - item.longitude);
+            if (Math.hypot(dLat, dLng) <= thresholdDeg) {
+                matchedCluster = c;
+                break;
+            }
+        }
+
+        if (matchedCluster) {
+            matchedCluster.mergedPoints.push(item);
+            const count = matchedCluster.mergedPoints.length;
+            // Update center average
+            matchedCluster.latitude = (matchedCluster.latitude * (count - 1) + item.latitude) / count;
+            matchedCluster.longitude = (matchedCluster.longitude * (count - 1) + item.longitude) / count;
+
+            if (item.satellite) matchedCluster.sources.add(item.satellite);
+
+            // High confidence priority
+            const itemConf = String(item.confidence || '').toLowerCase();
+            if (itemConf.includes('h') || itemConf.includes('high')) {
+                matchedCluster.confidence = 'High';
+            }
+
+            // Prefer rich administrative location
+            if (item.location && !item.location.startsWith('Lat:') && matchedCluster.location.startsWith('Lat:')) {
+                matchedCluster.location = item.location;
+            }
+
+            if (item.frp != null && (matchedCluster.frp == null || item.frp > matchedCluster.frp)) {
+                matchedCluster.frp = item.frp;
+            }
+            if (item.brightness != null && (matchedCluster.brightness == null || item.brightness > matchedCluster.brightness)) {
+                matchedCluster.brightness = item.brightness;
+            }
+            if (!matchedCluster.instrument && item.instrument) {
+                matchedCluster.instrument = item.instrument;
+            }
+            if (!matchedCluster.daynight && item.daynight) {
+                matchedCluster.daynight = item.daynight;
+            }
+        } else {
+            const initialSources = new Set<string>();
+            if (item.satellite) initialSources.add(item.satellite);
+
+            clusters.push({
+                id: item.id,
+                latitude: item.latitude,
+                longitude: item.longitude,
+                confidence: item.confidence || 'n',
+                sources: initialSources,
+                location: item.location || `Lat: ${item.latitude.toFixed(4)}, Lng: ${item.longitude.toFixed(4)}`,
+                acq_date: item.acq_date,
+                acq_time: item.acq_time,
+                satellite: item.satellite,
+                instrument: item.instrument,
+                frp: item.frp,
+                brightness: item.brightness,
+                daynight: item.daynight,
+                mergedPoints: [item],
+            });
+        }
+    }
+
+    return clusters.map(c => {
+        const sourcesArr = Array.from(c.sources);
+        const sourceStr = sourcesArr.length > 0 ? sourcesArr.join(', ') : 'NASA Satellite';
+        const isMulti = c.mergedPoints.length > 1;
+
+        const confLower = String(c.confidence).toLowerCase();
+        const formattedConf = (confLower.includes('h') || confLower.includes('high')) ? 'High' : (confLower.includes('n') || confLower.includes('nominal')) ? 'Nominal' : 'Low';
+
+        const lat = c.latitude;
+        const lng = c.longitude;
+
+        return {
+            id: c.id,
+            name: isMulti ? `Titik Panas Satelit & KMZ (${c.mergedPoints.length} titik gabungan)` : `Titik Panas (${sourceStr})`,
+            subType: `Confidence: ${formattedConf}`,
+            latitude: lat,
+            longitude: lng,
+            brightness: c.brightness ?? null,
+            confidence: formattedConf,
+            acq_date: c.acq_date || new Date().toISOString().slice(0, 10),
+            acq_time: c.acq_time || '',
+            satellite: sourceStr,
+            instrument: c.instrument || 'VIIRS/MODIS',
+            frp: c.frp ?? null,
+            daynight: c.daynight || 'D',
+            mergedCount: c.mergedPoints.length,
+            location: c.location,
+            createdAt: new Date().toISOString(),
+        };
+    });
+}
+
 export async function GET(request: Request) {
     try {
         const { searchParams } = new URL(request.url);
         const daysParam = searchParams.get('days') || String(DAYS);
         const limitDays = Math.min(Math.max(parseInt(daysParam, 10) || 1, 1), 10);
         const areaParam = (searchParams.get('area') || 'kaltim').toLowerCase();
+        const kmzUrlParam = searchParams.get('kmzUrl') || DEFAULT_KMZ_URL;
 
         let areaTarget = '114,-2,119,2'; // Default Kaltim
+        let bounds: { minLng: number; minLat: number; maxLng: number; maxLat: number } | null = {
+            minLng: 113.5, minLat: -2.5, maxLng: 119.5, maxLat: 2.5
+        };
+
         if (areaParam === 'world' || areaParam === 'global') {
             areaTarget = 'world';
+            bounds = null;
         } else if (areaParam === 'indonesia') {
             areaTarget = '95,-11,141,6';
+            bounds = { minLng: 94, minLat: -11.5, maxLng: 141.5, maxLat: 6.5 };
         } else if (areaParam.includes(',')) {
             areaTarget = areaParam;
+            const parts = areaParam.split(',').map(Number);
+            if (parts.length === 4 && parts.every(n => !isNaN(n))) {
+                bounds = { minLng: parts[0] - 0.5, minLat: parts[1] - 0.5, maxLng: parts[2] + 0.5, maxLat: parts[3] + 0.5 };
+            }
         }
 
-        let allRecords: any[] = [];
+        let rawItems: HotspotRawItem[] = [];
 
-        // Fetch satellite sources
+        // 1. Fetch satellite sources from NASA FIRMS API
         for (const source of SATELLITE_SOURCES) {
             try {
                 const endpoint = `https://firms.modaps.eosdis.nasa.gov/api/area/csv/${NASA_FIRMS_API_KEY}/${source}/${areaTarget}/${limitDays}`;
                 const response = await fetch(endpoint, { cache: 'no-store' });
                 if (!response.ok) continue;
-                
+
                 const csvData = await response.text();
-                
                 if (csvData) {
                     const records = parse(csvData, {
                         columns: true,
                         skip_empty_lines: true
-                    });
-                    allRecords = allRecords.concat(records);
+                    }) as any[];
+
+                    for (const record of records) {
+                        const lat = parseFloat(record.latitude);
+                        const lng = parseFloat(record.longitude);
+                        if (isNaN(lat) || isNaN(lng)) continue;
+
+                        const acq_date = record.acq_date;
+                        const acq_time = record.acq_time;
+                        const docId = `${lat}_${lng}_${acq_date}_${acq_time}`.replace(/[\.\-]/g, '_');
+                        const brightnessVal = record.brightness || record.bright_ti4 || record.bright_t31;
+                        const frpVal = record.frp ? parseFloat(record.frp) : null;
+
+                        rawItems.push({
+                            id: docId,
+                            latitude: lat,
+                            longitude: lng,
+                            confidence: record.confidence || 'n',
+                            satellite: record.satellite || 'NASA',
+                            instrument: record.instrument || (record.satellite?.includes('N') || record.satellite?.includes('V') ? 'VIIRS' : 'MODIS'),
+                            acq_date: acq_date,
+                            acq_time: acq_time,
+                            frp: frpVal,
+                            brightness: brightnessVal ? parseFloat(brightnessVal) : null,
+                            daynight: record.daynight,
+                            location: `Lat: ${lat.toFixed(4)}, Lng: ${lng.toFixed(4)}`,
+                        });
+                    }
                 }
             } catch (err: any) {
                 console.error(`Gagal mengambil data dari ${source}:`, err.message);
             }
         }
 
+        // 2. Fetch and parse KMZ data if provided
+        if (kmzUrlParam) {
+            try {
+                const kmzRes = await fetch(kmzUrlParam, { cache: 'no-store' });
+                if (kmzRes.ok) {
+                    const arrayBuf = await kmzRes.arrayBuffer();
+                    const buf = Buffer.from(arrayBuf);
+                    const kmlText = unzipKmlFromKmz(buf);
+                    if (kmlText) {
+                        const kmzPoints = parseKmzPlacemarks(kmlText);
+                        // Filter KMZ points by area bounds if bounds exist
+                        const filteredKmz = bounds ? kmzPoints.filter(p => p.longitude >= bounds!.minLng && p.longitude <= bounds!.maxLng && p.latitude >= bounds!.minLat && p.latitude <= bounds!.maxLat) : kmzPoints;
+                        rawItems = rawItems.concat(filteredKmz);
+                    }
+                }
+            } catch (kmzErr: any) {
+                console.error('Gagal mengambil/mengurai KMZ data:', kmzErr.message);
+            }
+        }
 
-        // Filter sudah dilakukan oleh NASA API via BBOX, tidak perlu filter lokal
-        const filteredRecords = allRecords;
+        // 3. Perform spatial clustering & deduplication (~1.5km radius)
+        const mergedHotspots = mergeNearbyHotspots(rawItems, 0.015);
 
-        // Format to match what the dashboard expects
-        const hotspotsData = filteredRecords.map((record: any) => {
-            const lat = parseFloat(record.latitude);
-            const lng = parseFloat(record.longitude);
-            const acq_date = record.acq_date;
-            const acq_time = record.acq_time;
-            
-            const docId = `${lat}_${lng}_${acq_date}_${acq_time}`.replace(/[\.\-]/g, '_');
-            
-            // Format time as HH:MM
-            const hour = acq_time.length >= 2 ? acq_time.substring(0, 2) : '00';
-            const min = acq_time.length >= 4 ? acq_time.substring(2, 4) : '00';
-            
-            const brightnessVal = record.brightness || record.bright_ti4 || record.bright_t31;
-            const frpVal = record.frp ? parseFloat(record.frp) : null;
-
-            return {
-                id: docId,
-                name: `Titik Panas (${record.satellite || 'NASA'})`,
-                subType: `Confidence: ${record.confidence}`,
-                latitude: lat,
-                longitude: lng,
-                brightness: brightnessVal ? parseFloat(brightnessVal) : null,
-                confidence: record.confidence,
-                acq_date: acq_date,
-                acq_time: acq_time,
-                satellite: record.satellite,
-                instrument: record.instrument || (record.satellite?.includes('N') || record.satellite?.includes('V') ? 'VIIRS' : 'MODIS'),
-                frp: frpVal,
-                daynight: record.daynight,
-                scan: record.scan ? parseFloat(record.scan) : null,
-                track: record.track ? parseFloat(record.track) : null,
-                location: `Lat: ${lat.toFixed(4)}, Lng: ${lng.toFixed(4)}`,
-                createdAt: new Date(`${acq_date}T${hour}:${min}:00Z`).toISOString(),
-            };
-        });
-
-        return NextResponse.json({ hotspots: hotspotsData });
+        return NextResponse.json({ hotspots: mergedHotspots });
     } catch (error: any) {
         return NextResponse.json({ error: error.message }, { status: 500 });
     }
 }
-

@@ -589,9 +589,10 @@ function AdminDashboard() {
               markers={mapMarkers}
               selectedMarkerId={selectedItem?.id}
               onMarkerClick={handleItemClick}
-              kmlUrls={NASA_KMZ_URLS}
+              kmlUrls={showKml ? NASA_KMZ_URLS : undefined}
               showKml={showKml}
               showWms={showWms}
+              showRealtime={true}
               wmsLayers={wmsLayers}
               center={selectedItem?.latitude && selectedItem?.longitude ? { lat: selectedItem.latitude, lng: selectedItem.longitude } : undefined}
               zoom={selectedItem ? 14 : undefined}
@@ -613,9 +614,10 @@ function AdminDashboard() {
               markers={mapMarkers}
               selectedMarkerId={selectedItem?.id}
               onMarkerClick={handleItemClick}
-              kmlUrls={NASA_KMZ_URLS}
+              kmlUrls={showKml ? NASA_KMZ_URLS : undefined}
               showKml={showKml}
               showWms={showWms}
+              showRealtime={true}
               wmsLayers={wmsLayers}
               center={selectedItem?.latitude && selectedItem?.longitude ? { lat: selectedItem.latitude, lng: selectedItem.longitude } : undefined}
               zoom={selectedItem ? 14 : undefined}

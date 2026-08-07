@@ -281,49 +281,179 @@ const ClusteredHotspotMarkers = ({
   );
 };
 
-const CustomMarkerIcon = ({ subType, isSelected }: { subType: string, isSelected: boolean }) => {
-    const getIconForSubType = () => {
-      // Pertambangan
-      if ((subType || "").toLowerCase().includes('jetty')) return <Ship className="h-5 w-5" />;
-      if ((subType || "").toLowerCase().includes('pit')) return <Truck className="h-5 w-5" />;
-      if ((subType || "").toLowerCase().includes('workshop')) return <Wrench className="h-5 w-5" />;
-      if ((subType || "").toLowerCase().includes('spbu')) return <Fuel className="h-5 w-5" />;
-      if ((subType || "").toLowerCase().includes('stockpile')) return <Warehouse className="h-5 w-5" />;
-      if ((subType || "").toLowerCase().includes('pangkalan')) return <Building className="h-5 w-5" />;
-      // Perkebunan
-      if ((subType || "").toLowerCase().includes('pks')) return <Factory className="h-5 w-5" />;
-      if ((subType || "").toLowerCase().includes('lahan')) return <TreePine className="h-5 w-5" />;
-      // Lainnya
-      if ((subType || "").toLowerCase().includes('pabrik')) return <Factory className="h-5 w-5" />;
-      if ((subType || "").toLowerCase().includes('gudang')) return <Warehouse className="h-5 w-5" />;
-      if ((subType || "").toLowerCase().includes('kantor')) return <Building className="h-5 w-5" />;
-      
-      // Hotspots
-      if ((subType || "").toLowerCase().includes('confidence')) {
-        const isHigh = (subType || "").toLowerCase().includes('high') || (subType || "").toLowerCase().includes(': h');
-        return <Flame className={cn("h-3.5 w-3.5", isHigh ? "text-red-500 animate-pulse" : "text-orange-500")} />;
-      }
-      
-      return <GanttChartSquare className="h-5 w-5" />; // Default
-    };
+const getCategoryStyle = (subType: string, isSelected: boolean) => {
+  const st = (subType || "").toLowerCase();
   
-    return (
-      <div className={cn(
-        "flex items-center justify-center rounded-full border-2 transition-all duration-300",
-        (subType || "").toLowerCase().includes('confidence') 
-          ? (
-              ((subType || "").toLowerCase().includes('high') || (subType || "").toLowerCase().includes(': h'))
-                ? (isSelected ? 'w-8 h-8 bg-red-100 text-red-600 border-red-500 shadow-lg z-50' : 'w-6 h-6 bg-red-50 border-red-300 shadow-md hover:scale-110')
-                : (isSelected ? 'w-8 h-8 bg-orange-100 text-orange-600 border-orange-500 shadow-lg z-50' : 'w-6 h-6 bg-background border-orange-200 shadow-sm hover:scale-110')
-            )
-          : (isSelected 
-            ? 'w-10 h-10 bg-accent text-accent-foreground border-accent-foreground z-50' 
-            : 'w-8 h-8 bg-card text-card-foreground border-muted-foreground hover:scale-110')
-      )}>
-        {getIconForSubType()}
-      </div>
-    );
+  // Hotspots
+  if (st.includes('confidence')) {
+    const isHigh = st.includes('high') || st.includes(': h');
+    if (isHigh) {
+      return {
+        icon: <Flame className="h-3.5 w-3.5 text-red-500 animate-pulse" />,
+        className: isSelected ? 'w-8 h-8 bg-red-100 text-red-600 border-red-500 shadow-lg z-50 ring-2 ring-red-400' : 'w-6 h-6 bg-red-50 border-red-300 shadow-md hover:scale-110'
+      };
+    }
+    return {
+      icon: <Flame className="h-3.5 w-3.5 text-orange-500" />,
+      className: isSelected ? 'w-8 h-8 bg-orange-100 text-orange-600 border-orange-500 shadow-lg z-50 ring-2 ring-orange-400' : 'w-6 h-6 bg-background border-orange-200 shadow-sm hover:scale-110'
+    };
+  }
+
+  // Pertambangan
+  if (st.includes('jetty')) {
+    const isNr = st.includes('nr');
+    return {
+      icon: <Ship className="h-4 w-4" />,
+      className: isSelected 
+        ? 'w-10 h-10 bg-amber-600 text-white border-amber-900 shadow-xl z-50 scale-110 ring-2 ring-amber-400' 
+        : isNr 
+          ? 'w-8 h-8 bg-orange-600 text-white border-orange-800 shadow-md hover:scale-110' 
+          : 'w-8 h-8 bg-amber-500 text-white border-amber-700 shadow-md hover:scale-110'
+    };
+  }
+  if (st.includes('pit')) {
+    const isNr = st.includes('nr');
+    return {
+      icon: <Truck className="h-4 w-4" />,
+      className: isSelected 
+        ? 'w-10 h-10 bg-yellow-600 text-white border-yellow-900 shadow-xl z-50 scale-110 ring-2 ring-yellow-400' 
+        : isNr 
+          ? 'w-8 h-8 bg-rose-600 text-white border-rose-800 shadow-md hover:scale-110' 
+          : 'w-8 h-8 bg-amber-500 text-white border-amber-700 shadow-md hover:scale-110'
+    };
+  }
+  if (st.includes('stockpile')) {
+    const isNr = st.includes('nr');
+    return {
+      icon: <Warehouse className="h-4 w-4" />,
+      className: isSelected 
+        ? 'w-10 h-10 bg-amber-800 text-white border-amber-950 shadow-xl z-50 scale-110 ring-2 ring-amber-400' 
+        : isNr 
+          ? 'w-8 h-8 bg-red-700 text-white border-red-900 shadow-md hover:scale-110' 
+          : 'w-8 h-8 bg-amber-700 text-white border-amber-900 shadow-md hover:scale-110'
+    };
+  }
+  if (st.includes('spbu')) {
+    return {
+      icon: <Fuel className="h-4 w-4" />,
+      className: isSelected 
+        ? 'w-10 h-10 bg-cyan-600 text-white border-cyan-900 shadow-xl z-50 scale-110 ring-2 ring-cyan-400' 
+        : 'w-8 h-8 bg-cyan-500 text-white border-cyan-700 shadow-md hover:scale-110'
+    };
+  }
+  if (st.includes('pangkalan')) {
+    return {
+      icon: <Building className="h-4 w-4" />,
+      className: isSelected 
+        ? 'w-10 h-10 bg-stone-700 text-white border-stone-900 shadow-xl z-50 scale-110 ring-2 ring-stone-400' 
+        : 'w-8 h-8 bg-stone-600 text-white border-stone-800 shadow-md hover:scale-110'
+    };
+  }
+
+  // Perkebunan
+  if (st.includes('pks')) {
+    return {
+      icon: <Factory className="h-4 w-4" />,
+      className: isSelected 
+        ? 'w-10 h-10 bg-emerald-600 text-white border-emerald-900 shadow-xl z-50 scale-110 ring-2 ring-emerald-400' 
+        : 'w-8 h-8 bg-emerald-500 text-white border-emerald-700 shadow-md hover:scale-110'
+    };
+  }
+  if (st.includes('lahan')) {
+    return {
+      icon: <TreePine className="h-4 w-4" />,
+      className: isSelected 
+        ? 'w-10 h-10 bg-green-600 text-white border-green-900 shadow-xl z-50 scale-110 ring-2 ring-green-400' 
+        : 'w-8 h-8 bg-green-500 text-white border-green-700 shadow-md hover:scale-110'
+    };
+  }
+
+  // Lainnya
+  if (st.includes('pabrik')) {
+    return {
+      icon: <Factory className="h-4 w-4" />,
+      className: isSelected 
+        ? 'w-10 h-10 bg-indigo-600 text-white border-indigo-900 shadow-xl z-50 scale-110 ring-2 ring-indigo-400' 
+        : 'w-8 h-8 bg-indigo-500 text-white border-indigo-700 shadow-md hover:scale-110'
+    };
+  }
+  if (st.includes('gudang')) {
+    return {
+      icon: <Warehouse className="h-4 w-4" />,
+      className: isSelected 
+        ? 'w-10 h-10 bg-purple-600 text-white border-purple-900 shadow-xl z-50 scale-110 ring-2 ring-purple-400' 
+        : 'w-8 h-8 bg-purple-500 text-white border-purple-700 shadow-md hover:scale-110'
+    };
+  }
+  if (st.includes('kantor')) {
+    return {
+      icon: <Building className="h-4 w-4" />,
+      className: isSelected 
+        ? 'w-10 h-10 bg-sky-600 text-white border-sky-900 shadow-xl z-50 scale-110 ring-2 ring-sky-400' 
+        : 'w-8 h-8 bg-sky-500 text-white border-sky-700 shadow-md hover:scale-110'
+    };
+  }
+  if (st.includes('workshop')) {
+    return {
+      icon: <Wrench className="h-4 w-4" />,
+      className: isSelected 
+        ? 'w-10 h-10 bg-blue-600 text-white border-blue-900 shadow-xl z-50 scale-110 ring-2 ring-blue-400' 
+        : 'w-8 h-8 bg-blue-500 text-white border-blue-700 shadow-md hover:scale-110'
+    };
+  }
+
+  // Default
+  return {
+    icon: <GanttChartSquare className="h-4 w-4" />,
+    className: isSelected 
+      ? 'w-10 h-10 bg-accent text-accent-foreground border-accent-foreground shadow-xl z-50 scale-110 ring-2 ring-primary' 
+      : 'w-8 h-8 bg-slate-700 text-white border-slate-900 shadow-md hover:scale-110'
   };
+};
+
+const CustomMarkerIcon = ({ subType, isSelected }: { subType: string, isSelected: boolean }) => {
+  const style = getCategoryStyle(subType, isSelected);
+  return (
+    <div className={cn("flex items-center justify-center rounded-full border-2 transition-all duration-300", style.className)}>
+      {style.icon}
+    </div>
+  );
+};
+
+function SectorLegend({ markers }: { markers: MarkerData[] }) {
+  const uniqueSubTypes = useMemo(() => {
+    const set = new Set<string>();
+    markers.forEach(m => {
+      if (m.subType && !m.subType.toLowerCase().includes('confidence')) {
+        set.add(m.subType);
+      }
+    });
+    return Array.from(set);
+  }, [markers]);
+
+  if (uniqueSubTypes.length === 0) return null;
+
+  return (
+    <div className="absolute bottom-8 left-2 z-10 bg-background/90 backdrop-blur-sm rounded-md shadow-md border p-2.5 max-w-[260px] pointer-events-auto">
+      <h4 className="text-[11px] font-semibold mb-2 flex items-center gap-1.5 uppercase tracking-wider text-muted-foreground">
+        <MapIcon className="w-3.5 h-3.5 text-primary" /> Legenda Kategori Objek
+      </h4>
+      <div className="space-y-1.5 max-h-[160px] overflow-y-auto pr-1">
+        {uniqueSubTypes.map(st => {
+          const style = getCategoryStyle(st, false);
+          return (
+            <div key={st} className="flex items-center gap-2">
+              <div className={cn("rounded-full flex items-center justify-center flex-shrink-0 w-6 h-6 border", style.className.replace('hover:scale-110', ''))}>
+                {React.cloneElement(style.icon, { className: 'h-3 w-3' })}
+              </div>
+              <span className="text-[11px] font-medium text-foreground truncate">{st}</span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 function HeatmapLayer({ data }: { data: MarkerData[] }) {
   const map = useMap();
@@ -361,14 +491,20 @@ export function MapComponent({
   center,
   zoom,
   kmlUrls,
-  showKml = true,
-  showWms = true,
+  showKml = false,
+  showWms = false,
   wmsLayers,
   wmsOpacity = 0.85,
-  showRealtime = true,
+  showRealtime = false,
 }: MapComponentProps) {
   const apiKey = GOOGLE_MAPS_API_KEY;
   const { toast } = useToast();
+
+  const isHotspotMarker = useCallback((m: MarkerData) => {
+    const subType = (m.subType || "").toLowerCase();
+    const name = (m.name || "").toLowerCase();
+    return subType.includes('confidence') || name.includes('titik panas');
+  }, []);
 
   const validMarkers = useMemo(
     () => markers.filter((m: MarkerData) => m.lat != null && m.lng != null),
@@ -376,8 +512,9 @@ export function MapComponent({
   );
 
   const hotspotsData = useMemo(() => {
-    return validMarkers.filter((m: MarkerData) => (m.subType || "").toLowerCase().includes('confidence'));
-  }, [validMarkers]);
+    if (!showRealtime && !showKml) return [];
+    return validMarkers.filter(isHotspotMarker);
+  }, [validMarkers, showRealtime, showKml, isHotspotMarker]);
 
   const highConfidenceData = useMemo(() => {
     return hotspotsData.filter((m: MarkerData) => (m.subType || "").toLowerCase().includes('high') || (m.subType || "").toLowerCase().includes(': h'));
@@ -433,8 +570,14 @@ export function MapComponent({
   const currentCenter = center || KUTAI_KARTANEGARA_CENTER;
   const currentZoom = zoom || 8;
 
-  const hotspotMarkers = validMarkers.filter(m => (m.subType || "").toLowerCase().includes('confidence'));
-  const regularMarkers = validMarkers.filter(m => !(m.subType || "").toLowerCase().includes('confidence'));
+  const hotspotMarkers = useMemo(() => {
+    if (!showRealtime && !showKml) return [];
+    return validMarkers.filter(isHotspotMarker);
+  }, [validMarkers, showRealtime, showKml, isHotspotMarker]);
+
+  const regularMarkers = useMemo(() => {
+    return validMarkers.filter(m => !isHotspotMarker(m));
+  }, [validMarkers, isHotspotMarker]);
 
   return (
     <Card className="h-full relative">
@@ -554,6 +697,9 @@ export function MapComponent({
           realtimeCount={hotspotsData.length} 
           highConfidenceCount={highConfidenceData.length} 
         />
+        {!showKml && !showWms && !showRealtime && (
+          <SectorLegend markers={regularMarkers} />
+        )}
         <GoToCurrentLocationButton />
       </APIProvider>
     </Card>
