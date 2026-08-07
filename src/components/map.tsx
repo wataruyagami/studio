@@ -4,6 +4,7 @@ import { GOOGLE_MAPS_API_KEY } from '@/firebase/config';
 
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { cachedFetch } from '@/lib/data-cache';
+import { useCookieState } from '@/lib/cookie-utils';
 
 type GeoLocationData = {
   desa: string;
@@ -93,7 +94,13 @@ const KUTAI_KARTANEGARA_CENTER = {lat: -0.444, lng: 116.992};
 function CustomRightMapControls() {
   const map = useMap();
   const { toast } = useToast();
-  const [mapTypeId, setMapTypeId] = useState<'roadmap' | 'hybrid'>('roadmap');
+  const [mapTypeId, setMapTypeId] = useCookieState<'roadmap' | 'hybrid'>('app_map_type_id', 'roadmap');
+
+  useEffect(() => {
+    if (map && mapTypeId) {
+      map.setMapTypeId(mapTypeId);
+    }
+  }, [map, mapTypeId]);
 
   const handleZoomIn = () => {
     if (!map) return;
@@ -219,7 +226,7 @@ function MapLegend({
   mediumConfidenceCount?: number;
   lowConfidenceCount?: number;
 }) {
-  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useCookieState<boolean>('app_map_legend_minimized', false);
 
   if (!showKml && !showWms && !showRealtime) return null;
 
@@ -645,7 +652,7 @@ const CustomMarkerIcon = ({ subType, isSelected }: { subType: string, isSelected
 };
 
 function SectorLegend({ markers }: { markers: MarkerData[] }) {
-  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useCookieState<boolean>('app_sector_legend_minimized', false);
 
   const uniqueSubTypes = useMemo(() => {
     const set = new Set<string>();

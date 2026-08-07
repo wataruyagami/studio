@@ -30,15 +30,16 @@ import { CaseStatusPieChart } from "@/components/dashboard/case-status-pie-chart
 
 
 import { cachedFetch } from '@/lib/data-cache';
+import { useCookieState } from '@/lib/cookie-utils';
 
 function AdminDashboard() {
   const { firestore } = useFirebase();
   const { user } = useUser();
   const [selectedItem, setSelectedItem] = useState<any | null>(null);
-  const [hotspotTimeRange, setHotspotTimeRange] = useState<number>(24); // default 24 hours
-  const [hotspotArea, setHotspotArea] = useState<string>('kukar'); // default kukar (Kutai Kartanegara)
-  const [showKml, setShowKml] = useState<boolean>(true);
-  const [showWms, setShowWms] = useState<boolean>(true);
+  const [hotspotTimeRange, setHotspotTimeRange] = useCookieState<number>('app_hotspot_time_range', 24);
+  const [hotspotArea, setHotspotArea] = useCookieState<string>('app_hotspot_area', 'kukar');
+  const [showKml, setShowKml] = useCookieState<boolean>('app_show_kml', true);
+  const [showWms, setShowWms] = useCookieState<boolean>('app_show_wms', true);
 
   const wmsLayers = useMemo(() => {
     if (hotspotTimeRange === 12 || hotspotTimeRange === 24) return 'fires_viirs_24,fires_modis_24';
@@ -237,7 +238,7 @@ function AdminDashboard() {
         .slice(0, 20); 
   }, [combinedData]);
 
-  const [mobileTab, setMobileTab] = useState<'map' | 'activity' | 'detail'>('map');
+  const [mobileTab, setMobileTab] = useCookieState<'map' | 'activity' | 'detail'>('app_dashboard_mobile_tab', 'map');
 
   const isLoadingMasterData = isLoadingMinings || isLoadingPlantations || isLoadingOthers || isLoadingCases;
   const isLoading = isLoadingMasterData;
@@ -373,12 +374,12 @@ function AdminDashboard() {
 
   return (
     <div className="min-h-[calc(100vh-7.5rem)] lg:h-page lg:max-h-[calc(100vh-7.5rem)] flex flex-col space-y-3 p-3 sm:p-4 overflow-hidden pb-4 mb-2">
-      {/* Translucent Muted Yellow Highlight Container for Stat Cards Row */}
-      <div className="bg-amber-500/10 dark:bg-amber-500/15 backdrop-blur-md border border-amber-500/30 p-2.5 sm:p-3 rounded-xl shadow-md ring-1 ring-amber-500/20 flex-shrink-0 relative">
+      {/* Translucent Muted Yellow Highlight Container with Crisp White Outline */}
+      <div className="bg-amber-500/10 dark:bg-amber-500/15 backdrop-blur-md border border-white/50 p-2.5 sm:p-3 rounded-xl shadow-md ring-1 ring-white/30 flex-shrink-0 relative">
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3 md:gap-4">
         {canAccessMasterData && (
           <>
-            <Card className="bg-amber-50/50 dark:bg-amber-900/10 border-amber-200 dark:border-amber-800/50 p-2.5 sm:p-3 flex items-center justify-between">
+            <Card className="bg-amber-50/50 dark:bg-amber-900/10 border-white/60 dark:border-white/30 p-2.5 sm:p-3 flex items-center justify-between shadow-sm">
               <div className="flex items-center gap-2 overflow-hidden">
                 <Landmark className="h-4 w-4 text-amber-600 dark:text-amber-400 flex-shrink-0" />
                 <span className="text-xs sm:text-sm font-medium text-amber-900 dark:text-amber-200 truncate">
@@ -389,7 +390,7 @@ function AdminDashboard() {
                 {isLoading ? '...' : stats.totalMinings}
               </span>
             </Card>
-            <Card className="bg-emerald-50/50 dark:bg-emerald-900/10 border-emerald-200 dark:border-emerald-800/50 p-2.5 sm:p-3 flex items-center justify-between">
+            <Card className="bg-emerald-50/50 dark:bg-emerald-900/10 border-white/60 dark:border-white/30 p-2.5 sm:p-3 flex items-center justify-between shadow-sm">
               <div className="flex items-center gap-2 overflow-hidden">
                 <GanttChartSquare className="h-4 w-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
                 <span className="text-xs sm:text-sm font-medium text-emerald-900 dark:text-emerald-200 truncate">
@@ -400,7 +401,7 @@ function AdminDashboard() {
                 {isLoading ? '...' : stats.totalPlantations}
               </span>
             </Card>
-            <Card className="bg-blue-50/50 dark:bg-blue-900/10 border-blue-200 dark:border-blue-800/50 p-2.5 sm:p-3 flex items-center justify-between">
+            <Card className="bg-blue-50/50 dark:bg-blue-900/10 border-white/60 dark:border-white/30 p-2.5 sm:p-3 flex items-center justify-between shadow-sm">
               <div className="flex items-center gap-2 overflow-hidden">
                 <FolderGit2 className="h-4 w-4 text-blue-600 dark:text-blue-400 flex-shrink-0" />
                 <span className="text-xs sm:text-sm font-medium text-blue-900 dark:text-blue-200 truncate">
@@ -415,7 +416,7 @@ function AdminDashboard() {
         )}
         {isKanitNonTipidter && (
           <>
-            <Card className="bg-slate-50/50 dark:bg-slate-900/10 border-slate-200 dark:border-slate-800/50 p-2.5 sm:p-3 flex items-center justify-between">
+            <Card className="bg-slate-50/50 dark:bg-slate-900/10 border-white/60 dark:border-white/30 p-2.5 sm:p-3 flex items-center justify-between shadow-sm">
               <div className="flex items-center gap-2 overflow-hidden">
                 <List className="h-4 w-4 text-slate-600 dark:text-slate-400 flex-shrink-0" />
                 <span className="text-xs sm:text-sm font-medium text-slate-900 dark:text-slate-200 truncate">
@@ -426,7 +427,7 @@ function AdminDashboard() {
                 {isLoading ? '...' : stats.totalCases}
               </span>
             </Card>
-            <Card className="bg-red-50/50 dark:bg-red-900/10 border-red-200 dark:border-red-800/50 p-2.5 sm:p-3 flex items-center justify-between">
+            <Card className="bg-red-50/50 dark:bg-red-900/10 border-white/60 dark:border-white/30 p-2.5 sm:p-3 flex items-center justify-between shadow-sm">
               <div className="flex items-center gap-2 overflow-hidden">
                 <ShieldHalf className="h-4 w-4 text-red-600 dark:text-red-400 flex-shrink-0" />
                 <span className="text-xs sm:text-sm font-medium text-red-900 dark:text-red-200 truncate">
@@ -437,7 +438,7 @@ function AdminDashboard() {
                 {isLoading ? '...' : stats.stoppedCases}
               </span>
             </Card>
-            <Card className="bg-indigo-50/50 dark:bg-indigo-900/10 border-indigo-200 dark:border-indigo-800/50 p-2.5 sm:p-3 flex items-center justify-between">
+            <Card className="bg-indigo-50/50 dark:bg-indigo-900/10 border-white/60 dark:border-white/30 p-2.5 sm:p-3 flex items-center justify-between shadow-sm">
               <div className="flex items-center gap-2 overflow-hidden">
                 <FileText className="h-4 w-4 text-indigo-600 dark:text-indigo-400 flex-shrink-0" />
                 <span className="text-xs sm:text-sm font-medium text-indigo-900 dark:text-indigo-200 truncate">
@@ -450,7 +451,7 @@ function AdminDashboard() {
             </Card>
           </>
         )}
-        <Card className={cn("bg-purple-50/50 dark:bg-purple-900/10 border-purple-200 dark:border-purple-800/50 p-2.5 sm:p-3 flex items-center justify-between", (!canAccessMasterData && !isKanitNonTipidter) && "lg:col-start-1")}>
+        <Card className={cn("bg-purple-50/50 dark:bg-purple-900/10 border-white/60 dark:border-white/30 p-2.5 sm:p-3 flex items-center justify-between shadow-sm", (!canAccessMasterData && !isKanitNonTipidter) && "lg:col-start-1")}>
           <div className="flex items-center gap-2 overflow-hidden">
             <ShieldHalf className="h-4 w-4 text-purple-600 dark:text-purple-400 flex-shrink-0" />
             <span className="text-xs sm:text-sm font-medium text-purple-900 dark:text-purple-200 truncate">
@@ -461,7 +462,7 @@ function AdminDashboard() {
             {isLoading ? '...' : stats.processedCases}
           </span>
         </Card>
-        <Card className="bg-teal-50/50 dark:bg-teal-900/10 border-teal-200 dark:border-teal-800/50 p-2.5 sm:p-3 flex items-center justify-between">
+        <Card className="bg-teal-50/50 dark:bg-teal-900/10 border-white/60 dark:border-white/30 p-2.5 sm:p-3 flex items-center justify-between shadow-sm">
           <div className="flex items-center gap-2 overflow-hidden">
             <CheckCircle className="h-4 w-4 text-teal-600 dark:text-teal-400 flex-shrink-0" />
             <span className="text-xs sm:text-sm font-medium text-teal-900 dark:text-teal-200 truncate">
@@ -472,7 +473,7 @@ function AdminDashboard() {
             {isLoading ? '...' : stats.completedCases}
           </span>
         </Card>
-        <Card className={cn("bg-rose-50/50 dark:bg-rose-900/10 border-rose-200 dark:border-rose-800/50 p-2.5 sm:p-3 flex items-center justify-between", stats.attentionCases > 0 && "border-rose-500 bg-rose-100 dark:bg-rose-900/30")}>
+        <Card className={cn("bg-rose-50/50 dark:bg-rose-900/10 border-white/60 dark:border-white/30 p-2.5 sm:p-3 flex items-center justify-between shadow-sm", stats.attentionCases > 0 && "border-rose-500 bg-rose-100 dark:bg-rose-900/30")}>
           <div className="flex items-center gap-2 overflow-hidden">
             <AlertTriangle className={cn("h-4 w-4 text-rose-600 dark:text-rose-400 flex-shrink-0", stats.attentionCases > 0 && "text-rose-600 dark:text-rose-500 animate-pulse")} />
             <span className="text-xs sm:text-sm font-medium text-rose-900 dark:text-rose-200 truncate">
@@ -486,11 +487,11 @@ function AdminDashboard() {
         </div>
       </div>
 
-      {/* Real Ruler-Shaped Horizontal Divider Line (Pembatas Nyata Berbentuk Penggaris) */}
+      {/* Real Ruler-Shaped Horizontal Divider Line (Pembatas Nyata Berbentuk Penggaris Putih) */}
       <div className="relative my-0.5 flex items-center justify-center flex-shrink-0 select-none" aria-hidden="true">
-        <div className="w-full h-2.5 rounded bg-amber-500/10 border-t border-b border-amber-500/40 relative overflow-hidden flex items-end justify-between px-1 shadow-sm">
-          <div className="absolute inset-0 bg-[repeating-linear-gradient(90deg,rgba(245,158,11,0.6)_0_1.5px,transparent_1.5px_12px)] opacity-75" />
-          <div className="absolute inset-0 bg-[repeating-linear-gradient(90deg,rgba(217,119,6,0.95)_0_2px,transparent_2px_48px)] h-1.5" />
+        <div className="w-full h-2.5 rounded bg-white/10 border-t border-b border-white/60 relative overflow-hidden flex items-end justify-between px-1 shadow-sm">
+          <div className="absolute inset-0 bg-[repeating-linear-gradient(90deg,rgba(255,255,255,0.75)_0_1.5px,transparent_1.5px_12px)] opacity-90" />
+          <div className="absolute inset-0 bg-[repeating-linear-gradient(90deg,rgba(255,255,255,1)_0_2px,transparent_2px_48px)] h-1.5" />
         </div>
       </div>
 
