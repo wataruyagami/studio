@@ -17,6 +17,7 @@ import {
   Boxes,
   Maximize,
   Minimize,
+  FileSpreadsheet,
 } from 'lucide-react';
 import {
   Sheet,
@@ -64,6 +65,7 @@ const navItems = [
   { href: '/perkebunan', label: 'Perkebunan', icon: GanttChartSquare },
   { href: '/lainnya', label: 'Objek Lainnya', icon: Boxes },
   { href: '/laporan-polisi', label: 'Data Perkara', icon: ShieldHalf },
+  { href: '/data-iup', label: 'Data IUP', icon: FileSpreadsheet },
 ];
 
 export function Header() {
@@ -297,7 +299,7 @@ export function Header() {
     }
     
     // Cek akses Master Data untuk Tipidter Staf di nav items
-    if (['/pertambangan', '/perkebunan', '/lainnya'].includes(item.href)) {
+    if (['/pertambangan', '/perkebunan', '/lainnya', '/data-iup'].includes(item.href)) {
       return canViewMasterData;
     }
     return true;

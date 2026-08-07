@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -29,7 +28,6 @@ import {
 
 import { DataTablePagination } from './data-table-pagination';
 import { DataTableToolbar } from './data-table-toolbar';
-import { ScrollArea } from '../ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '../ui/skeleton';
 
@@ -54,6 +52,8 @@ interface DataTableProps<TData, TValue> {
     onRefresh?: () => void;
   }
   showPagination?: boolean;
+  showRowsPerPage?: boolean;
+  pageSize?: number;
   onRowClick?: (row: Row<TData>) => void;
   selectedRowId?: string;
   onRowHover?: (row: Row<TData> | null) => void;
@@ -68,6 +68,8 @@ export function DataTable<TData, TValue>({
   isLoading,
   toolbarProps,
   showPagination = true,
+  showRowsPerPage = true,
+  pageSize = 10,
   onRowClick,
   selectedRowId,
   onRowHover,
@@ -85,6 +87,11 @@ export function DataTable<TData, TValue>({
   const table = useReactTable({
     data,
     columns,
+    initialState: {
+      pagination: {
+        pageSize: pageSize,
+      },
+    },
     state: {
       sorting,
       columnVisibility,
@@ -104,64 +111,107 @@ export function DataTable<TData, TValue>({
     getFacetedUniqueValues: getFacetedUniqueValues(),
   });
 
+  const selectedRowRef = React.useRef<HTMLTableRowElement | null>(null);
+
+  // Auto-switch table page when selectedRowId changes (e.g. clicked from map overlay)
+  React.useEffect(() => {
+    if (!selectedRowId) return;
+
+    const sortedRows = table.getPrePaginationRowModel().rows;
+    if (!sortedRows || sortedRows.length === 0) return;
+
+    const rowIndex = sortedRows.findIndex(
+      (row) => String((row.original as any)?.id) === String(selectedRowId)
+    );
+
+    if (rowIndex !== -1) {
+      const targetPageIndex = Math.floor(rowIndex / pageSize);
+      if (table.getState().pagination.pageIndex !== targetPageIndex) {
+        table.setPageIndex(targetPageIndex);
+      }
+    }
+  }, [selectedRowId, pageSize, table]);
+
+  // Smoothly scroll selected row into view when rendered
+  React.useEffect(() => {
+    if (selectedRowId && selectedRowRef.current) {
+      selectedRowRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [selectedRowId, table.getState().pagination.pageIndex]);
+
+  const hasToolbarContent = Boolean(
+    toolbarProps && (
+      toolbarProps.filterColumnId ||
+      toolbarProps.addHref ||
+      toolbarProps.onAddButtonClick ||
+      (toolbarProps.filterColumns && toolbarProps.filterColumns.length > 0) ||
+      (toolbarProps.showExport !== false && (onExport || onExportPdf))
+    )
+  );
+
   return (
-    <div className="space-y-4 h-full flex flex-col">
-      <DataTableToolbar table={table} onExport={onExport} onExportPdf={onExportPdf} {...toolbarProps} />
+    <div className="gap-2 h-full flex flex-col overflow-hidden">
+      {hasToolbarContent && (
+        <DataTableToolbar table={table} onExport={onExport} onExportPdf={onExportPdf} {...toolbarProps} />
+      )}
       <div className="rounded-md border bg-card flex-1 overflow-hidden" onMouseLeave={() => onRowHover && onRowHover(null)}>
-        <ScrollArea className="h-full">
-          <Table>
-            <TableHeader>
-              {table.getHeaderGroups().map((headerGroup) => (
-                <TableRow key={headerGroup.id}>
-                  {headerGroup.headers.map((header) => {
-                    return (
-                      <TableHead key={header.id} className="text-xs sm:text-sm px-2 py-2.5 sm:px-4 sm:py-3 whitespace-nowrap">
-                        {header.isPlaceholder
-                          ? null
-                          : flexRender(
-                              header.column.columnDef.header,
-                              header.getContext()
-                            )}
-                      </TableHead>
-                    );
-                  })}
-                </TableRow>
-              ))}
-            </TableHeader>
+        <Table className="min-w-max w-full border-collapse" containerClassName="h-full w-full overflow-auto relative">
+          <TableHeader className="sticky top-0 z-30 bg-orange-500/20 backdrop-blur-md shadow-sm border-b border-orange-500/30">
+            {table.getHeaderGroups().map((headerGroup) => (
+              <TableRow key={headerGroup.id} className="hover:bg-transparent border-b border-orange-500/30">
+                {headerGroup.headers.map((header) => {
+                  return (
+                    <TableHead key={header.id} className="text-xs sm:text-sm px-1 py-1 sm:px-1.5 sm:py-1.5 whitespace-nowrap text-center sticky top-0 z-30 bg-orange-500/20 backdrop-blur-md border-b border-orange-500/30 font-bold text-slate-900 dark:text-slate-100">
+                      {header.isPlaceholder
+                        ? null
+                        : flexRender(
+                            header.column.columnDef.header,
+                            header.getContext()
+                          )}
+                    </TableHead>
+                  );
+                })}
+              </TableRow>
+            ))}
+          </TableHeader>
             <TableBody>
               {isLoading ? (
                 Array.from({ length: 10 }).map((_, i) => (
                     <TableRow key={`skeleton-${i}`}>
                         {columns.map((column, j) => (
-                            <TableCell key={`skeleton-cell-${i}-${j}`} className="px-2 py-2 sm:px-4 sm:py-3">
+                            <TableCell key={`skeleton-cell-${i}-${j}`} className="px-1 py-0.5 sm:px-1.5 sm:py-1">
                                 <Skeleton className="h-6 w-full" />
                             </TableCell>
                         ))}
                     </TableRow>
                 ))
               ) : table.getRowModel().rows?.length ? (
-                table.getRowModel().rows.map((row) => (
-                  <TableRow
-                    key={row.id}
-                    data-state={row.getIsSelected() && 'selected'}
-                    onClick={() => onRowClick && onRowClick(row)}
-                    onMouseEnter={() => onRowHover && onRowHover(row)}
-                    className={cn(
-                      onRowClick ? 'cursor-pointer' : '',
-                      selectedRowId === (row.original as { id?: string }).id ? 'bg-accent text-accent-foreground' : '',
-                      attentionRowIds.has((row.original as { id?: string }).id || '') ? 'bg-destructive/20 hover:bg-destructive/30' : ''
-                    )}
-                  >
-                    {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id} className="text-xs sm:text-sm px-2 py-2 sm:px-4 sm:py-3">
-                        {flexRender(
-                          cell.column.columnDef.cell,
-                          cell.getContext()
-                        )}
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                ))
+                table.getRowModel().rows.map((row) => {
+                  const isSelectedRow = selectedRowId === (row.original as { id?: string }).id;
+                  return (
+                    <TableRow
+                      key={row.id}
+                      ref={isSelectedRow ? selectedRowRef : undefined}
+                      data-state={row.getIsSelected() && 'selected'}
+                      onClick={() => onRowClick && onRowClick(row)}
+                      onMouseEnter={() => onRowHover && onRowHover(row)}
+                      className={cn(
+                        onRowClick ? 'cursor-pointer' : '',
+                        isSelectedRow ? 'bg-accent text-accent-foreground font-semibold' : '',
+                        attentionRowIds.has((row.original as { id?: string }).id || '') ? 'bg-destructive/20 hover:bg-destructive/30' : ''
+                      )}
+                    >
+                      {row.getVisibleCells().map((cell) => (
+                        <TableCell key={cell.id} className="text-[11px] sm:text-[12px] px-1 py-0.5 sm:px-1.5 sm:py-1 text-left">
+                          {flexRender(
+                            cell.column.columnDef.cell,
+                            cell.getContext()
+                          )}
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  );
+                })
               ) : (
                 <TableRow>
                   <TableCell
@@ -174,9 +224,8 @@ export function DataTable<TData, TValue>({
               )}
             </TableBody>
           </Table>
-        </ScrollArea>
       </div>
-      {showPagination && <DataTablePagination table={table} />}
+      {showPagination && <DataTablePagination table={table} showRowsPerPage={showRowsPerPage} />}
     </div>
   );
 }

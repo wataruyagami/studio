@@ -52,6 +52,7 @@ import {Button} from './ui/button';
 import {useToast} from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { ProtectedAreaLayer } from './protected-area-layer';
+import { WiupLayer } from './wiup-layer';
 
 type MarkerData = {
   id: string;
@@ -82,6 +83,14 @@ type MapComponentProps = {
   zoom?: number;
   showProtectedArea?: boolean;
   showRealtime?: boolean;
+  hideLegend?: boolean;
+  showWiup?: boolean;
+  selectedFeatureId?: string | null;
+  onFeatureSelect?: (id: string | null) => void;
+  filterProvinsi?: string;
+  filterKabupaten?: string;
+  filterJenisIzin?: string;
+  filterKomoditas?: string;
 };
 
 
@@ -716,6 +725,14 @@ export function MapComponent({
   zoom,
   showProtectedArea = true,
   showRealtime = true,
+  hideLegend = false,
+  showWiup = false,
+  selectedFeatureId = null,
+  onFeatureSelect,
+  filterProvinsi = 'ALL',
+  filterKabupaten = 'ALL',
+  filterJenisIzin = 'ALL',
+  filterKomoditas = 'ALL',
 }: MapComponentProps) {
   // Internal state for hotspot InfoWindow popup (independent from dashboard sidebar)
   const [selectedHotspot, setSelectedHotspot] = useState<MarkerData | null>(null);
@@ -927,6 +944,15 @@ export function MapComponent({
           <MapControl center={center} zoom={zoom} />
           
           <ProtectedAreaLayer visible={showProtectedArea} opacity={0.65} />
+          <WiupLayer
+            visible={showWiup}
+            selectedFeatureId={selectedFeatureId}
+            onFeatureSelect={onFeatureSelect}
+            filterProvinsi={filterProvinsi}
+            filterKabupaten={filterKabupaten}
+            filterJenisIzin={filterJenisIzin}
+            filterKomoditas={filterKomoditas}
+          />
 
           {hotspotsData.length > 0 && <HeatmapLayer data={hotspotsData} />}
 
@@ -954,34 +980,34 @@ export function MapComponent({
               pixelOffset={[0, -50]}
               onCloseClick={() => setSelectedHotspot(null)}
             >
-              <div className="p-3 w-72">
-                <h4 className="font-semibold text-sm truncate text-slate-50 flex items-center gap-1.5">
+              <div className="p-4 w-80 sm:w-96 text-white bg-slate-900 rounded-xl">
+                <h4 className="font-bold text-base truncate text-white flex items-center gap-1.5 border-b border-slate-700 pb-2 mb-2">
                   <Flame className="h-4 w-4 text-orange-400 flex-shrink-0" />
                   {selectedHotspot.name}
                 </h4>
-                <div className="mt-2 text-xs space-y-1.5 bg-slate-800/90 p-3 rounded-md border border-slate-700 text-slate-200">
-                  <p><strong className="text-slate-100 font-semibold">Tanggal dan waktu:</strong> {selectedHotspot.acq_date || '-'}{selectedHotspot.acq_time ? ` ${selectedHotspot.acq_time} UTC` : ''}</p>
-                  <p><strong className="text-slate-100 font-semibold">Sumber & Instrumen:</strong> {selectedHotspot.satellite || 'Satelit NASA'} {selectedHotspot.instrument ? `(${selectedHotspot.instrument})` : ''}</p>
-                  <p><strong className="text-slate-100 font-semibold">Latitude:</strong> {selectedHotspot.lat?.toFixed(5) ?? '-'}, <strong className="text-slate-100 font-semibold">Longitude:</strong> {selectedHotspot.lng?.toFixed(5) ?? '-'}</p>
-                  <p><strong className="text-slate-100 font-semibold">Kepercayaan:</strong> {selectedHotspot.confidence ? `${selectedHotspot.confidence} (Terkonfirmasi)` : 'Terkonfirmasi'}</p>
-                  <p><strong className="text-slate-100 font-semibold">Desa:</strong> {geoLocationData.isLoading ? <span className="text-slate-400 italic">Memuat...</span> : (geoLocationData.desa !== '-' ? geoLocationData.desa : (selectedHotspot.desa || '-'))}</p>
-                  <p><strong className="text-slate-100 font-semibold">Kecamatan:</strong> {geoLocationData.isLoading ? <span className="text-slate-400 italic">Memuat...</span> : (geoLocationData.kecamatan !== '-' ? geoLocationData.kecamatan : (selectedHotspot.kecamatan || '-'))}</p>
-                  <p><strong className="text-slate-100 font-semibold">Kota/Kabupaten :</strong> {geoLocationData.isLoading ? <span className="text-slate-400 italic">Memuat...</span> : (geoLocationData.kabupaten !== '-' ? geoLocationData.kabupaten : (selectedHotspot.kabupaten || 'Kutai Kartanegara'))}</p>
-                  <p><strong className="text-slate-100 font-semibold">Provinsi:</strong> {geoLocationData.isLoading ? <span className="text-slate-400 italic">Memuat...</span> : (geoLocationData.provinsi !== '-' ? geoLocationData.provinsi : (selectedHotspot.provinsi || 'Kalimantan Timur'))}</p>
+                <div className="mt-2 text-xs space-y-1.5 bg-slate-800/90 p-3 rounded-lg border border-slate-700 text-white">
+                  <p><strong className="text-white font-semibold">Tanggal dan Waktu:</strong> {selectedHotspot.acq_date || '-'}{selectedHotspot.acq_time ? ` ${selectedHotspot.acq_time} UTC` : ''}</p>
+                  <p><strong className="text-white font-semibold">Sumber & Instrumen:</strong> {selectedHotspot.satellite || 'Satelit NASA'} {selectedHotspot.instrument ? `(${selectedHotspot.instrument})` : ''}</p>
+                  <p><strong className="text-white font-semibold">Koordinat:</strong> {selectedHotspot.lat?.toFixed(5) ?? '-'}, {selectedHotspot.lng?.toFixed(5) ?? '-'}</p>
+                  <p><strong className="text-white font-semibold">Kepercayaan:</strong> {selectedHotspot.confidence ? `${selectedHotspot.confidence} (Terkonfirmasi)` : 'Terkonfirmasi'}</p>
+                  <p><strong className="text-white font-semibold">Desa:</strong> {geoLocationData.isLoading ? <span className="text-slate-300 italic">Memuat...</span> : (geoLocationData.desa !== '-' ? geoLocationData.desa : (selectedHotspot.desa || '-'))}</p>
+                  <p><strong className="text-white font-semibold">Kecamatan:</strong> {geoLocationData.isLoading ? <span className="text-slate-300 italic">Memuat...</span> : (geoLocationData.kecamatan !== '-' ? geoLocationData.kecamatan : (selectedHotspot.kecamatan || '-'))}</p>
+                  <p><strong className="text-white font-semibold">Kota/Kabupaten:</strong> {geoLocationData.isLoading ? <span className="text-slate-300 italic">Memuat...</span> : (geoLocationData.kabupaten !== '-' ? geoLocationData.kabupaten : (selectedHotspot.kabupaten || 'Kutai Kartanegara'))}</p>
+                  <p><strong className="text-white font-semibold">Provinsi:</strong> {geoLocationData.isLoading ? <span className="text-slate-300 italic">Memuat...</span> : (geoLocationData.provinsi !== '-' ? geoLocationData.provinsi : (selectedHotspot.provinsi || 'Kalimantan Timur'))}</p>
                   {selectedHotspot.frp != null && (
-                    <p><strong className="text-slate-100 font-semibold">Radiative Power (FRP):</strong> {selectedHotspot.frp} MW</p>
+                    <p><strong className="text-white font-semibold">Radiative Power (FRP):</strong> {selectedHotspot.frp} MW</p>
                   )}
                   {selectedHotspot.brightness != null && (
-                    <p><strong className="text-slate-100 font-semibold">Brightness Temp:</strong> {selectedHotspot.brightness} K</p>
+                    <p><strong className="text-white font-semibold">Brightness Temp:</strong> {selectedHotspot.brightness} K</p>
                   )}
                 </div>
                 <Button 
                     variant="outline" 
                     size="sm" 
-                    className="w-full mt-3 h-8 border-slate-600 bg-slate-800 text-slate-100 hover:bg-slate-700 hover:text-white"
+                    className="w-full mt-3 h-8 border-slate-600 bg-slate-800 text-white hover:bg-slate-700 hover:text-white font-medium"
                     onClick={() => handleGetDirections(selectedHotspot.lat!, selectedHotspot.lng!)}
                 >
-                    <Navigation className="mr-2 h-3 w-3"/>
+                    <Navigation className="mr-2 h-3.5 w-3.5 text-sky-400"/>
                     Dapatkan Rute
                 </Button>
               </div>
@@ -997,17 +1023,26 @@ export function MapComponent({
                 onMarkerClick && onMarkerClick(selectedMarker.id)
               }
             >
-              <div className="p-3 w-72">
-                <h4 className="font-semibold text-sm truncate text-slate-50">{selectedMarker.name}</h4>
-                <p className="text-xs text-orange-400 font-medium mt-0.5">{selectedMarker.subType}</p>
-                {selectedMarker.location && <p className="text-xs text-slate-400 mt-1 font-medium">{selectedMarker.location}</p>}
+              <div className="p-4 w-80 sm:w-96 text-white bg-slate-900 rounded-xl">
+                <div className="border-b border-slate-700 pb-2 mb-2">
+                  <h4 className="font-bold text-base truncate text-white">{selectedMarker.name}</h4>
+                  <span className="inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                    {selectedMarker.subType}
+                  </span>
+                </div>
+                <div className="text-xs space-y-1.5 bg-slate-800/90 p-3 rounded-lg border border-slate-700 text-white">
+                  {selectedMarker.location && (
+                    <p><strong className="text-white font-semibold">Lokasi Detil:</strong> {selectedMarker.location}</p>
+                  )}
+                  <p><strong className="text-white font-semibold">Koordinat Lat/Lng:</strong> {selectedMarker.lat?.toFixed(5)}, {selectedMarker.lng?.toFixed(5)}</p>
+                </div>
                 <Button 
                     variant="outline" 
                     size="sm" 
-                    className="w-full mt-3 h-8 border-slate-600 bg-slate-800 text-slate-100 hover:bg-slate-700 hover:text-white"
+                    className="w-full mt-3 h-8 border-slate-600 bg-slate-800 text-white hover:bg-slate-700 hover:text-white font-medium"
                     onClick={() => handleGetDirections(selectedMarker.lat!, selectedMarker.lng!)}
                 >
-                    <Navigation className="mr-2 h-3 w-3"/>
+                    <Navigation className="mr-2 h-3.5 w-3.5 text-sky-400"/>
                     Dapatkan Rute
                 </Button>
               </div>
@@ -1023,7 +1058,7 @@ export function MapComponent({
           mediumConfidenceCount={mediumConfidenceData.length}
           lowConfidenceCount={lowConfidenceData.length}
         />
-        {!showProtectedArea && !showRealtime && (
+        {!showProtectedArea && !showRealtime && !hideLegend && (
           <SectorLegend markers={regularMarkers} />
         )}
       </APIProvider>

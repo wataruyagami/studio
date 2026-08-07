@@ -24,29 +24,29 @@ export function DataTableColumnHeader<TData, TValue>({
   className,
 }: DataTableColumnHeaderProps<TData, TValue>) {
   if (!column.getCanSort()) {
-    return <div className={cn(className)}>{title}</div>;
+    return <div className={cn('text-center w-full', className)}>{title}</div>;
   }
 
   return (
-    <div className={cn('flex items-center space-x-2', className)}>
+    <div className={cn('flex items-center justify-center text-center space-x-1 w-full mx-auto', className)}>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
             variant="ghost"
             size="sm"
-            className="-ml-3 h-8 data-[state=open]:bg-accent"
+            className="h-7 data-[state=open]:bg-orange-500/30 px-1 text-xs text-center mx-auto flex items-center justify-center font-bold text-slate-900 dark:text-slate-100 hover:bg-orange-500/30 hover:text-slate-950 dark:hover:text-white"
           >
-            <span>{title}</span>
+            <span className="font-bold text-slate-900 dark:text-slate-100">{title}</span>
             {column.getIsSorted() === 'desc' ? (
-              <ArrowDownIcon className="ml-2 h-4 w-4" />
+              <ArrowDownIcon className="ml-1.5 h-3.5 w-3.5 text-slate-900 dark:text-slate-100" />
             ) : column.getIsSorted() === 'asc' ? (
-              <ArrowUpIcon className="ml-2 h-4 w-4" />
+              <ArrowUpIcon className="ml-1.5 h-3.5 w-3.5 text-slate-900 dark:text-slate-100" />
             ) : (
-              <ChevronsUpDownIcon className="ml-2 h-4 w-4" />
+              <ChevronsUpDownIcon className="ml-1.5 h-3.5 w-3.5 text-slate-900/60 dark:text-slate-100/60" />
             )}
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
+        <DropdownMenuContent align="center">
           <DropdownMenuItem onClick={() => column.toggleSorting(false)}>
             <ArrowUpIcon className="mr-2 h-3.5 w-3.5 text-muted-foreground/70" />
             Asc
