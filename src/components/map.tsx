@@ -253,12 +253,17 @@ const ClusteredHotspotMarkers = ({
 
   useEffect(() => {
     if (!clusterer) return;
-    clusterer.clearMarkers(true);
-    const validMarkers = Object.values(markersRef.current).filter(Boolean);
-    if (validMarkers.length > 0) {
-      clusterer.addMarkers(validMarkers, true);
-    }
-    clusterer.render();
+    const timer = setTimeout(() => {
+      clusterer.clearMarkers(true);
+      const activeMarkers = markers
+        .map(m => markersRef.current[m.id])
+        .filter((m): m is google.maps.marker.AdvancedMarkerElement => m != null);
+      if (activeMarkers.length > 0) {
+        clusterer.addMarkers(activeMarkers, true);
+      }
+      clusterer.render();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [clusterer, markers]);
 
   return (
@@ -543,14 +548,30 @@ export function MapComponent({
     );
   }
 
-  const selectedMarker = validMarkers.find(m => m.id === selectedMarkerId);
+  const isMarkerVisible = useCallback((m: MarkerData) => {
+    if (!isHotspotMarker(m)) return true;
+    const isKmz = (m.satellite || "").includes("KMZ") || (m.name || "").includes("KMZ");
+    const isRealtime = !isKmz || (m.satellite || "").includes("VIIRS") || (m.satellite || "").includes("MODIS");
+
+    if (showKml && showRealtime) return true;
+    if (showKml && !showRealtime) return isKmz;
+    if (!showKml && showRealtime) return isRealtime && !isKmz;
+    return false;
+  }, [showKml, showRealtime, isHotspotMarker]);
+
+  const selectedMarker = useMemo(() => {
+    const marker = validMarkers.find(m => m.id === selectedMarkerId);
+    if (marker && isMarkerVisible(marker)) return marker;
+    return null;
+  }, [validMarkers, selectedMarkerId, isMarkerVisible]);
+
   const currentCenter = center || KUTAI_KARTANEGARA_CENTER;
   const currentZoom = zoom || 8;
 
   const hotspotMarkers = useMemo(() => {
     if (!showRealtime && !showKml) return [];
-    return validMarkers.filter(isHotspotMarker);
-  }, [validMarkers, showRealtime, showKml, isHotspotMarker]);
+    return validMarkers.filter(m => isHotspotMarker(m) && isMarkerVisible(m));
+  }, [validMarkers, showRealtime, showKml, isHotspotMarker, isMarkerVisible]);
 
   const regularMarkers = useMemo(() => {
     return validMarkers.filter(m => !isHotspotMarker(m));

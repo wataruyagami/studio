@@ -35,37 +35,46 @@ export function FirmsWmsLayer({
   const map = useMap();
 
   useEffect(() => {
-    if (!map) return;
+    if (!map || !visible) return;
 
-    const wmsTileLayer = new google.maps.ImageMapType({
-      getTileUrl: (coord, zoom) => {
-        const bbox = tileToEPSG3857Bbox(coord.x, coord.y, zoom);
-        let url = `https://firms.modaps.eosdis.nasa.gov/mapserver/wms/fires/${FIRMS_WMS_KEY}/?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=${encodeURIComponent(
-          layers
-        )}&STYLES=&FORMAT=image/png&TRANSPARENT=true&HEIGHT=256&WIDTH=256&SRS=EPSG:3857&BBOX=${bbox}`;
-        
-        if (date) {
-          url += `&TIME=${encodeURIComponent(date)}`;
-        }
-        return url;
-      },
-      tileSize: new google.maps.Size(256, 256),
-      opacity: opacity,
-      name: 'NASA FIRMS WMS',
-    });
+    let wmsTileLayer: google.maps.ImageMapType | null = null;
 
+    try {
+      wmsTileLayer = new google.maps.ImageMapType({
+        getTileUrl: (coord, zoom) => {
+          const bbox = tileToEPSG3857Bbox(coord.x, coord.y, zoom);
+          let url = `https://firms.modaps.eosdis.nasa.gov/mapserver/wms/fires/${FIRMS_WMS_KEY}/?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=${encodeURIComponent(
+            layers
+          )}&STYLES=&FORMAT=image/png&TRANSPARENT=true&HEIGHT=256&WIDTH=256&SRS=EPSG:3857&BBOX=${bbox}`;
+          
+          if (date) {
+            url += `&TIME=${encodeURIComponent(date)}`;
+          }
+          return url;
+        },
+        tileSize: new google.maps.Size(256, 256),
+        opacity: opacity,
+        name: 'NASA FIRMS WMS',
+      });
 
-    if (visible) {
       map.overlayMapTypes.push(wmsTileLayer);
+    } catch (e) {
+      console.error('Error creating WMS layer:', e);
     }
 
     return () => {
-      const overlays = map.overlayMapTypes;
-      for (let i = 0; i < overlays.getLength(); i++) {
-        if (overlays.getAt(i) === wmsTileLayer) {
-          overlays.removeAt(i);
-          break;
+      if (!map || !wmsTileLayer) return;
+      try {
+        const overlays = map.overlayMapTypes;
+        if (overlays) {
+          for (let i = overlays.getLength() - 1; i >= 0; i--) {
+            if (overlays.getAt(i) === wmsTileLayer) {
+              overlays.removeAt(i);
+            }
+          }
         }
+      } catch (err) {
+        // Suppress any cleanup errors during unmount or toggle
       }
     };
   }, [map, visible, opacity, layers, date]);
