@@ -45,13 +45,13 @@ import {
   ChevronUp,
   Minimize2,
   Maximize2,
+  ShieldCheck,
+  Trees,
 } from 'lucide-react';
 import {Button} from './ui/button';
 import {useToast} from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { KmlLayer } from './kml-layer';
-import { FirmsWmsLayer } from './wms-layer';
-import { FirmsWfsLayer } from './wfs-layer';
+import { ProtectedAreaLayer } from './protected-area-layer';
 
 type MarkerData = {
   id: string;
@@ -80,12 +80,7 @@ type MapComponentProps = {
   onMarkerClick?: (id: string) => void;
   center?: {lat: number; lng: number};
   zoom?: number;
-  kmlUrls?: string[];
-  showKml?: boolean;
-  showWms?: boolean;
-  showWfs?: boolean;
-  wmsLayers?: string;
-  wmsOpacity?: number;
+  showProtectedArea?: boolean;
   showRealtime?: boolean;
 };
 
@@ -212,18 +207,14 @@ function CustomRightMapControls() {
 }
 
 function MapLegend({ 
-  showKml, 
-  showWms,
-  showWfs,
-  showRealtime, 
+  showProtectedArea, 
+  showRealtime = true, 
   realtimeCount = 0, 
   highConfidenceCount = 0,
   mediumConfidenceCount = 0,
   lowConfidenceCount = 0,
 }: { 
-  showKml?: boolean; 
-  showWms?: boolean;
-  showWfs?: boolean;
+  showProtectedArea?: boolean; 
   showRealtime?: boolean; 
   realtimeCount?: number; 
   highConfidenceCount?: number;
@@ -232,7 +223,7 @@ function MapLegend({
 }) {
   const [isCollapsed, setIsCollapsed] = useCookieState<boolean>('app_map_legend_minimized', false);
 
-  if (!showKml && !showWms && !showWfs && !showRealtime) return null;
+  if (!showProtectedArea && !showRealtime) return null;
 
   if (isCollapsed) {
     return (
@@ -249,10 +240,10 @@ function MapLegend({
   }
 
   return (
-    <div className="absolute bottom-4 left-3 z-10 bg-background/80 backdrop-blur-md hover:bg-background/95 transition-all duration-300 rounded-lg shadow-lg border border-border/60 p-2 sm:p-3 max-w-[200px] xs:max-w-[240px] sm:max-w-[280px] max-h-[35vh] sm:max-h-[220px] overflow-y-auto pointer-events-auto">
+    <div className="absolute bottom-4 left-3 z-10 bg-background/85 backdrop-blur-md hover:bg-background/95 transition-all duration-300 rounded-lg shadow-lg border border-border/60 p-2 sm:p-3 max-w-[220px] xs:max-w-[260px] sm:max-w-[300px] max-h-[40vh] sm:max-h-[280px] overflow-y-auto pointer-events-auto">
       <div className="flex items-center justify-between gap-1 mb-2 pb-1 border-b border-border/40">
         <h4 className="text-[10px] sm:text-[11px] font-semibold flex items-center gap-1.5 uppercase tracking-wider text-muted-foreground truncate">
-          <Flame className="w-3.5 h-3.5 text-orange-500 flex-shrink-0" /> Legenda Hotspot NASA
+          <Flame className="w-3.5 h-3.5 text-orange-500 flex-shrink-0" /> Legenda Hotspot & Area
         </h4>
         <button
           onClick={() => setIsCollapsed(true)}
@@ -263,40 +254,10 @@ function MapLegend({
         </button>
       </div>
 
-      {showWms && (
-        <div className="mb-2.5 pb-2 border-b border-border/50">
-          <p className="text-[9px] sm:text-[10px] text-muted-foreground font-medium mb-1">
-            Satelit FIRMS WMS Overlay
-          </p>
-          <div className="flex items-start gap-1.5">
-            <div className="w-5 h-5 rounded bg-gradient-to-r from-yellow-500 via-orange-500 to-red-600 border border-orange-400 flex items-center justify-center flex-shrink-0 mt-0.5 shadow-sm" />
-            <p className="text-[9px] sm:text-[10px] leading-tight text-muted-foreground">
-              Thermal anomaly WMS layer (VIIRS SNPP, NOAA-20 & MODIS).
-            </p>
-          </div>
-        </div>
-      )}
-
-      {showWfs && (
-        <div className="mb-2.5 pb-2 border-b border-border/50">
-          <p className="text-[9px] sm:text-[10px] text-muted-foreground font-medium mb-1">
-            FIRMS WFS (Web Feature Services)
-          </p>
-          <div className="flex items-start gap-1.5">
-            <div className="w-5 h-5 rounded bg-blue-500/20 border border-blue-400 flex items-center justify-center flex-shrink-0 mt-0.5 shadow-sm">
-              <Flame className="w-3 h-3 text-orange-400" />
-            </div>
-            <p className="text-[9px] sm:text-[10px] leading-tight text-muted-foreground">
-              Real-time WFS vector features (SouthEast Asia).
-            </p>
-          </div>
-        </div>
-      )}
-      
       {showRealtime && (
-        <div className={cn("mb-2.5 pb-2", showKml && "border-b border-border/50")}>
+        <div className={cn("mb-2.5 pb-2", showProtectedArea && "border-b border-border/50")}>
           <p className="text-[9px] sm:text-[10px] text-muted-foreground font-medium mb-1.5">
-            Titik Satelit Real-time ({realtimeCount} titik)
+            Titik Konsolidasi Real-time ({realtimeCount} titik)
           </p>
           <div className="space-y-1.5">
             <div className="flex items-start gap-1.5">
@@ -304,7 +265,7 @@ function MapLegend({
                 <Flame className="w-3 h-3 text-red-500 animate-pulse" />
               </div>
               <p className="text-[9px] sm:text-[10px] leading-tight text-muted-foreground">
-                <strong className="text-foreground">Tinggi (Merah):</strong> {highConfidenceCount} titik.
+                <strong className="text-foreground">Tinggi (Merah):</strong> {highConfidenceCount} titik. Sensor Landsat [30m] / Konfirmasi Multi-Sensor.
               </p>
             </div>
             <div className="flex items-start gap-1.5">
@@ -312,7 +273,7 @@ function MapLegend({
                 <Flame className="w-3 h-3 text-yellow-500" />
               </div>
               <p className="text-[9px] sm:text-[10px] leading-tight text-muted-foreground">
-                <strong className="text-foreground">Sedang (Kuning):</strong> {mediumConfidenceCount} titik.
+                <strong className="text-foreground">Sedang (Kuning):</strong> {mediumConfidenceCount} titik. Sensor VIIRS (S-NPP, NOAA-20 & NOAA-21) [375m].
               </p>
             </div>
             <div className="flex items-start gap-1.5">
@@ -320,24 +281,31 @@ function MapLegend({
                 <Flame className="w-3 h-3 text-emerald-500" />
               </div>
               <p className="text-[9px] sm:text-[10px] leading-tight text-muted-foreground">
-                <strong className="text-foreground">Rendah (Hijau):</strong> {lowConfidenceCount} titik.
+                <strong className="text-foreground">Rendah (Hijau):</strong> {lowConfidenceCount} titik. Sensor MODIS (Aqua & Terra) [1km].
               </p>
             </div>
+          </div>
+
+          <div className="mt-2 p-1.5 rounded bg-muted/40 text-[9px] text-muted-foreground space-y-0.5 border border-border/30">
+            <p className="font-semibold text-foreground text-[9.5px] mb-0.5">Resolusi Sumber Satelit:</p>
+            <p>• <strong>Landsat 8/9</strong>: Resolusi 30m</p>
+            <p>• <strong>VIIRS (S-NPP, NOAA-20, 21)</strong>: Resolusi 375m</p>
+            <p>• <strong>MODIS (Aqua & Terra)</strong>: Resolusi 1km</p>
           </div>
         </div>
       )}
 
-      {showKml && (
+      {showProtectedArea && (
         <div>
-          <p className="text-[9px] sm:text-[10px] text-muted-foreground font-medium mb-1">
-            Data Historis (KMZ)
+          <p className="text-[9px] sm:text-[10px] text-muted-foreground font-medium mb-1 flex items-center gap-1">
+            <Trees className="w-3 h-3 text-emerald-500" /> Kawasan Lindung (Protected Area)
           </p>
           <div className="flex items-start gap-1.5">
-            <div className="w-5 h-5 rounded-md bg-orange-100/50 border border-orange-300 flex items-center justify-center flex-shrink-0 mt-0.5">
-              <MapIcon className="w-3 h-3 text-orange-600" />
+            <div className="w-5 h-5 rounded-md bg-emerald-500/20 border border-emerald-500 flex items-center justify-center flex-shrink-0 mt-0.5 shadow-sm">
+              <ShieldCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
             </div>
             <p className="text-[9px] sm:text-[10px] leading-tight text-muted-foreground">
-              Area deteksi kebakaran LANCE MODIS.
+              Overlay Kawasan Hutan Lindung, Cagar Alam & Taman Nasional (WDPA / IUCN).
             </p>
           </div>
         </div>
@@ -746,13 +714,8 @@ export function MapComponent({
   onMarkerClick,
   center,
   zoom,
-  kmlUrls,
-  showKml = false,
-  showWms = false,
-  showWfs = false,
-  wmsLayers,
-  wmsOpacity = 0.85,
-  showRealtime = false,
+  showProtectedArea = true,
+  showRealtime = true,
 }: MapComponentProps) {
   // Internal state for hotspot InfoWindow popup (independent from dashboard sidebar)
   const [selectedHotspot, setSelectedHotspot] = useState<MarkerData | null>(null);
@@ -816,9 +779,9 @@ export function MapComponent({
   );
 
   const hotspotsData = useMemo(() => {
-    if (!showRealtime && !showKml) return [];
+    if (!showRealtime) return [];
     return validMarkers.filter(isHotspotMarker);
-  }, [validMarkers, showRealtime, showKml, isHotspotMarker]);
+  }, [validMarkers, showRealtime, isHotspotMarker]);
 
   const highConfidenceData = useMemo(() => {
     return hotspotsData.filter((m: MarkerData) => {
@@ -904,14 +867,8 @@ export function MapComponent({
 
   const isMarkerVisible = useCallback((m: MarkerData) => {
     if (!isHotspotMarker(m)) return true;
-    const hasKmz = (m as any).hasKmz ?? ((m.satellite || "").includes("KMZ") || (m.name || "").includes("KMZ"));
-    const hasSat = (m as any).hasSatellite ?? (!hasKmz || (m.satellite || "").includes("VIIRS") || (m.satellite || "").includes("MODIS") || (m.satellite || "").includes("NASA"));
-
-    if (showKml && showRealtime) return true;
-    if (showKml && !showRealtime) return hasKmz;
-    if (!showKml && showRealtime) return hasSat && !hasKmz;
-    return false;
-  }, [showKml, showRealtime, isHotspotMarker]);
+    return showRealtime;
+  }, [showRealtime, isHotspotMarker]);
 
   const selectedMarker = useMemo(() => {
     const marker = validMarkers.find(m => m.id === selectedMarkerId);
@@ -923,9 +880,9 @@ export function MapComponent({
   const currentZoom = zoom || 8;
 
   const hotspotMarkers = useMemo(() => {
-    if (!showRealtime && !showKml) return [];
+    if (!showRealtime) return [];
     return validMarkers.filter(m => isHotspotMarker(m) && isMarkerVisible(m));
-  }, [validMarkers, showRealtime, showKml, isHotspotMarker, isMarkerVisible]);
+  }, [validMarkers, showRealtime, isHotspotMarker, isMarkerVisible]);
 
   const regularMarkers = useMemo(() => {
     return validMarkers.filter(m => !isHotspotMarker(m));
@@ -969,15 +926,9 @@ export function MapComponent({
         >
           <MapControl center={center} zoom={zoom} />
           
-          <FirmsWmsLayer visible={showWms} opacity={wmsOpacity} layers={wmsLayers} />
-          <FirmsWfsLayer visible={showWfs} />
-
+          <ProtectedAreaLayer visible={showProtectedArea} opacity={0.65} />
 
           {hotspotsData.length > 0 && <HeatmapLayer data={hotspotsData} />}
-          
-          {kmlUrls && showKml && kmlUrls.map((url, i) => (
-            <KmlLayer key={url + i} url={url} visible={showKml} />
-          ))}
 
           <ClusteredHotspotMarkers 
             markers={hotspotMarkers} 
@@ -1010,7 +961,7 @@ export function MapComponent({
                 </h4>
                 <div className="mt-2 text-xs space-y-1.5 bg-slate-800/90 p-3 rounded-md border border-slate-700 text-slate-200">
                   <p><strong className="text-slate-100 font-semibold">Tanggal dan waktu:</strong> {selectedHotspot.acq_date || '-'}{selectedHotspot.acq_time ? ` ${selectedHotspot.acq_time} UTC` : ''}</p>
-                  <p><strong className="text-slate-100 font-semibold">Sumber:</strong> {selectedHotspot.satellite || 'Satelit NASA (VIIRS/MODIS)'} {selectedHotspot.instrument ? `(${selectedHotspot.instrument})` : ''}</p>
+                  <p><strong className="text-slate-100 font-semibold">Sumber & Instrumen:</strong> {selectedHotspot.satellite || 'Satelit NASA'} {selectedHotspot.instrument ? `(${selectedHotspot.instrument})` : ''}</p>
                   <p><strong className="text-slate-100 font-semibold">Latitude:</strong> {selectedHotspot.lat?.toFixed(5) ?? '-'}, <strong className="text-slate-100 font-semibold">Longitude:</strong> {selectedHotspot.lng?.toFixed(5) ?? '-'}</p>
                   <p><strong className="text-slate-100 font-semibold">Kepercayaan:</strong> {selectedHotspot.confidence ? `${selectedHotspot.confidence} (Terkonfirmasi)` : 'Terkonfirmasi'}</p>
                   <p><strong className="text-slate-100 font-semibold">Desa:</strong> {geoLocationData.isLoading ? <span className="text-slate-400 italic">Memuat...</span> : (geoLocationData.desa !== '-' ? geoLocationData.desa : (selectedHotspot.desa || '-'))}</p>
@@ -1065,16 +1016,14 @@ export function MapComponent({
           <CustomRightMapControls />
         </Map>
         <MapLegend 
-          showKml={showKml} 
-          showWms={showWms}
-          showWfs={showWfs}
+          showProtectedArea={showProtectedArea} 
           showRealtime={showRealtime} 
           realtimeCount={hotspotsData.length} 
           highConfidenceCount={highConfidenceData.length} 
           mediumConfidenceCount={mediumConfidenceData.length}
           lowConfidenceCount={lowConfidenceData.length}
         />
-        {!showKml && !showWms && !showWfs && !showRealtime && (
+        {!showProtectedArea && !showRealtime && (
           <SectorLegend markers={regularMarkers} />
         )}
       </APIProvider>

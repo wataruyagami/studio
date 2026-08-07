@@ -8,10 +8,11 @@ const DAYS = 1;
 const DEFAULT_KMZ_URL = "https://firebasestorage.googleapis.com/v0/b/studio-7050084680-2c4aa.firebasestorage.app/o/data%20hotspot%20(07082026_054908).kmz?alt=media";
 
 const SATELLITE_SOURCES = [
-    'MODIS_NRT',
+    'LANDSAT_NRT',
     'VIIRS_SNPP_NRT',
     'VIIRS_NOAA20_NRT',
-    'VIIRS_NOAA21_NRT'
+    'VIIRS_NOAA21_NRT',
+    'MODIS_NRT'
 ];
 
 export const revalidate = 0; // Disable cache
@@ -320,13 +321,20 @@ export async function GET(request: Request) {
                         const brightnessVal = record.brightness || record.bright_ti4 || record.bright_t31;
                         const frpVal = record.frp ? parseFloat(record.frp) : null;
 
+                        const satName = source.startsWith('LANDSAT') ? 'Landsat [30m]'
+                            : source.startsWith('VIIRS') ? `VIIRS (${source.includes('SNPP') ? 'S-NPP' : source.includes('NOAA20') ? 'NOAA-20' : 'NOAA-21'}) [375m]`
+                            : 'MODIS (Aqua & Terra) [1km]';
+                        const instName = source.startsWith('LANDSAT') ? 'Landsat [30m]'
+                            : source.startsWith('VIIRS') ? 'VIIRS [375m]'
+                            : 'MODIS [1km]';
+
                         rawItems.push({
                             id: docId,
                             latitude: lat,
                             longitude: lng,
                             confidence: record.confidence || 'n',
-                            satellite: record.satellite || 'NASA',
-                            instrument: record.instrument || (record.satellite?.includes('N') || record.satellite?.includes('V') ? 'VIIRS' : 'MODIS'),
+                            satellite: satName,
+                            instrument: instName,
                             acq_date: acq_date,
                             acq_time: acq_time,
                             frp: frpVal,

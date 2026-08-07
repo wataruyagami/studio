@@ -2,7 +2,7 @@
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Landmark, GanttChartSquare, FolderGit2, CheckCircle, List, FileText, ShieldHalf, AlertTriangle, Flame } from "lucide-react";
+import { Landmark, GanttChartSquare, FolderGit2, CheckCircle, List, FileText, ShieldHalf, AlertTriangle, Flame, Trees, ShieldCheck } from "lucide-react";
 import { MapComponent } from "@/components/map";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
@@ -39,20 +39,7 @@ function AdminDashboard() {
   const [hotspotTimeRange, setHotspotTimeRange] = useCookieState<number>('app_hotspot_time_range', 24);
   const [rawHotspotArea, setHotspotArea] = useCookieState<string>('app_hotspot_area', 'kukar');
   const hotspotArea = useMemo(() => (rawHotspotArea === 'kaltim' ? 'kaltim' : 'kukar'), [rawHotspotArea]);
-  const [showKml, setShowKml] = useCookieState<boolean>('app_show_kml', true);
-  const [showWms, setShowWms] = useCookieState<boolean>('app_show_wms', true);
-  const [showWfs, setShowWfs] = useCookieState<boolean>('app_show_wfs', true);
-
-  const wmsLayers = useMemo(() => {
-    if (hotspotTimeRange === 12 || hotspotTimeRange === 24) return 'fires_viirs_24,fires_modis_24';
-    if (hotspotTimeRange === 48) return 'fires_viirs_48,fires_modis_48';
-    return 'fires_viirs_7,fires_modis_7';
-  }, [hotspotTimeRange]);
-
-
-  const NASA_KMZ_URLS = useMemo(() => [
-    "https://firebasestorage.googleapis.com/v0/b/studio-7050084680-2c4aa.firebasestorage.app/o/data%20hotspot%20(07082026_054908).kmz?alt=media"
-  ], []);
+  const [showProtectedArea, setShowProtectedArea] = useCookieState<boolean>('app_show_protected_area', true);
 
   const [serverStats, setServerStats] = useState({
     totalMinings: 0,
@@ -345,16 +332,10 @@ function AdminDashboard() {
   const MapControls = () => (
     <div className="absolute top-2 right-14 z-10 flex flex-wrap justify-end gap-2 pointer-events-auto">
       <div className="bg-background/65 backdrop-blur-md hover:bg-background/85 transition-all duration-300 rounded-md shadow-md border border-border/50 px-2 flex items-center gap-2 h-9">
-        <Label htmlFor="wfs-toggle" className="text-[11px] cursor-pointer text-muted-foreground font-semibold uppercase tracking-wider">FIRMS WFS</Label>
-        <Switch checked={showWfs} onCheckedChange={setShowWfs} id="wfs-toggle" className="scale-75 data-[state=checked]:bg-blue-500" />
-      </div>
-      <div className="bg-background/65 backdrop-blur-md hover:bg-background/85 transition-all duration-300 rounded-md shadow-md border border-border/50 px-2 flex items-center gap-2 h-9">
-        <Label htmlFor="wms-toggle" className="text-[11px] cursor-pointer text-muted-foreground font-semibold uppercase tracking-wider">Citra WMS</Label>
-        <Switch checked={showWms} onCheckedChange={setShowWms} id="wms-toggle" className="scale-75 data-[state=checked]:bg-yellow-500" />
-      </div>
-      <div className="bg-background/65 backdrop-blur-md hover:bg-background/85 transition-all duration-300 rounded-md shadow-md border border-border/50 px-2 flex items-center gap-2 h-9">
-        <Label htmlFor="kmz-toggle" className="text-[11px] cursor-pointer text-muted-foreground font-semibold uppercase tracking-wider">Data KMZ</Label>
-        <Switch checked={showKml} onCheckedChange={setShowKml} id="kmz-toggle" className="scale-75 data-[state=checked]:bg-orange-500" />
+        <Label htmlFor="protected-area-toggle" className="text-[11px] cursor-pointer text-muted-foreground font-semibold uppercase tracking-wider flex items-center gap-1">
+          <Trees className="w-3.5 h-3.5 text-emerald-500" /> Kawasan Lindung
+        </Label>
+        <Switch checked={showProtectedArea} onCheckedChange={setShowProtectedArea} id="protected-area-toggle" className="scale-75 data-[state=checked]:bg-emerald-600" />
       </div>
       <div className="bg-background/65 backdrop-blur-md hover:bg-background/85 transition-all duration-300 rounded-md shadow-md border border-border/50">
         <Select value={hotspotArea} onValueChange={(v) => setHotspotArea(v)}>
@@ -610,12 +591,8 @@ function AdminDashboard() {
               markers={mapMarkers}
               selectedMarkerId={selectedItem?.id}
               onMarkerClick={handleItemClick}
-              kmlUrls={showKml ? NASA_KMZ_URLS : undefined}
-              showKml={showKml}
-              showWms={showWms}
-              showWfs={showWfs}
+              showProtectedArea={showProtectedArea}
               showRealtime={true}
-              wmsLayers={wmsLayers}
               center={selectedItem?.latitude && selectedItem?.longitude ? { lat: selectedItem.latitude, lng: selectedItem.longitude } : undefined}
               zoom={selectedItem ? 14 : undefined}
             />
@@ -636,12 +613,8 @@ function AdminDashboard() {
               markers={mapMarkers}
               selectedMarkerId={selectedItem?.id}
               onMarkerClick={handleItemClick}
-              kmlUrls={showKml ? NASA_KMZ_URLS : undefined}
-              showKml={showKml}
-              showWms={showWms}
-              showWfs={showWfs}
+              showProtectedArea={showProtectedArea}
               showRealtime={true}
-              wmsLayers={wmsLayers}
               center={selectedItem?.latitude && selectedItem?.longitude ? { lat: selectedItem.latitude, lng: selectedItem.longitude } : undefined}
               zoom={selectedItem ? 14 : undefined}
             />
