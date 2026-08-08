@@ -30,6 +30,8 @@ const orbitron = Orbitron({
   weight: ['400', '700', '900'],
 });
 
+import { isRouteAllowedForUser, getDefaultRouteForUser } from '@/lib/role-permissions';
+
 const PUBLIC_ROUTES = ['/login', '/register'];
 
 function AppBody({ children }: { children: React.ReactNode }) {
@@ -48,24 +50,12 @@ function AppBody({ children }: { children: React.ReactNode }) {
     }
     
     if (user) {
-        if (isPublicRoute) {
-            if (user.role === 'Staf') {
-                router.replace('/staf');
-            } else {
-                router.replace('/dashboard');
-            }
-        } else if (user.role === 'Staf' && !pathname.startsWith('/staf') && !pathname.startsWith('/profile')) {
-            const isTipidterStaf = user.unit === 'Tipidter';
-            const isMasterDataRoute = pathname.startsWith('/pertambangan') || pathname.startsWith('/perkebunan') || pathname.startsWith('/lainnya') || pathname.startsWith('/data-iup');
-            const isMasterDataNewRoute = isMasterDataRoute && pathname.endsWith('/new');
-            const isLaporanPolisiRoute = pathname.startsWith('/laporan-polisi');
-            
-            if (!(isTipidterStaf && (isMasterDataNewRoute || isLaporanPolisiRoute))) {
-                router.replace('/staf');
-            }
-        }
+      if (isPublicRoute) {
+        router.replace(getDefaultRouteForUser(user));
+      } else if (!isRouteAllowedForUser(pathname, user)) {
+        router.replace(getDefaultRouteForUser(user));
+      }
     }
-
   }, [user, isUserLoading, isPublicRoute, router, pathname]);
 
   if ((isUserLoading && !isPublicRoute) || (!user && !isPublicRoute)) {

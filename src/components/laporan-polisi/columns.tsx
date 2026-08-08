@@ -58,10 +58,13 @@ const StatusBadge = ({ status }: { status: CriminalCase['status_perkara'] }) => 
 
 const ALL_STATUSES: CriminalCase['status_perkara'][] = ['Lidik', 'Sidik', 'Henti Lidik', 'Henti Sidik', 'HAP 1', 'HAP 2', 'P21', 'Lainnya'];
 
+import { canGiveAttention as checkCanGiveAttention, canDeleteDocument } from '@/lib/role-permissions';
+
 const RowActions = ({ row, onUpdateStatus, onGiveAttention, onDelete }: { row: any; onUpdateStatus: ColumnsProps['onUpdateStatus']; onGiveAttention: ColumnsProps['onGiveAttention'], onDelete: ColumnsProps['onDelete'] }) => {
   const caseItem = row.original as CriminalCase;
   const { user } = useUser();
-  const canGiveAttention = user?.role === 'Pimpinan' || user?.role === 'Admin';
+  const canGiveAttn = checkCanGiveAttention(user);
+  const canDelete = canDeleteDocument(user);
   const hasAttention = !!caseItem.attentionGivenAt;
 
   return (
@@ -74,7 +77,7 @@ const RowActions = ({ row, onUpdateStatus, onGiveAttention, onDelete }: { row: a
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        {canGiveAttention && (
+        {canGiveAttn && (
             <DropdownMenuItem onClick={() => onGiveAttention(caseItem.id, caseItem.nomor_laporan)}>
                 {hasAttention ? <ShieldCheck className="mr-2 h-4 w-4 text-green-500" /> : <AlertTriangle className="mr-2 h-4 w-4 text-destructive" />}
                 {hasAttention ? "Cabut Atensi" : "Beri Atensi"}
@@ -104,7 +107,7 @@ const RowActions = ({ row, onUpdateStatus, onGiveAttention, onDelete }: { row: a
           <AlertDialogTrigger asChild>
             <DropdownMenuItem
               className="text-destructive focus:text-destructive"
-              disabled={user?.role !== 'Admin'}
+              disabled={!canDelete}
               onSelect={(e) => e.preventDefault()}
             >
               <Trash2 className="mr-2 h-4 w-4"/> Delete

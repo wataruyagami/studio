@@ -49,10 +49,15 @@ const StatusBadge = ({ status }: { status: SectorObject['status'] }) => {
   return <Badge variant={variant} className={statusColor}>{status}</Badge>;
 };
 
+import { canEditSectorObject, canDeleteDocument } from '@/lib/role-permissions';
+
 const RowActions = ({ row, onDelete }: { row: any, onDelete: (id: string) => void }) => {
   const item = row.original as SectorObject;
   const { user } = useUser();
   const { toast } = useToast();
+
+  const canEdit = canEditSectorObject(user);
+  const canDelete = canDeleteDocument(user);
 
   return (
     <AlertDialog>
@@ -71,7 +76,7 @@ const RowActions = ({ row, onDelete }: { row: any, onDelete: (id: string) => voi
           <DropdownMenuSeparator />
           <DropdownMenuItem>View details</DropdownMenuItem>
           <DropdownMenuItem
-            disabled={user?.role !== 'Admin'}
+            disabled={!canEdit}
             onSelect={() => window.location.href = `/perkebunan/${item.id}/edit`}
           >
             Edit
@@ -79,7 +84,7 @@ const RowActions = ({ row, onDelete }: { row: any, onDelete: (id: string) => voi
           <AlertDialogTrigger asChild>
             <DropdownMenuItem
               className="text-destructive focus:text-destructive"
-              disabled={user?.role !== 'Admin'}
+              disabled={!canDelete}
               onSelect={(e) => e.preventDefault()}
             >
               <Trash2 className="mr-2 h-4 w-4"/> Delete

@@ -46,9 +46,12 @@ type ColumnsProps = {
   onDelete: (userId: string) => void;
 };
 
+import { canDeleteDocument } from '@/lib/role-permissions';
+
 const RowActions = ({ row, onDelete }: { row: any, onDelete: (userId: string) => void }) => {
   const item = row.original as User;
   const { user: currentUser } = useUser();
+  const canDelete = canDeleteDocument(currentUser);
 
   return (
     <AlertDialog>
@@ -66,7 +69,7 @@ const RowActions = ({ row, onDelete }: { row: any, onDelete: (userId: string) =>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
-                disabled={currentUser?.role !== 'Admin'}
+                disabled={!canDelete}
                 onSelect={() => window.location.href = `/users/${item.uid}/edit`}
             >
                 Edit Pengguna
@@ -74,7 +77,7 @@ const RowActions = ({ row, onDelete }: { row: any, onDelete: (userId: string) =>
             <AlertDialogTrigger asChild>
                 <DropdownMenuItem
                     className="text-destructive focus:text-destructive"
-                    disabled={currentUser?.role !== 'Admin' || currentUser.uid === item.uid}
+                    disabled={!canDelete || currentUser?.uid === item.uid}
                     onSelect={(e) => e.preventDefault()}
                 >
                     <Trash2 className="mr-2 h-4 w-4"/> Hapus

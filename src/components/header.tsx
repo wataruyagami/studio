@@ -50,6 +50,13 @@ import { UnitSelectionDialog } from './laporan-polisi/unit-selection-dialog';
 import { formatDistanceToNow } from 'date-fns';
 import { id } from 'date-fns/locale';
 
+import {
+  isRouteAllowedForUser,
+  getDefaultRouteForUser,
+  canCreateMasterData as checkCanCreateMasterData,
+  getNormalizedUserInfo,
+} from '@/lib/role-permissions';
+
 interface Notification {
     id: string;
     title: string;
@@ -82,32 +89,34 @@ export function Header() {
   
   const isInitialLoad = useRef(true);
 
+  const { role: normalizedRole } = getNormalizedUserInfo(user);
+
   // Seluruh user berhak menerima notifikasi atensi data pertambangan, perkebunan, dan lainnya
   const isEligibleForMasterDataAtensiNotif = Boolean(user);
 
   // --- Listener for ATTENTION CASES (Laporan Polisi) ---
   const attentionCasesQuery = useMemoFirebase(() => {
-    if (!firestore || !lastNotifCheck || user?.role === 'Lapangan') return null;
+    if (!firestore || !lastNotifCheck || normalizedRole === 'lapangan') return null;
     return query(
         collection(firestore, 'criminal_cases'),
         where('attentionGivenAt', '>', lastNotifCheck),
         orderBy('attentionGivenAt', 'desc'),
         limit(5)
     );
-  }, [firestore, user?.role, lastNotifCheck]);
+  }, [firestore, normalizedRole, lastNotifCheck]);
 
   const { data: attentionCases } = useCollection<CriminalCase>(attentionCasesQuery);
 
   // --- Listener for STATUS UPDATES (Laporan Polisi) ---
   const statusUpdateQuery = useMemoFirebase(() => {
-      if (!firestore || !lastNotifCheck || user?.role === 'Lapangan') return null;
+      if (!firestore || !lastNotifCheck || normalizedRole === 'lapangan') return null;
       return query(
           collection(firestore, 'criminal_cases'),
           where('statusUpdatedAt', '>', lastNotifCheck),
           orderBy('statusUpdatedAt', 'desc'),
           limit(5)
       );
-  }, [firestore, user?.role, lastNotifCheck]);
+  }, [firestore, normalizedRole, lastNotifCheck]);
   
   const { data: statusUpdateCases } = useCollection<CriminalCase>(statusUpdateQuery);
 
@@ -280,30 +289,10 @@ export function Header() {
     setNotifications([]);
   };
 
-  const isLapangan = user?.role === 'Lapangan';
-  const isStaf = user?.role === 'Staf';
-  const isTipidterStaf = isStaf && user?.unit === 'Tipidter';
-  const showFullHeader = !isLapangan && (!isStaf || isTipidterStaf);
-
-  const canViewMasterData = Boolean(user);
-  
-  const canCreateMasterData = user && (
-    ['Admin', 'Pimpinan'].includes(user.role) || 
-    (user.unit === 'Tipidter' && ['Kanit', 'Staf'].includes(user.role))
-  );
-
-  const filteredNavItems = navItems.filter(item => {
-    // Jangan tampilkan 'Dashboard' utama untuk Staf Tipidter, biarkan fitur Staf yang utama.
-    if (isTipidterStaf && ['/dashboard'].includes(item.href)) {
-      return false;
-    }
-    
-    // Cek akses Master Data untuk Tipidter Staf di nav items
-    if (['/pertambangan', '/perkebunan', '/lainnya', '/data-iup'].includes(item.href)) {
-      return canViewMasterData;
-    }
-    return true;
-  });
+  const showFullHeader = Boolean(user);
+  const canCreateMasterData = checkCanCreateMasterData(user);
+  const filteredNavItems = navItems.filter(item => isRouteAllowedForUser(item.href, user));
+  const canManageUsers = isRouteAllowedForUser('/users', user);
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -417,7 +406,7 @@ export function Header() {
                     </div>
                   )}
 
-                  {user?.role === 'Admin' && (
+                  {canManageUsers && (
                     <div className="pt-2 border-t space-y-1">
                       <Link
                         href="/users"
@@ -434,7 +423,7 @@ export function Header() {
             </Sheet>
           )}
 
-          <Link href={isStaf ? '/staf' : '/dashboard'} className="flex items-center gap-2 transition-opacity hover:opacity-80 flex-shrink-0">
+          <Link href={getDefaultRouteForUser(user)} className="flex items-center gap-2 transition-opacity hover:opacity-80 flex-shrink-0">
             <AppLogo className="h-9 w-9 sm:h-10 sm:w-10" />
             <div className="flex flex-col gap-0 mt-0.5">
               <h1 className="text-sm sm:text-base md:text-lg font-normal font-['Orbitron',_sans-serif] text-yellow-500 tracking-[0.12em] leading-tight drop-shadow-sm">
@@ -555,7 +544,7 @@ export function Header() {
                   <ShieldHalf className="mr-2 h-4 w-4" />
                   <span>Laporan Perkara</span>
                 </DropdownMenuItem>
-                {user?.role === 'Admin' && (
+                {canManageUsers && (
                   <DropdownMenuItem onClick={() => router.push('/users')}>
                     <Users className="mr-2 h-4 w-4" />
                     <span>Manajemen Pengguna</span>
