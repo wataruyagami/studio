@@ -2,74 +2,130 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+    
+    // --- FUNGSI UTILITAS UMUM ---
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
     function getUserData() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
-
+    
+    // Konversi langsung ke lowercase agar case-insensitive dan terhindar dari bug case
+    function getUserRole() {
+      return ('role' in getUserData() ? getUserData().role.lower() : '');
+    }
+    
+    function getUserUnit() {
+      return ('unit' in getUserData() ? getUserData().unit.lower() : '');
+    }
+    
     function isAdmin() {
-      return request.auth != null && getUserData().role == 'Admin';
-    }
-
-    function canReadMasterData() {
-      return request.auth != null;
-    }
-
-    function canCreateMasterData() {
-      return request.auth != null && (
-        getUserData().role == 'Admin' || 
-        getUserData().role == 'Pimpinan' || 
-        (getUserData().role == 'Kanit' && getUserData().unit == 'Tipidter') || 
-        (getUserData().role == 'Staf' && getUserData().unit == 'Tipidter')
-      );
-    }
-
-    match /minings/{document=**} {
-      allow read: if canReadMasterData();
-      allow create: if canCreateMasterData();
-      allow update, delete: if isAdmin();
+      return isAuthenticated() && getUserRole() == 'admin';
     }
     
-    match /plantations/{document=**} {
-      allow read: if canReadMasterData();
-      allow create: if canCreateMasterData();
-      allow update, delete: if isAdmin();
+    function isPimpinan() {
+      return isAuthenticated() && getUserRole() == 'pimpinan';
     }
     
-    match /others/{document=**} {
-      allow read: if canReadMasterData();
-      allow create: if canCreateMasterData();
-      allow update, delete: if isAdmin();
+    function isAdminOrPimpinan() {
+      return isAdmin() || isPimpinan();
+    }
+    
+    function isTipidter() {
+      return isAuthenticated() && getUserUnit() == 'tipidter';
     }
 
-    function canAccessLaporanPolisi() {
-      return request.auth != null && (
-        getUserData().role in ['Admin', 'Pimpinan', 'Kanit', 'Staf', 'Lapangan']
-      );
-    }
 
-    match /criminal_cases/{document=**} {
-      allow read, create, update: if canAccessLaporanPolisi();
-      allow delete: if isAdmin();
-    }
-
-    match /hotspots_nasa/{document=**} {
-      allow read: if request.auth != null;
-      allow write: if false; // Only backend can write
-    }
-
+    // --- ATURAN KOLEKSI: USERS ---
     match /users/{userId} {
-      allow read: if request.auth != null && (request.auth.uid == userId || isAdmin());
+      // User dapat melihat data mereka sendiri, Admin bisa melihat semuanya.
+      allow read: if isAuthenticated() && (request.auth.uid == userId || isAdmin());
+      // Hanya Admin yang bisa menambah, mengubah, atau menghapus pengguna
       allow create, update, delete: if isAdmin();
     }
 
-    match /{collection}/{document=**} {
-      function isMasterData() {
-        return collection == 'minings' || collection == 'plantations' || collection == 'others';
+
+    // --- ATURAN KOLEKSI: DATA MASTER ---
+    function canCreateMasterData() {
+      // Hanya Admin, Pimpinan, dan staf di unit Tipidter yang bisa entri Master Data baru
+      return isAdminOrPimpinan() || isTipidter();
+    }
+    
+    match /minings/{document=**} {
+      allow read: if isAuthenticated();
+      allow create: if canCreateMasterData();
+      allow update: if isAdminOrPimpinan();
+      allow delete: if isAdmin();
+    }
+    
+    match /plantations/{document=**} {
+      allow read: if isAuthenticated();
+      allow create: if canCreateMasterData();
+      allow update: if isAdminOrPimpinan();
+      allow delete: if isAdmin();
+    }
+    
+    match /others/{document=**} {
+      allow read: if isAuthenticated();
+      allow create: if canCreateMasterData();
+      allow update: if isAdminOrPimpinan();
+      allow delete: if isAdmin();
+    }
+    
+    match /iup_data/{document=**} {
+      // Sama seperti master data lainnya
+      allow read: if isAdminOrPimpinan();
+      allow create, update: if isAdminOrPimpinan();
+      allow delete: if isAdmin();
+    }
+
+
+    // --- ATURAN KOLEKSI: DATA PERKARA (LAPORAN POLISI) ---
+    match /criminal_cases/{document=**} {
+      function isOwnUnit() {
+        return resource.data.unit.lower() == getUserUnit();
       }
       
-      allow read: if !isMasterData() && collection != 'criminal_cases' && collection != 'users';
-      allow create, update: if request.auth != null && !isMasterData() && collection != 'criminal_cases' && collection != 'users';
-      allow delete: if isAdmin() && !isMasterData() && collection != 'criminal_cases' && collection != 'users';
+      function isCreatingForOwnUnit() {
+        return request.resource.data.unit.lower() == getUserUnit();
+      }
+
+      // Read: Admin/Pimpinan melihat semua, Staf hanya unitnya sendiri.
+      allow read: if isAuthenticated() && (isAdminOrPimpinan() || isOwnUnit());
+      
+      // Create: Admin/Pimpinan bebas. Staf wajib mengeset field 'unit' sesuai dengan unit mereka.
+      allow create: if isAuthenticated() && (isAdminOrPimpinan() || isCreatingForOwnUnit());
+      
+      // Update: Admin/Pimpinan bebas. Staf hanya bisa mengupdate milik unitnya, dan tidak bisa mengubah field 'unit' menjadi unit lain.
+      allow update: if isAuthenticated() && (
+        isAdminOrPimpinan() || 
+        (isOwnUnit() && isCreatingForOwnUnit())
+      );
+      
+      // Delete: Hanya Admin
+      allow delete: if isAdmin();
+    }
+
+
+    // --- ATURAN KOLEKSI: DATA HOTSPOT ---
+    match /hotspots_nasa/{document=**} {
+      allow read: if isAuthenticated();
+      allow write: if false; // Tulis hanya boleh via Admin SDK backend (Cron Job)
+    }
+    
+    match /validated_hotspots/{document=**} {
+      allow read: if isAuthenticated();
+      allow write: if false; // Tulis hanya boleh via Admin SDK backend
+    }
+
+
+    // --- FALLBACK UNTUK KOLEKSI LAINNYA ---
+    // Demi meminimalisasi celah keamanan, segala percobaan akses ke koleksi yg tidak
+    // terdaftar di atas hanya diizinkan untuk Admin, atau ditutup sama sekali.
+    match /{collection}/{document=**} {
+      allow read, create, update, delete: if isAdmin();
     }
   }
 }

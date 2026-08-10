@@ -11,22 +11,34 @@ export function getNormalizedUserInfo(user?: Partial<User> | null) {
 }
 
 /**
+ * Returns a human-friendly role string for UI display.
+ * If user is Pimpinan with a subRole (e.g., Kabag Ops), returns "Pimpinan (Kabag Ops)".
+ */
+export function getUserRoleDisplay(user?: Partial<User> | null): string {
+  if (!user) return '-';
+  const { role } = getNormalizedUserInfo(user);
+  const rawRole = user.role || '';
+  const rawSubRole = user.subRole || '';
+
+  if (role === 'pimpinan') {
+    return rawSubRole ? `Pimpinan (${rawSubRole})` : 'Pimpinan';
+  }
+  return rawRole || '-';
+}
+
+/**
  * Determines the default home route when a user logs in or lands on public pages.
- * - Staf & Lapangan -> /staf
- * - Kanit Non-Tipidter -> /laporan-polisi
- * - Admin, Pimpinan, Kanit Tipidter -> /dashboard
+ * - Admin & Pimpinan -> /dashboard
+ * - Role selain Admin & Pimpinan -> /staf
  */
 export function getDefaultRouteForUser(user?: Partial<User> | null): string {
   if (!user) return '/login';
-  const { role, unit } = getNormalizedUserInfo(user);
+  const { role } = getNormalizedUserInfo(user);
 
-  if (role === 'staf' || role === 'lapangan') {
-    return '/staf';
+  if (role === 'admin' || role === 'pimpinan') {
+    return '/dashboard';
   }
-  if (role === 'kanit' && unit !== 'tipidter') {
-    return '/laporan-polisi';
-  }
-  return '/dashboard';
+  return '/staf';
 }
 
 /**
@@ -36,6 +48,7 @@ export function isRouteAllowedForUser(pathname: string, user?: Partial<User> | n
   if (!user) return false;
 
   const { role, unit } = getNormalizedUserInfo(user);
+  const isAdminOrPimpinan = role === 'admin' || role === 'pimpinan';
 
   // Profile is accessible by all authenticated users
   if (pathname.startsWith('/profile')) return true;
@@ -45,29 +58,19 @@ export function isRouteAllowedForUser(pathname: string, user?: Partial<User> | n
     return role === 'admin';
   }
 
-  // Staf input dashboard/actions page
+  // Staf input dashboard/actions page is accessible ONLY by users other than Admin & Pimpinan
   if (pathname.startsWith('/staf')) {
-    return (
-      role === 'staf' ||
-      role === 'lapangan' ||
-      role === 'admin' ||
-      role === 'pimpinan' ||
-      (role === 'kanit' && unit === 'tipidter')
-    );
+    return !isAdminOrPimpinan;
   }
 
-  // Main Dashboard (/dashboard)
-  if (pathname === '/dashboard') {
-    if (role === 'admin' || role === 'pimpinan') return true;
-    if (role === 'kanit' && unit === 'tipidter') return true;
-    return false; // Kanit Non-Tipidter, Staf, Lapangan cannot access /dashboard
+  // Main Dashboard (/dashboard) is ONLY accessible by Admin and Pimpinan
+  if (pathname === '/dashboard' || pathname.startsWith('/dashboard')) {
+    return isAdminOrPimpinan;
   }
 
-  // Data IUP (/data-iup)
+  // Data IUP (/data-iup) is ONLY accessible by Admin and Pimpinan
   if (pathname.startsWith('/data-iup')) {
-    if (role === 'admin' || role === 'pimpinan') return true;
-    if (role === 'kanit' && unit === 'tipidter') return true;
-    return false;
+    return isAdminOrPimpinan;
   }
 
   // Sector Data Pages (/pertambangan, /perkebunan, /lainnya)
@@ -76,53 +79,31 @@ export function isRouteAllowedForUser(pathname: string, user?: Partial<User> | n
     pathname.startsWith('/perkebunan') ||
     pathname.startsWith('/lainnya')
   ) {
-    // Input form (/new) is accessible by Lapangan, Staf, Kanit Tipidter, Pimpinan, Admin
+    // Input form (/new) is accessible by Admin, Pimpinan, or Tipidter unit personnel
     if (pathname.endsWith('/new')) {
-      if (role === 'lapangan' || role === 'staf') return true;
-      if (role === 'admin' || role === 'pimpinan') return true;
-      if (role === 'kanit' && unit === 'tipidter') return true;
-      return false;
+      if (isAdminOrPimpinan) return true;
+      return unit === 'tipidter';
     }
 
-    // Edit form (/[id]/edit) is accessible by Admin, Pimpinan, Kanit Tipidter
-    if (pathname.includes('/edit')) {
-      if (role === 'admin' || role === 'pimpinan') return true;
-      if (role === 'kanit' && unit === 'tipidter') return true;
-      return false;
-    }
-
-    // Main sector table views are accessible by Admin, Pimpinan, Kanit Tipidter
-    if (role === 'admin' || role === 'pimpinan') return true;
-    if (role === 'kanit' && unit === 'tipidter') return true;
-    return false; // Kanit Non-Tipidter, Staf, Lapangan cannot view sector tables
+    // Edit form (/[id]/edit) and Main sector table views are accessible ONLY by Admin and Pimpinan
+    return isAdminOrPimpinan;
   }
 
   // Data Perkara / Laporan Polisi (/laporan-polisi)
   if (pathname.startsWith('/laporan-polisi')) {
-    // Input form (/new) is accessible by Admin, Pimpinan, Kanit, Staf, Lapangan
-    if (pathname.endsWith('/new')) return true;
-
-    // Table view is accessible by Admin, Pimpinan, Kanit (all units), Staf
-    if (role === 'admin' || role === 'pimpinan' || role === 'kanit' || role === 'staf') return true;
-    return false; // Lapangan cannot view Laporan Polisi table
+    return true;
   }
 
   return true;
 }
 
 /**
- * Checks if user can create master data (Pertambangan, Perkebunan, Lainnya, Laporan Polisi).
+ * Checks if user can create master data (Pertambangan, Perkebunan, Lainnya).
  */
 export function canCreateMasterData(user?: Partial<User> | null): boolean {
   if (!user) return false;
   const { role, unit } = getNormalizedUserInfo(user);
-  return (
-    role === 'admin' ||
-    role === 'pimpinan' ||
-    (role === 'kanit' && unit === 'tipidter') ||
-    role === 'staf' ||
-    role === 'lapangan'
-  );
+  return role === 'admin' || role === 'pimpinan' || unit === 'tipidter';
 }
 
 /**
@@ -130,8 +111,8 @@ export function canCreateMasterData(user?: Partial<User> | null): boolean {
  */
 export function canEditSectorObject(user?: Partial<User> | null): boolean {
   if (!user) return false;
-  const { role, unit } = getNormalizedUserInfo(user);
-  return role === 'admin' || role === 'pimpinan' || (role === 'kanit' && unit === 'tipidter');
+  const { role } = getNormalizedUserInfo(user);
+  return role === 'admin' || role === 'pimpinan';
 }
 
 /**
@@ -149,5 +130,6 @@ export function canDeleteDocument(user?: Partial<User> | null): boolean {
 export function canGiveAttention(user?: Partial<User> | null): boolean {
   if (!user) return false;
   const { role } = getNormalizedUserInfo(user);
-  return role === 'admin' || role === 'pimpinan' || role === 'kanit';
+  return role === 'admin' || role === 'pimpinan';
 }
+

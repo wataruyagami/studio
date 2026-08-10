@@ -2,14 +2,20 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { useUser } from '@/hooks/use-user';
+import { getDefaultRouteForUser } from '@/lib/role-permissions';
 
 export default function Home() {
   const router = useRouter();
+  const { user, isUserLoading } = useUser();
 
   useEffect(() => {
-    router.replace('/dashboard');
-  }, [router]);
+    if (!isUserLoading) {
+      router.replace(getDefaultRouteForUser(user));
+    }
+  }, [user, isUserLoading, router]);
 
   return null;
 }
+
 

@@ -48,13 +48,11 @@ function AdminDashboard() {
   });
 
   const canAccessMasterData = useMemo(() => {
-    return user?.role === 'Admin' || user?.role === 'Pimpinan' || 
-           (user?.role === 'Kanit' && user?.unit === 'Tipidter');
+    const role = (user?.role || '').trim().toLowerCase();
+    return role === 'admin' || role === 'pimpinan';
   }, [user]);
 
-  const isKanitNonTipidter = useMemo(() => {
-    return user?.role === 'Kanit' && user?.unit !== 'Tipidter';
-  }, [user]);
+  const isKanitNonTipidter = false;
 
   useEffect(() => {
     async function fetchStats() {
@@ -756,17 +754,13 @@ export default function DashboardPage() {
       );
     }
   
-    // The redirect for 'Staf' is handled in the main layout.
-    // This check prevents rendering AdminDashboard while the redirect is in flight.
-    if (user?.role === 'Staf') {
+    // Only 'Admin' and 'Pimpinan' are allowed on the dashboard.
+    // All other roles are redirected to '/staf' by the layout effect.
+    const normalizedRole = (user?.role || '').trim().toLowerCase();
+    if (normalizedRole !== 'admin' && normalizedRole !== 'pimpinan') {
       return null;
     }
-    
-    if (user?.role === 'Lapangan') {
-      return <LapanganDashboard />;
-    }
   
-    // Admin and other roles will see the AdminDashboard.
     return <AdminDashboard />;
   }
     

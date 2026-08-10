@@ -66,6 +66,22 @@ const editUserSchema = z.object({
 
 type EditUserFormValues = z.infer<typeof editUserSchema>;
 
+const CANONICAL_ROLES: Record<string, EditUserFormValues['role']> = {
+  pimpinan: 'Pimpinan',
+  kanit: 'Kanit',
+  staf: 'Staf',
+  lapangan: 'Lapangan',
+  admin: 'Admin',
+};
+
+const CANONICAL_SUBROLES: Record<string, NonNullable<EditUserFormValues['subRole']>> = {
+  kapolres: 'Kapolres',
+  wakapolres: 'Wakapolres',
+  'kabag ops': 'Kabag Ops',
+  kabagops: 'Kabag Ops',
+  kasat: 'Kasat',
+};
+
 export default function EditUserPage() {
     const { toast } = useToast();
     const router = useRouter();
@@ -99,15 +115,21 @@ export default function EditUserPage() {
                 const docSnap = await getDoc(docRef);
                 if (docSnap.exists()) {
                     const data = docSnap.data();
+                    const rawRoleKey = (data.role || '').trim().toLowerCase();
+                    const canonicalRole = CANONICAL_ROLES[rawRoleKey] || data.role || 'Lapangan';
+
+                    const rawSubRoleKey = (data.subRole || '').trim().toLowerCase();
+                    const canonicalSubRole = CANONICAL_SUBROLES[rawSubRoleKey] || data.subRole || undefined;
+
                     form.reset({
                         name: data.name || '',
                         email: data.email || '',
                         nrp: data.nrp || '',
                         pangkat: data.pangkat || '',
-                        role: data.role || 'Lapangan',
+                        role: canonicalRole,
                         unit: data.unit || undefined,
                         satuan: data.satuan || '',
-                        subRole: data.subRole || undefined,
+                        subRole: canonicalSubRole,
                     });
                 } else {
                     toast({

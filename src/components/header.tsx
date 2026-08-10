@@ -68,6 +68,7 @@ interface Notification {
 
 const navItems = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/staf', label: 'Laman Staf', icon: FileSpreadsheet },
   { href: '/pertambangan', label: 'Pertambangan', icon: Landmark },
   { href: '/perkebunan', label: 'Perkebunan', icon: GanttChartSquare },
   { href: '/lainnya', label: 'Objek Lainnya', icon: Boxes },
@@ -89,7 +90,7 @@ export function Header() {
   
   const isInitialLoad = useRef(true);
 
-  const { role: normalizedRole } = getNormalizedUserInfo(user);
+  const { role: normalizedRole, unit: userUnit } = getNormalizedUserInfo(user);
 
   // Seluruh user berhak menerima notifikasi atensi data pertambangan, perkebunan, dan lainnya
   const isEligibleForMasterDataAtensiNotif = Boolean(user);
@@ -97,26 +98,54 @@ export function Header() {
   // --- Listener for ATTENTION CASES (Laporan Polisi) ---
   const attentionCasesQuery = useMemoFirebase(() => {
     if (!firestore || !lastNotifCheck || normalizedRole === 'lapangan') return null;
-    return query(
-        collection(firestore, 'criminal_cases'),
-        where('attentionGivenAt', '>', lastNotifCheck),
-        orderBy('attentionGivenAt', 'desc'),
-        limit(5)
-    );
-  }, [firestore, normalizedRole, lastNotifCheck]);
+    
+    const isAdminOrPimpinan = normalizedRole === 'admin' || normalizedRole === 'pimpinan';
+    
+    if (isAdminOrPimpinan) {
+        return query(
+            collection(firestore, 'criminal_cases'),
+            where('attentionGivenAt', '>', lastNotifCheck),
+            orderBy('attentionGivenAt', 'desc'),
+            limit(5)
+        );
+    } else {
+        if (!userUnit) return null;
+        return query(
+            collection(firestore, 'criminal_cases'),
+            where('unit', '==', userUnit),
+            where('attentionGivenAt', '>', lastNotifCheck),
+            orderBy('attentionGivenAt', 'desc'),
+            limit(5)
+        );
+    }
+  }, [firestore, normalizedRole, userUnit, lastNotifCheck]);
 
   const { data: attentionCases } = useCollection<CriminalCase>(attentionCasesQuery);
 
   // --- Listener for STATUS UPDATES (Laporan Polisi) ---
   const statusUpdateQuery = useMemoFirebase(() => {
       if (!firestore || !lastNotifCheck || normalizedRole === 'lapangan') return null;
-      return query(
-          collection(firestore, 'criminal_cases'),
-          where('statusUpdatedAt', '>', lastNotifCheck),
-          orderBy('statusUpdatedAt', 'desc'),
-          limit(5)
-      );
-  }, [firestore, normalizedRole, lastNotifCheck]);
+      
+      const isAdminOrPimpinan = normalizedRole === 'admin' || normalizedRole === 'pimpinan';
+      
+      if (isAdminOrPimpinan) {
+          return query(
+              collection(firestore, 'criminal_cases'),
+              where('statusUpdatedAt', '>', lastNotifCheck),
+              orderBy('statusUpdatedAt', 'desc'),
+              limit(5)
+          );
+      } else {
+          if (!userUnit) return null;
+          return query(
+              collection(firestore, 'criminal_cases'),
+              where('unit', '==', userUnit),
+              where('statusUpdatedAt', '>', lastNotifCheck),
+              orderBy('statusUpdatedAt', 'desc'),
+              limit(5)
+          );
+      }
+  }, [firestore, normalizedRole, userUnit, lastNotifCheck]);
   
   const { data: statusUpdateCases } = useCollection<CriminalCase>(statusUpdateQuery);
 

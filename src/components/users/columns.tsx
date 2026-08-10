@@ -30,14 +30,15 @@ import { format } from 'date-fns';
 import { id } from 'date-fns/locale';
 
 const RoleBadge = ({ role, subRole }: { role: User['role'], subRole?: User['subRole'] }) => {
+  const normRole = (role || '').trim().toLowerCase();
   const variant: 'default' | 'secondary' | 'destructive' | 'outline' =
-    role === 'Admin'
+    normRole === 'admin'
       ? 'default'
-      : role === 'Pimpinan'
+      : normRole === 'pimpinan'
       ? 'destructive'
       : 'secondary';
   
-  const displayRole = role === 'Pimpinan' && subRole ? subRole : role;
+  const displayRole = normRole === 'pimpinan' && subRole ? subRole : role;
 
   return <Badge variant={variant} className="capitalize">{displayRole}</Badge>;
 };

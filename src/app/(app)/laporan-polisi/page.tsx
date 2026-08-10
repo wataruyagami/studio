@@ -18,6 +18,7 @@ import { useUser } from '@/hooks/use-user';
 import { UnitSelectionDialog } from '@/components/laporan-polisi/unit-selection-dialog';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
+import { getNormalizedUserInfo } from '@/lib/role-permissions';
 
 export default function LaporanPolisiPage() {
   const { firestore } = useFirebase();
@@ -26,9 +27,17 @@ export default function LaporanPolisiPage() {
   const [isUnitDialogOpen, setIsUnitDialogOpen] = useState(false);
   
   const criminalCasesQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return query(collection(firestore, 'criminal_cases'), orderBy('createdAt', 'desc'));
-  }, [firestore]);
+    if (!firestore || !user) return null;
+    const { role, unit } = getNormalizedUserInfo(user);
+    const isAdminOrPimpinan = role === 'admin' || role === 'pimpinan';
+
+    if (isAdminOrPimpinan) {
+      return query(collection(firestore, 'criminal_cases'), orderBy('createdAt', 'desc'));
+    } else {
+      if (!unit) return null;
+      return query(collection(firestore, 'criminal_cases'), where('unit', '==', unit), orderBy('createdAt', 'desc'));
+    }
+  }, [firestore, user]);
 
   const { data, isLoading } = useCollection<CriminalCase>(criminalCasesQuery);
   const [selectedCase, setSelectedCase] = React.useState<CriminalCase | null>(null);

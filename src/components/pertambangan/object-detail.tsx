@@ -98,6 +98,8 @@ const SubmitterInfo = ({ item }: { item: SectorObject }) => {
     );
 };
 
+import { canGiveAttention } from '@/lib/role-permissions';
+
 const AtensiSection = ({ item, collectionName }: { item: SectorObject, collectionName: string }) => {
     const { user } = useUser();
     const { firestore } = useFirebase();
@@ -106,7 +108,7 @@ const AtensiSection = ({ item, collectionName }: { item: SectorObject, collectio
     const [comment, setComment] = useState(item.atensiComment || '');
     const [isSubmitting, setIsSubmitting] = useState(false);
 
-    const isAuthorized = user?.role === 'Pimpinan' || user?.role === 'Admin';
+    const isAuthorized = canGiveAttention(user);
 
     const handleSave = async (hasAtensi: boolean) => {
         if (!firestore) return;

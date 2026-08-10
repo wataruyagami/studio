@@ -21,6 +21,8 @@ import { signOut } from 'firebase/auth';
 import { AboutDialog } from '@/components/about-dialog';
 import React, { useState } from 'react';
 
+import { getUserRoleDisplay } from '@/lib/role-permissions';
+
 export function UserNav() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
@@ -70,7 +72,7 @@ export function UserNav() {
               {user.email}
             </p>
             <p className="text-xs leading-none text-muted-foreground pt-1">
-              Role: <span className="font-semibold">{user.role}</span>
+              Role: <span className="font-semibold">{getUserRoleDisplay(user)}</span>
             </p>
           </div>
         </DropdownMenuLabel>

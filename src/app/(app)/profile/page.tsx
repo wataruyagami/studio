@@ -21,6 +21,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { KeyRound, Save, Eye, EyeOff } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useState } from 'react';
+import { getNormalizedUserInfo } from '@/lib/role-permissions';
 
 const profileSchema = z.object({
   name: z.string().min(1, 'Nama harus diisi'),
@@ -140,53 +141,54 @@ export default function ProfilePage() {
   }
 
   const RoleSpecificField = () => {
-    switch (user.role) {
-        case 'Pimpinan':
-            return (
-                <FormField
-                    control={profileForm.control}
-                    name="subRole"
-                    render={({ field }) => (
-                        <FormItem>
-                        <FormLabel>Jabatan</FormLabel>
-                        <FormControl><Input {...field} readOnly /></FormControl>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                />
-            );
-        case 'Kanit':
-        case 'Staf':
-            return (
-                <FormField
-                    control={profileForm.control}
-                    name="unit"
-                    render={({ field }) => (
-                        <FormItem>
-                        <FormLabel>Unit</FormLabel>
-                        <FormControl><Input {...field} readOnly /></FormControl>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                />
-            );
-        case 'Lapangan':
-            return (
-                <FormField
-                    control={profileForm.control}
-                    name="satuan"
-                    render={({ field }) => (
-                        <FormItem>
-                        <FormLabel>Satuan Fungsi</FormLabel>
-                        <FormControl><Input {...field} readOnly /></FormControl>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                />
-            );
-        default:
-            return null;
+    const { role } = getNormalizedUserInfo(user);
+
+    if (role === 'pimpinan') {
+      return (
+        <FormField
+          control={profileForm.control}
+          name="subRole"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Jabatan</FormLabel>
+              <FormControl><Input {...field} readOnly /></FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      );
     }
+    if (role === 'kanit' || role === 'staf') {
+      return (
+        <FormField
+          control={profileForm.control}
+          name="unit"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Unit</FormLabel>
+              <FormControl><Input {...field} readOnly /></FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      );
+    }
+    if (role === 'lapangan') {
+      return (
+        <FormField
+          control={profileForm.control}
+          name="satuan"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Satuan Fungsi</FormLabel>
+              <FormControl><Input {...field} readOnly /></FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      );
+    }
+    return null;
   };
 
   return (

@@ -12,6 +12,22 @@ export interface UseUserHookResult {
   isUserLoading: boolean;
 }
 
+const CANONICAL_ROLES: Record<string, User['role']> = {
+  pimpinan: 'Pimpinan',
+  kanit: 'Kanit',
+  staf: 'Staf',
+  lapangan: 'Lapangan',
+  admin: 'Admin',
+};
+
+const CANONICAL_SUBROLES: Record<string, NonNullable<User['subRole']>> = {
+  kapolres: 'Kapolres',
+  wakapolres: 'Wakapolres',
+  'kabag ops': 'Kabag Ops',
+  kabagops: 'Kabag Ops',
+  kasat: 'Kasat',
+};
+
 export const useUser = (): UseUserHookResult => {
   const { user: authUser, isUserLoading: isAuthLoading, firestore } = useFirebase();
 
@@ -42,13 +58,19 @@ export const useUser = (): UseUserHookResult => {
       } as User;
     }
     
+    const rawRoleKey = (userDoc.role || '').trim().toLowerCase();
+    const role: User['role'] = CANONICAL_ROLES[rawRoleKey] || (userDoc.role as User['role']) || 'Lapangan';
+
+    const rawSubRoleKey = (userDoc.subRole || '').trim().toLowerCase();
+    const subRole = CANONICAL_SUBROLES[rawSubRoleKey] || userDoc.subRole;
+
     return {
       uid: authUser.uid,
       email: authUser.email || userDoc.email,
       name: userDoc.name || authUser.displayName || 'No Name',
       avatar: userDoc.avatar || authUser.photoURL || '',
-      role: userDoc.role || 'Lapangan',
-      subRole: userDoc.subRole,
+      role,
+      subRole,
       nrp: userDoc.nrp,
       pangkat: userDoc.pangkat,
       unit: userDoc.unit,

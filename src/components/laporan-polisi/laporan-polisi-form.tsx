@@ -35,6 +35,7 @@ import { useFirebase } from '@/firebase';
 import { useUser } from '@/hooks/use-user';
 import { addDoc, collection, serverTimestamp, query, where, getDocs } from 'firebase/firestore';
 import { Calendar } from '@/components/ui/calendar';
+import { getNormalizedUserInfo } from '@/lib/role-permissions';
 
 const laporanSchema = z.object({
   tanggal_laporan: z.date({
@@ -113,12 +114,18 @@ export function LaporanPolisiForm({ unit, onSubmitSuccess, showBackButton = fals
       
       try {
         const criminalCasesCollection = collection(firestore, 'criminal_cases');
+        const { role } = getNormalizedUserInfo(user);
+        const isAdminOrPimpinan = role === 'admin' || role === 'pimpinan';
         
         // Cek duplikasi data
-        const qLP = query(criminalCasesCollection, where('nomor_laporan', '==', data.nomor_laporan));
+        const qLP = isAdminOrPimpinan 
+            ? query(criminalCasesCollection, where('nomor_laporan', '==', data.nomor_laporan))
+            : query(criminalCasesCollection, where('nomor_laporan', '==', data.nomor_laporan), where('unit', '==', unit));
         const lpSnapshot = await getDocs(qLP);
         
-        const qPelapor = query(criminalCasesCollection, where('pelapor.nama', '==', data.pelapor.nama));
+        const qPelapor = isAdminOrPimpinan
+            ? query(criminalCasesCollection, where('pelapor.nama', '==', data.pelapor.nama))
+            : query(criminalCasesCollection, where('pelapor.nama', '==', data.pelapor.nama), where('unit', '==', unit));
         const pelaporSnapshot = await getDocs(qPelapor);
         
         let isDuplicate = false;

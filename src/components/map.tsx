@@ -22,8 +22,10 @@ import {
   useMapsLibrary,
   ControlPosition,
 } from '@vis.gl/react-google-maps';
-import { MarkerClusterer, SuperClusterAlgorithm } from '@googlemaps/markerclusterer';
-import {Card, CardContent} from './ui/card';
+import Supercluster, { PointFeature } from 'supercluster';
+type BBox = [number, number, number, number];
+import KDBush from 'kdbush';
+import { Card, CardContent } from './ui/card';
 import {
   MapIcon,
   LocateFixed,
@@ -146,11 +148,11 @@ function CustomRightMapControls() {
           });
         },
         error => {
-          console.error('Error getting location:', error);
+          console.warn(`Geolocation error: ${error.message} (Code: ${error.code})`);
           toast({
             variant: 'destructive',
             title: 'Gagal Mendapatkan Lokasi',
-            description: 'Pastikan layanan lokasi aktif dan diizinkan.',
+            description: `Pastikan layanan lokasi aktif dan diizinkan. (${error.message})`,
           });
         },
         { enableHighAccuracy: true, maximumAge: 0 }
@@ -413,6 +415,15 @@ function MapControl({
   return null;
 }
 
+type SuperclusterProperties = {
+  cluster?: boolean;
+  cluster_id?: number;
+  point_count?: number;
+  markerId?: string;
+  subType?: string;
+  name?: string;
+};
+
 const ClusteredHotspotMarkers = ({ 
   markers, 
   selectedMarkerId, 
@@ -423,73 +434,256 @@ const ClusteredHotspotMarkers = ({
   onMarkerClick?: (id: string) => void;
 }) => {
   const map = useMap();
-  const [clusterer, setClusterer] = useState<MarkerClusterer | null>(null);
-  const markersRef = useRef<{[key: string]: google.maps.marker.AdvancedMarkerElement}>({});
+  const [clusters, setClusters] = useState<PointFeature<SuperclusterProperties>[]>([]);
+  const superclusterRef = useRef<Supercluster<SuperclusterProperties> | null>(null);
+
+  // Initialize 2D K-d tree spatial index (Supercluster + KDBush)
+  const supercluster = useMemo(() => {
+    const sc = new Supercluster<SuperclusterProperties>({
+      radius: 80,
+      minPoints: 2,
+      maxZoom: 16,
+    });
+
+    const points: PointFeature<SuperclusterProperties>[] = markers
+      .filter(m => m.lat != null && m.lng != null)
+      .map(m => ({
+        type: 'Feature',
+        properties: {
+          cluster: false,
+          markerId: m.id,
+          subType: m.subType,
+          name: m.name,
+        },
+        geometry: {
+          type: 'Point',
+          coordinates: [m.lng!, m.lat!],
+        },
+      }));
+
+    sc.load(points);
+    superclusterRef.current = sc;
+    return sc;
+  }, [markers]);
+
+  // Ultra-fast 2D viewport spatial query on bounds/zoom change
+  const updateClusters = useCallback(() => {
+    if (!map || !supercluster) return;
+    const bounds = map.getBounds();
+    const zoom = Math.floor(map.getZoom() ?? 8);
+    if (!bounds) return;
+
+    const ne = bounds.getNorthEast();
+    const sw = bounds.getSouthWest();
+    const bbox: BBox = [sw.lng(), sw.lat(), ne.lng(), ne.lat()];
+
+    const queried = supercluster.getClusters(bbox, zoom) as PointFeature<SuperclusterProperties>[];
+    setClusters(queried);
+  }, [map, supercluster]);
 
   useEffect(() => {
     if (!map) return;
-    const renderer = {
-      render: ({ count, position }: { count: number; position: google.maps.LatLng }) => {
-        const color = count > 100 ? 'rgba(239, 68, 68, 0.2)' : count > 70 ? 'rgba(249, 115, 22, 0.2)' : 'rgba(234, 179, 8, 0.2)';
-        const div = document.createElement('div');
-        div.className = 'flex items-center justify-center rounded-full text-white/60 font-bold text-xs shadow-sm border border-white/20 transition-transform hover:scale-110';
-        div.style.backgroundColor = color;
-        div.style.width = count > 100 ? '36px' : count > 70 ? '32px' : '28px';
-        div.style.height = count > 100 ? '36px' : count > 70 ? '32px' : '28px';
-        div.innerText = String(count);
+    updateClusters();
 
-        return new google.maps.marker.AdvancedMarkerElement({
-          position,
-          content: div,
-          zIndex: 1000 + count,
-        });
-      }
-    };
-    // Only cluster when 50+ points are very close together
-    const algorithm = new SuperClusterAlgorithm({ minPoints: 50, radius: 80 });
-    const newClusterer = new MarkerClusterer({ map, renderer, algorithm });
-    setClusterer(newClusterer);
+    const idleListener = map.addListener('idle', updateClusters);
+    const zoomListener = map.addListener('zoom_changed', updateClusters);
+
     return () => {
-      newClusterer.clearMarkers();
+      google.maps.event.removeListener(idleListener);
+      google.maps.event.removeListener(zoomListener);
     };
+  }, [map, updateClusters]);
+
+  const handleClusterClick = useCallback((clusterId: number, lat: number, lng: number) => {
+    if (!map || !superclusterRef.current) return;
+    const expansionZoom = Math.min(
+      superclusterRef.current.getClusterExpansionZoom(clusterId),
+      18
+    );
+    map.panTo({ lat, lng });
+    map.setZoom(expansionZoom);
   }, [map]);
-
-  const setMarkerRef = useCallback((marker: google.maps.marker.AdvancedMarkerElement | null, key: string) => {
-    if (marker) {
-      markersRef.current[key] = marker;
-    } else {
-      delete markersRef.current[key];
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!clusterer) return;
-    const timer = setTimeout(() => {
-      clusterer.clearMarkers(true);
-      const activeMarkers = markers
-        .map(m => markersRef.current[m.id])
-        .filter((m): m is google.maps.marker.AdvancedMarkerElement => m != null);
-      if (activeMarkers.length > 0) {
-        clusterer.addMarkers(activeMarkers, true);
-      }
-      clusterer.render();
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [clusterer, markers]);
 
   return (
     <>
-      {markers.map(marker => (
-        <AdvancedMarker
-          key={marker.id}
-          position={{lat: marker.lat!, lng: marker.lng!}}
-          clickable={true}
-          onClick={() => onMarkerClick && onMarkerClick(marker.id)}
-          ref={m => setMarkerRef(m, marker.id)}
-        >
-          <CustomMarkerIcon subType={marker.subType} isSelected={selectedMarkerId === marker.id} />
-        </AdvancedMarker>
-      ))}
+      {clusters.map((cluster) => {
+        const [lng, lat] = cluster.geometry.coordinates;
+        const isCluster = cluster.properties.cluster === true;
+        const count = cluster.properties.point_count || 1;
+        const clusterId = cluster.id as number;
+
+        if (isCluster) {
+          const color = count > 100 ? 'rgba(239, 68, 68, 0.9)' : count > 30 ? 'rgba(249, 115, 22, 0.9)' : 'rgba(234, 179, 8, 0.9)';
+          const size = count > 100 ? '36px' : count > 30 ? '32px' : '28px';
+
+          return (
+            <AdvancedMarker
+              key={`hotspot-cluster-${clusterId}`}
+              position={{ lat, lng }}
+              clickable={true}
+              onClick={() => handleClusterClick(clusterId, lat, lng)}
+              zIndex={1000 + count}
+            >
+              <div
+                className="flex items-center justify-center rounded-full text-white font-bold text-xs shadow-md border-2 border-white/60 transition-transform hover:scale-110 cursor-pointer"
+                style={{
+                  backgroundColor: color,
+                  width: size,
+                  height: size,
+                }}
+              >
+                {count}
+              </div>
+            </AdvancedMarker>
+          );
+        }
+
+        const markerId = cluster.properties.markerId!;
+        const subType = cluster.properties.subType || '';
+
+        return (
+          <AdvancedMarker
+            key={markerId}
+            position={{ lat, lng }}
+            clickable={true}
+            onClick={() => onMarkerClick && onMarkerClick(markerId)}
+          >
+            <CustomMarkerIcon subType={subType} isSelected={selectedMarkerId === markerId} />
+          </AdvancedMarker>
+        );
+      })}
+    </>
+  );
+};
+
+const ClusteredRegularMarkers = ({ 
+  markers, 
+  selectedMarkerId, 
+  onMarkerClick 
+}: { 
+  markers: MarkerData[]; 
+  selectedMarkerId?: string | null; 
+  onMarkerClick?: (id: string) => void;
+}) => {
+  const map = useMap();
+  const [clusters, setClusters] = useState<PointFeature<SuperclusterProperties>[]>([]);
+  const superclusterRef = useRef<Supercluster<SuperclusterProperties> | null>(null);
+
+  // Initialize 2D K-d tree spatial index (Supercluster + KDBush)
+  const supercluster = useMemo(() => {
+    const sc = new Supercluster<SuperclusterProperties>({
+      radius: 60,
+      minPoints: 2,
+      maxZoom: 16,
+    });
+
+    const points: PointFeature<SuperclusterProperties>[] = markers
+      .filter(m => m.lat != null && m.lng != null)
+      .map(m => ({
+        type: 'Feature',
+        properties: {
+          cluster: false,
+          markerId: m.id,
+          subType: m.subType,
+          name: m.name,
+        },
+        geometry: {
+          type: 'Point',
+          coordinates: [m.lng!, m.lat!],
+        },
+      }));
+
+    sc.load(points);
+    superclusterRef.current = sc;
+    return sc;
+  }, [markers]);
+
+  // High-speed 2D spatial viewport query
+  const updateClusters = useCallback(() => {
+    if (!map || !supercluster) return;
+    const bounds = map.getBounds();
+    const zoom = Math.floor(map.getZoom() ?? 8);
+    if (!bounds) return;
+
+    const ne = bounds.getNorthEast();
+    const sw = bounds.getSouthWest();
+    const bbox: BBox = [sw.lng(), sw.lat(), ne.lng(), ne.lat()];
+
+    const queried = supercluster.getClusters(bbox, zoom) as PointFeature<SuperclusterProperties>[];
+    setClusters(queried);
+  }, [map, supercluster]);
+
+  useEffect(() => {
+    if (!map) return;
+    updateClusters();
+
+    const idleListener = map.addListener('idle', updateClusters);
+    const zoomListener = map.addListener('zoom_changed', updateClusters);
+
+    return () => {
+      google.maps.event.removeListener(idleListener);
+      google.maps.event.removeListener(zoomListener);
+    };
+  }, [map, updateClusters]);
+
+  const handleClusterClick = useCallback((clusterId: number, lat: number, lng: number) => {
+    if (!map || !superclusterRef.current) return;
+    const expansionZoom = Math.min(
+      superclusterRef.current.getClusterExpansionZoom(clusterId),
+      18
+    );
+    map.panTo({ lat, lng });
+    map.setZoom(expansionZoom);
+  }, [map]);
+
+  return (
+    <>
+      {clusters.map((cluster) => {
+        const [lng, lat] = cluster.geometry.coordinates;
+        const isCluster = cluster.properties.cluster === true;
+        const count = cluster.properties.point_count || 1;
+        const clusterId = cluster.id as number;
+
+        if (isCluster) {
+          const color = count > 50 ? 'rgba(37, 99, 235, 0.9)' : count > 20 ? 'rgba(59, 130, 246, 0.9)' : 'rgba(96, 165, 250, 0.9)';
+          const size = count > 50 ? '36px' : count > 20 ? '32px' : '28px';
+
+          return (
+            <AdvancedMarker
+              key={`regular-cluster-${clusterId}`}
+              position={{ lat, lng }}
+              clickable={true}
+              onClick={() => handleClusterClick(clusterId, lat, lng)}
+              zIndex={1000 + count}
+            >
+              <div
+                className="flex items-center justify-center rounded-full text-white font-bold text-xs shadow-md border-2 border-white transition-transform hover:scale-110 cursor-pointer"
+                style={{
+                  backgroundColor: color,
+                  width: size,
+                  height: size,
+                }}
+              >
+                {count}
+              </div>
+            </AdvancedMarker>
+          );
+        }
+
+        const markerId = cluster.properties.markerId!;
+        const subType = cluster.properties.subType || '';
+
+        return (
+          <AdvancedMarker
+            key={markerId}
+            position={{ lat, lng }}
+            clickable={true}
+            onClick={() => onMarkerClick && onMarkerClick(markerId)}
+          >
+            <CustomMarkerIcon subType={subType} isSelected={selectedMarkerId === markerId} />
+          </AdvancedMarker>
+        );
+      })}
     </>
   );
 };
@@ -844,11 +1038,12 @@ export function MapComponent({
           const url = `https://www.google.com/maps/dir/?api=1&origin=${latitude},${longitude}&destination=${lat},${lng}`;
           window.open(url, '_blank');
         },
-        () => {
+        error => {
+          console.warn(`Geolocation error for directions: ${error.message} (Code: ${error.code})`);
           toast({
             variant: 'destructive',
             title: 'Lokasi Tidak Ditemukan',
-            description: 'Tidak dapat mengambil lokasi Anda saat ini untuk membuat rute.',
+            description: `Tidak dapat mengambil lokasi Anda saat ini untuk membuat rute. (${error.message})`,
           });
           // Fallback to destination only
           const url = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
@@ -962,16 +1157,11 @@ export function MapComponent({
             onMarkerClick={handleMarkerClick} 
           />
 
-          {regularMarkers.map((marker: MarkerData) => (
-            <AdvancedMarker
-              key={marker.id}
-              position={{lat: marker.lat!, lng: marker.lng!}}
-              clickable={true}
-              onClick={() => handleMarkerClick(marker.id)}
-            >
-              <CustomMarkerIcon subType={marker.subType} isSelected={selectedMarkerId === marker.id} />
-            </AdvancedMarker>
-          ))}
+          <ClusteredRegularMarkers
+            markers={regularMarkers}
+            selectedMarkerId={selectedMarkerId}
+            onMarkerClick={handleMarkerClick}
+          />
 
           {/* Hotspot InfoWindow popup (managed internally) */}
           {selectedHotspot && (
