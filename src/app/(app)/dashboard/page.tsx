@@ -135,9 +135,8 @@ function AdminDashboard() {
     if (!hotspots || hotspots.length === 0) return [];
     if (!hotspotTimeRange || hotspotTimeRange === 0) return hotspots; // All time (max 2 days for API)
     
-    const cutoffTime = Date.now() - hotspotTimeRange * 60 * 60 * 1000;
-
-    return hotspots.filter(h => {
+    // Parse timestamps for all hotspots
+    const hotspotsWithTime = hotspots.map(h => {
       let timeMs: number | null = null;
       if (h.createdAt) {
         const t = new Date(h.createdAt).getTime();
@@ -149,8 +148,19 @@ function AdminDashboard() {
         const t = new Date(`${h.acq_date}T${timeStr}`).getTime();
         if (!isNaN(t)) timeMs = t;
       }
-      return timeMs ? timeMs >= cutoffTime : true;
+      return { ...h, timeMs };
     });
+
+    const validTimes = hotspotsWithTime.map(h => h.timeMs).filter((t): t is number => t !== null);
+    
+    // Instead of using the local machine's Date.now() which might show 0 hotspots due to satellite delay,
+    // we use the max timestamp available in the data. So "1 Jam" means the last 1 hour of the available data.
+    const maxTime = validTimes.length > 0 ? Math.max(...validTimes) : Date.now();
+    const cutoffTime = maxTime - hotspotTimeRange * 60 * 60 * 1000;
+
+    return hotspotsWithTime
+      .filter(h => h.timeMs ? h.timeMs >= cutoffTime : true)
+      .map(({ timeMs, ...h }) => h);
   }, [hotspots, hotspotTimeRange]);
 
   const { data: minings, isLoading: isLoadingMinings } = useCollection<SectorObject>(miningQuery);
