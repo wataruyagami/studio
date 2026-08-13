@@ -78,6 +78,8 @@ type MarkerData = {
   system_confidence_score?: number;
   validation_status?: string;
   detected_by_satellites?: any[];
+  first_detected?: string;
+  last_detected?: string;
 };
 
 const formatToWITA = (dateStr?: string, timeStr?: string) => {
@@ -104,6 +106,51 @@ const formatToWITA = (dateStr?: string, timeStr?: string) => {
     minute: '2-digit',
     hour12: false
   }).format(d) + ' WITA';
+};
+
+const formatTimeRange = (firstIso?: string, lastIso?: string, acqDate?: string, acqTime?: string) => {
+  // Fallback to legacy acqDate/acqTime if ISO strings are not available
+  if (!firstIso || !lastIso) {
+    return formatToWITA(acqDate, acqTime);
+  }
+
+  const formatter = new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Makassar',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  });
+  
+  const dateFormatter = new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Makassar',
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
+
+  const d1 = new Date(firstIso);
+  const d2 = new Date(lastIso);
+
+  if (isNaN(d1.getTime()) || isNaN(d2.getTime())) {
+    return formatToWITA(acqDate, acqTime);
+  }
+
+  const dateStr1 = dateFormatter.format(d1);
+  const dateStr2 = dateFormatter.format(d2);
+  const timeStr1 = formatter.format(d1);
+  const timeStr2 = formatter.format(d2);
+
+  if (d1.getTime() === d2.getTime()) {
+    return `${dateStr1} ${timeStr1} WITA`;
+  }
+  
+  // If same date, show "Date Time1 - Time2 WITA"
+  if (dateStr1 === dateStr2) {
+    return `${dateStr1} ${timeStr1} - ${timeStr2} WITA`;
+  }
+
+  // If different dates, show full range
+  return `${dateStr1} ${timeStr1} - ${dateStr2} ${timeStr2} WITA`;
 };
 
 type MapComponentProps = {
@@ -305,15 +352,15 @@ function MapLegend({
                 <Flame className="w-3 h-3 text-red-500 animate-pulse" />
               </div>
               <p className="text-[9px] sm:text-[10px] leading-tight text-muted-foreground">
-                <strong className="text-foreground">Tinggi (Merah):</strong> {highConfidenceCount} titik. Sensor Landsat [30m] / Konfirmasi Multi-Sensor.
+                <strong className="text-foreground">High / Verified Hotspot:</strong> {highConfidenceCount} titik. Sensor Landsat [30m] / Konfirmasi Multi-Sensor.
               </p>
             </div>
             <div className="flex items-start gap-1.5">
-              <div className="w-5 h-5 rounded-full bg-yellow-50 border-yellow-300 border shadow-sm flex items-center justify-center flex-shrink-0 mt-0.5">
-                <Flame className="w-3 h-3 text-yellow-500" />
+              <div className="w-5 h-5 rounded-full bg-orange-50 border-orange-300 border shadow-sm flex items-center justify-center flex-shrink-0 mt-0.5">
+                <Flame className="w-3 h-3 text-orange-500" />
               </div>
               <p className="text-[9px] sm:text-[10px] leading-tight text-muted-foreground">
-                <strong className="text-foreground">Sedang (Kuning):</strong> {mediumConfidenceCount} titik. Sensor VIIRS (S-NPP, NOAA-20 & NOAA-21) [375m].
+                <strong className="text-foreground">Moderate Confidence:</strong> {mediumConfidenceCount} titik. Sensor VIIRS (S-NPP, NOAA-20 & NOAA-21) [375m].
               </p>
             </div>
             <div className="flex items-start gap-1.5">
@@ -321,7 +368,7 @@ function MapLegend({
                 <Flame className="w-3 h-3 text-emerald-500" />
               </div>
               <p className="text-[9px] sm:text-[10px] leading-tight text-muted-foreground">
-                <strong className="text-foreground">Rendah (Hijau):</strong> {lowConfidenceCount} titik. Sensor MODIS (Aqua & Terra) [1km].
+                <strong className="text-foreground">Low / Unverified:</strong> {lowConfidenceCount} titik. Sensor MODIS (Aqua & Terra) [1km].
               </p>
             </div>
           </div>
@@ -927,7 +974,7 @@ export function MapComponent({
   const mediumConfidenceData = useMemo(() => {
     return hotspotsData.filter((m: MarkerData) => {
       const conf = (m.confidence || m.subType || "").toLowerCase();
-      return conf.includes('medium') || conf.includes('nominal') || conf.includes(': m') || conf.includes(': n');
+      return conf.includes('medium') || conf.includes('moderate') || conf.includes('nominal') || conf.includes(': m') || conf.includes(': n');
     });
   }, [hotspotsData]);
 
@@ -1101,7 +1148,12 @@ export function MapComponent({
                       <span>Sistem Validasi Hotspot</span>
                     </div>
                     <span className="text-xs font-normal text-slate-300 text-right">
-                      {formatToWITA(selectedHotspot.acq_date, selectedHotspot.acq_time)}
+                      {formatTimeRange(
+                        (selectedHotspot as any).first_detected,
+                        (selectedHotspot as any).last_detected,
+                        selectedHotspot.acq_date,
+                        selectedHotspot.acq_time
+                      )}
                     </span>
                   </div>
                   {selectedHotspot.system_confidence_score != null && (
@@ -1147,7 +1199,12 @@ export function MapComponent({
                     </div>
                   ) : (
                     <div className="pt-2 mt-2 border-t border-slate-600">
-                      <p><strong className="text-white font-semibold">Waktu:</strong> {formatToWITA(selectedHotspot.acq_date, selectedHotspot.acq_time)}</p>
+                      <p><strong className="text-white font-semibold">Waktu:</strong> {formatTimeRange(
+                        (selectedHotspot as any).first_detected,
+                        (selectedHotspot as any).last_detected,
+                        selectedHotspot.acq_date,
+                        selectedHotspot.acq_time
+                      )}</p>
                       <p><strong className="text-white font-semibold">Sumber & Instrumen:</strong> {selectedHotspot.satellite || 'Satelit NASA'} {selectedHotspot.instrument ? `(${selectedHotspot.instrument})` : ''}</p>
                     </div>
                   )}

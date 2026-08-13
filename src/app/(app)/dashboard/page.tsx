@@ -242,6 +242,8 @@ function AdminDashboard() {
         system_confidence_score: (d as any).system_confidence_score,
         detected_by_satellites: (d as any).detected_by_satellites,
         validation_status: (d as any).validation_status,
+        first_detected: (d as any).first_detected,
+        last_detected: (d as any).last_detected,
       }));
   }, [minings, plantations, others, filteredHotspotsByTime]);
 
