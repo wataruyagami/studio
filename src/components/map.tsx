@@ -55,6 +55,7 @@ import {useToast} from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { ProtectedAreaLayer } from './protected-area-layer';
 import { WiupLayer } from './wiup-layer';
+import { OfflineKalimantanLayer } from './offline-kalimantan-layer';
 
 type MarkerData = {
   id: string;
@@ -1108,6 +1109,7 @@ export function MapComponent({
         >
           <MapControl center={center} zoom={zoom} />
           
+          <OfflineKalimantanLayer visible={true} />
           <ProtectedAreaLayer visible={showProtectedArea} opacity={0.65} />
           <WiupLayer
             visible={showWiup}
