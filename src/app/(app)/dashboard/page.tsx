@@ -132,9 +132,25 @@ function AdminDashboard() {
   
   // Filter hotspots based on the selected time range
   const filteredHotspotsByTime = useMemo(() => {
-    if (hotspotTimeRange === 0) return hotspots; // All time (well, max 2 days for API)
-    const timeAgo = new Date(Date.now() - hotspotTimeRange * 60 * 60 * 1000);
-    return hotspots.filter(h => new Date(h.createdAt) >= timeAgo);
+    if (!hotspots || hotspots.length === 0) return [];
+    if (!hotspotTimeRange || hotspotTimeRange === 0) return hotspots; // All time (max 2 days for API)
+    
+    const cutoffTime = Date.now() - hotspotTimeRange * 60 * 60 * 1000;
+
+    return hotspots.filter(h => {
+      let timeMs: number | null = null;
+      if (h.createdAt) {
+        const t = new Date(h.createdAt).getTime();
+        if (!isNaN(t)) timeMs = t;
+      }
+      if (!timeMs && h.acq_date) {
+        const paddedTime = String(h.acq_time || '0000').padStart(4, '0');
+        const timeStr = `${paddedTime.slice(0, 2)}:${paddedTime.slice(2, 4)}:00Z`;
+        const t = new Date(`${h.acq_date}T${timeStr}`).getTime();
+        if (!isNaN(t)) timeMs = t;
+      }
+      return timeMs ? timeMs >= cutoffTime : true;
+    });
   }, [hotspots, hotspotTimeRange]);
 
   const { data: minings, isLoading: isLoadingMinings } = useCollection<SectorObject>(miningQuery);
@@ -211,6 +227,11 @@ function AdminDashboard() {
         daynight: (d as any).daynight,
         hasKmz: (d as any).hasKmz,
         hasSatellite: (d as any).hasSatellite,
+        isHotspot: (d as any).isHotspot ?? ((d as any).category === 'Hotspot' || (d as any).isWfs || Boolean((d as any).confidence)),
+        isWfs: (d as any).isWfs ?? false,
+        system_confidence_score: (d as any).system_confidence_score,
+        detected_by_satellites: (d as any).detected_by_satellites,
+        validation_status: (d as any).validation_status,
       }));
   }, [minings, plantations, others, filteredHotspotsByTime]);
 

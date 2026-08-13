@@ -75,6 +75,35 @@ type MarkerData = {
   instrument?: string;
   frp?: number | null;
   daynight?: string;
+  system_confidence_score?: number;
+  validation_status?: string;
+  detected_by_satellites?: any[];
+};
+
+const formatToWITA = (dateStr?: string, timeStr?: string) => {
+  if (!dateStr) return '-';
+  if (!timeStr) return dateStr;
+  
+  let hh = parseInt(timeStr.slice(0, 2), 10);
+  let mm = parseInt(timeStr.slice(2, 4), 10);
+  if (timeStr.includes(':')) {
+    const parts = timeStr.split(':');
+    hh = parseInt(parts[0], 10);
+    mm = parseInt(parts[1], 10);
+  }
+  
+  const d = new Date(`${dateStr}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00Z`);
+  if (isNaN(d.getTime())) return `${dateStr} ${timeStr} UTC`;
+  
+  return new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Makassar',
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  }).format(d) + ' WITA';
 };
 
 type MapComponentProps = {
@@ -422,6 +451,7 @@ type SuperclusterProperties = {
   markerId?: string;
   subType?: string;
   name?: string;
+  highestScore?: number;
 };
 
 const ClusteredHotspotMarkers = ({ 
@@ -435,14 +465,28 @@ const ClusteredHotspotMarkers = ({
 }) => {
   const map = useMap();
   const [clusters, setClusters] = useState<PointFeature<SuperclusterProperties>[]>([]);
-  const superclusterRef = useRef<Supercluster<SuperclusterProperties> | null>(null);
+  const superclusterRef = useRef<Supercluster<SuperclusterProperties, SuperclusterProperties> | null>(null);
 
   // Initialize 2D K-d tree spatial index (Supercluster + KDBush)
   const supercluster = useMemo(() => {
-    const sc = new Supercluster<SuperclusterProperties>({
-      radius: 80,
+    const sc = new Supercluster<SuperclusterProperties, SuperclusterProperties>({
+      radius: 60,
       minPoints: 2,
       maxZoom: 16,
+      map: (props) => {
+        const st = (props.subType || "").toLowerCase();
+        const score = st.includes('high') || st.includes(': h') ? 3 : st.includes('low') || st.includes(': l') ? 1 : 2;
+        return {
+          subType: props.subType,
+          highestScore: score,
+        };
+      },
+      reduce: (acc, props) => {
+        if ((props.highestScore || 0) > (acc.highestScore || 0)) {
+          acc.highestScore = props.highestScore;
+          acc.subType = props.subType;
+        }
+      }
     });
 
     const points: PointFeature<SuperclusterProperties>[] = markers
@@ -513,8 +557,7 @@ const ClusteredHotspotMarkers = ({
         const clusterId = cluster.id as number;
 
         if (isCluster) {
-          const color = count > 100 ? 'rgba(239, 68, 68, 0.9)' : count > 30 ? 'rgba(249, 115, 22, 0.9)' : 'rgba(234, 179, 8, 0.9)';
-          const size = count > 100 ? '36px' : count > 30 ? '32px' : '28px';
+          const subType = cluster.properties.subType || 'Confidence: Medium';
 
           return (
             <AdvancedMarker
@@ -524,15 +567,11 @@ const ClusteredHotspotMarkers = ({
               onClick={() => handleClusterClick(clusterId, lat, lng)}
               zIndex={1000 + count}
             >
-              <div
-                className="flex items-center justify-center rounded-full text-white font-bold text-xs shadow-md border-2 border-white/60 transition-transform hover:scale-110 cursor-pointer"
-                style={{
-                  backgroundColor: color,
-                  width: size,
-                  height: size,
-                }}
-              >
-                {count}
+              <div className="relative group">
+                <CustomMarkerIcon subType={subType} isSelected={false} />
+                <div className="absolute -top-1 -right-1.5 bg-slate-800 text-white text-[9px] font-bold px-1 py-0 rounded-full border border-slate-600 shadow-sm pointer-events-none group-hover:scale-110 transition-transform">
+                  {count}
+                </div>
               </div>
             </AdvancedMarker>
           );
@@ -979,9 +1018,12 @@ export function MapComponent({
   const { toast } = useToast();
 
   const isHotspotMarker = useCallback((m: MarkerData) => {
+    if ((m as any).isWfs || (m as any).isHotspot) return true;
+    if ((m as any).category === 'Hotspot') return true;
+    if ((m as any).satellite || (m as any).instrument || (m as any).confidence) return true;
     const subType = (m.subType || "").toLowerCase();
     const name = (m.name || "").toLowerCase();
-    return (m as any).isWfs || (m as any).isHotspot || subType.includes('confidence') || name.includes('titik panas');
+    return subType.includes('confidence') || name.includes('titik panas') || name.includes('hotspot') || name.includes('wfs');
   }, []);
 
   const validMarkers = useMemo(
@@ -1171,24 +1213,62 @@ export function MapComponent({
               onCloseClick={() => setSelectedHotspot(null)}
             >
               <div className="p-4 w-80 sm:w-96 text-white bg-slate-900 rounded-xl">
-                <h4 className="font-bold text-base truncate text-white flex items-center gap-1.5 border-b border-slate-700 pb-2 mb-2">
-                  <Flame className="h-4 w-4 text-orange-400 flex-shrink-0" />
-                  {selectedHotspot.name}
-                </h4>
-                <div className="mt-2 text-xs space-y-1.5 bg-slate-800/90 p-3 rounded-lg border border-slate-700 text-white">
-                  <p><strong className="text-white font-semibold">Tanggal dan Waktu:</strong> {selectedHotspot.acq_date || '-'}{selectedHotspot.acq_time ? ` ${selectedHotspot.acq_time} UTC` : ''}</p>
-                  <p><strong className="text-white font-semibold">Sumber & Instrumen:</strong> {selectedHotspot.satellite || 'Satelit NASA'} {selectedHotspot.instrument ? `(${selectedHotspot.instrument})` : ''}</p>
-                  <p><strong className="text-white font-semibold">Koordinat:</strong> {selectedHotspot.lat?.toFixed(5) ?? '-'}, {selectedHotspot.lng?.toFixed(5) ?? '-'}</p>
-                  <p><strong className="text-white font-semibold">Kepercayaan:</strong> {selectedHotspot.confidence ? `${selectedHotspot.confidence} (Terkonfirmasi)` : 'Terkonfirmasi'}</p>
-                  <p><strong className="text-white font-semibold">Desa:</strong> {geoLocationData.isLoading ? <span className="text-slate-300 italic">Memuat...</span> : (geoLocationData.desa !== '-' ? geoLocationData.desa : (selectedHotspot.desa || '-'))}</p>
-                  <p><strong className="text-white font-semibold">Kecamatan:</strong> {geoLocationData.isLoading ? <span className="text-slate-300 italic">Memuat...</span> : (geoLocationData.kecamatan !== '-' ? geoLocationData.kecamatan : (selectedHotspot.kecamatan || '-'))}</p>
-                  <p><strong className="text-white font-semibold">Kota/Kabupaten:</strong> {geoLocationData.isLoading ? <span className="text-slate-300 italic">Memuat...</span> : (geoLocationData.kabupaten !== '-' ? geoLocationData.kabupaten : (selectedHotspot.kabupaten || 'Kutai Kartanegara'))}</p>
-                  <p><strong className="text-white font-semibold">Provinsi:</strong> {geoLocationData.isLoading ? <span className="text-slate-300 italic">Memuat...</span> : (geoLocationData.provinsi !== '-' ? geoLocationData.provinsi : (selectedHotspot.provinsi || 'Kalimantan Timur'))}</p>
-                  {selectedHotspot.frp != null && (
-                    <p><strong className="text-white font-semibold">Radiative Power (FRP):</strong> {selectedHotspot.frp} MW</p>
+                <h4 className="font-bold text-base text-white flex flex-col gap-1 border-b border-slate-700 pb-2 mb-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Flame className="h-5 w-5 text-orange-400 flex-shrink-0" />
+                      <span>Sistem Validasi Hotspot</span>
+                    </div>
+                    <span className="text-xs font-normal text-slate-300 text-right">
+                      {formatToWITA(selectedHotspot.acq_date, selectedHotspot.acq_time)}
+                    </span>
+                  </div>
+                  {selectedHotspot.system_confidence_score != null && (
+                    <div className="flex items-center gap-2 mt-1">
+                      <span className={cn(
+                        "px-2 py-0.5 rounded text-xs font-bold",
+                        selectedHotspot.system_confidence_score >= 90 ? "bg-red-500/20 text-red-400 border border-red-500/30" :
+                        selectedHotspot.system_confidence_score >= 70 ? "bg-yellow-500/20 text-yellow-400 border border-yellow-500/30" :
+                        "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
+                      )}>
+                        Score: {selectedHotspot.system_confidence_score}%
+                      </span>
+                      <span className="text-xs text-slate-300">
+                        {selectedHotspot.validation_status}
+                      </span>
+                    </div>
                   )}
-                  {selectedHotspot.brightness != null && (
-                    <p><strong className="text-white font-semibold">Brightness Temp:</strong> {selectedHotspot.brightness} K</p>
+                </h4>
+                
+                <div className="mt-2 text-xs space-y-2 bg-slate-800/90 p-3 rounded-lg border border-slate-700 text-white max-h-[40vh] overflow-y-auto">
+                  <p><strong className="text-white font-semibold">Koordinat:</strong> {selectedHotspot.lat?.toFixed(5) ?? '-'}, {selectedHotspot.lng?.toFixed(5) ?? '-'}</p>
+                  <p><strong className="text-white font-semibold">Prakiraan Radius Area:</strong> ± 1.1 km</p>
+                  <p><strong className="text-white font-semibold">Lokasi:</strong> {geoLocationData.isLoading ? <span className="text-slate-300 italic">Memuat...</span> : (
+                    <>Desa {geoLocationData.desa !== '-' ? geoLocationData.desa : (selectedHotspot.desa || '-')}, Kec. {geoLocationData.kecamatan !== '-' ? geoLocationData.kecamatan : (selectedHotspot.kecamatan || '-')}</>
+                  )}</p>
+                  <p><strong className="text-white font-semibold">Kota/Kabupaten:</strong> {geoLocationData.isLoading ? <span className="text-slate-300 italic">Memuat...</span> : (geoLocationData.kabupaten !== '-' ? geoLocationData.kabupaten : (selectedHotspot.kabupaten || 'Kutai Kartanegara'))}</p>
+                  
+                  {selectedHotspot.detected_by_satellites && selectedHotspot.detected_by_satellites.length > 0 ? (
+                    <div className="pt-2 mt-2 border-t border-slate-600">
+                      <strong className="text-white font-semibold block mb-2">Terdeteksi oleh ({selectedHotspot.detected_by_satellites.length} sumber):</strong>
+                      <div className="space-y-2">
+                        {selectedHotspot.detected_by_satellites.map((sat: any, idx: number) => (
+                          <div key={idx} className="bg-slate-700/50 p-2 rounded border border-slate-600">
+                            <p><span className="text-slate-300">Sensor:</span> <strong className="text-orange-300">{sat.sensor} {sat.instrument ? `(${sat.instrument})` : ''}</strong></p>
+                            <p><span className="text-slate-300">Waktu:</span> {formatToWITA(sat.acq_date, sat.acq_time)}</p>
+                            <div className="flex gap-3 mt-1">
+                              {sat.frp != null && <p><span className="text-slate-300">FRP:</span> {sat.frp}</p>}
+                              {sat.brightness != null && <p><span className="text-slate-300">Temp:</span> {sat.brightness}K</p>}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="pt-2 mt-2 border-t border-slate-600">
+                      <p><strong className="text-white font-semibold">Waktu:</strong> {formatToWITA(selectedHotspot.acq_date, selectedHotspot.acq_time)}</p>
+                      <p><strong className="text-white font-semibold">Sumber & Instrumen:</strong> {selectedHotspot.satellite || 'Satelit NASA'} {selectedHotspot.instrument ? `(${selectedHotspot.instrument})` : ''}</p>
+                    </div>
                   )}
                 </div>
                 <Button 
