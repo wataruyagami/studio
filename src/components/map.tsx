@@ -444,16 +444,6 @@ function MapControl({
   return null;
 }
 
-type SuperclusterProperties = {
-  cluster?: boolean;
-  cluster_id?: number;
-  point_count?: number;
-  markerId?: string;
-  subType?: string;
-  name?: string;
-  highestScore?: number;
-};
-
 const ClusteredHotspotMarkers = ({ 
   markers, 
   selectedMarkerId, 
@@ -463,129 +453,19 @@ const ClusteredHotspotMarkers = ({
   selectedMarkerId?: string | null; 
   onMarkerClick?: (id: string) => void;
 }) => {
-  const map = useMap();
-  const [clusters, setClusters] = useState<PointFeature<SuperclusterProperties>[]>([]);
-  const superclusterRef = useRef<Supercluster<SuperclusterProperties, SuperclusterProperties> | null>(null);
-
-  // Initialize 2D K-d tree spatial index (Supercluster + KDBush)
-  const supercluster = useMemo(() => {
-    const sc = new Supercluster<SuperclusterProperties, SuperclusterProperties>({
-      radius: 60,
-      minPoints: 2,
-      maxZoom: 16,
-      map: (props) => {
-        const st = (props.subType || "").toLowerCase();
-        const score = st.includes('high') || st.includes(': h') ? 3 : st.includes('low') || st.includes(': l') ? 1 : 2;
-        return {
-          subType: props.subType,
-          highestScore: score,
-        };
-      },
-      reduce: (acc, props) => {
-        if ((props.highestScore || 0) > (acc.highestScore || 0)) {
-          acc.highestScore = props.highestScore;
-          acc.subType = props.subType;
-        }
-      }
-    });
-
-    const points: PointFeature<SuperclusterProperties>[] = markers
-      .filter(m => m.lat != null && m.lng != null)
-      .map(m => ({
-        type: 'Feature',
-        properties: {
-          cluster: false,
-          markerId: m.id,
-          subType: m.subType,
-          name: m.name,
-        },
-        geometry: {
-          type: 'Point',
-          coordinates: [m.lng!, m.lat!],
-        },
-      }));
-
-    sc.load(points);
-    superclusterRef.current = sc;
-    return sc;
-  }, [markers]);
-
-  // Ultra-fast 2D viewport spatial query on bounds/zoom change
-  const updateClusters = useCallback(() => {
-    if (!map || !supercluster) return;
-    const bounds = map.getBounds();
-    const zoom = Math.floor(map.getZoom() ?? 8);
-    if (!bounds) return;
-
-    const ne = bounds.getNorthEast();
-    const sw = bounds.getSouthWest();
-    const bbox: BBox = [sw.lng(), sw.lat(), ne.lng(), ne.lat()];
-
-    const queried = supercluster.getClusters(bbox, zoom) as PointFeature<SuperclusterProperties>[];
-    setClusters(queried);
-  }, [map, supercluster]);
-
-  useEffect(() => {
-    if (!map) return;
-    updateClusters();
-
-    const idleListener = map.addListener('idle', updateClusters);
-    const zoomListener = map.addListener('zoom_changed', updateClusters);
-
-    return () => {
-      google.maps.event.removeListener(idleListener);
-      google.maps.event.removeListener(zoomListener);
-    };
-  }, [map, updateClusters]);
-
-  const handleClusterClick = useCallback((clusterId: number, lat: number, lng: number) => {
-    if (!map || !superclusterRef.current) return;
-    const expansionZoom = Math.min(
-      superclusterRef.current.getClusterExpansionZoom(clusterId),
-      18
-    );
-    map.panTo({ lat, lng });
-    map.setZoom(expansionZoom);
-  }, [map]);
-
   return (
     <>
-      {clusters.map((cluster) => {
-        const [lng, lat] = cluster.geometry.coordinates;
-        const isCluster = cluster.properties.cluster === true;
-        const count = cluster.properties.point_count || 1;
-        const clusterId = cluster.id as number;
-
-        if (isCluster) {
-          const subType = cluster.properties.subType || 'Confidence: Medium';
-
-          return (
-            <AdvancedMarker
-              key={`hotspot-cluster-${clusterId}`}
-              position={{ lat, lng }}
-              clickable={true}
-              onClick={() => handleClusterClick(clusterId, lat, lng)}
-              zIndex={1000 + count}
-            >
-              <div className="relative group">
-                <CustomMarkerIcon subType={subType} isSelected={false} />
-                <div className="absolute -top-1 -right-1.5 bg-slate-800 text-white text-[9px] font-bold px-1 py-0 rounded-full border border-slate-600 shadow-sm pointer-events-none group-hover:scale-110 transition-transform">
-                  {count}
-                </div>
-              </div>
-            </AdvancedMarker>
-          );
-        }
-
-        const markerId = cluster.properties.markerId!;
-        const subType = cluster.properties.subType || '';
+      {markers.map((marker) => {
+        const markerId = marker.id;
+        const subType = marker.subType || '';
 
         return (
           <AdvancedMarker
             key={markerId}
-            position={{ lat, lng }}
+            position={{ lat: marker.lat!, lng: marker.lng! }}
             clickable={true}
             onClick={() => onMarkerClick && onMarkerClick(markerId)}
+            zIndex={900}
           >
             <CustomMarkerIcon subType={subType} isSelected={selectedMarkerId === markerId} />
           </AdvancedMarker>
@@ -732,7 +612,7 @@ const getCategoryStyle = (subType: string, isSelected: boolean) => {
   
   // Hotspots
   if (st.includes('confidence') || st.includes('hotspot') || st.includes('titik panas') || st.includes('wfs')) {
-    const isHigh = st.includes('high') || st.includes(': h') || st.includes('verified');
+    const isHigh = st.includes('high') || st.includes(': h') || (st.includes('verified') && !st.includes('unverified'));
     const isLow = st.includes('low') || st.includes(': l') || st.includes('unverified');
 
     if (isHigh) {
