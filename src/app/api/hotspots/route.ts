@@ -21,13 +21,30 @@ function getDistanceFromLatLonInKm(lat1: number, lon1: number, lat2: number, lon
 }
 
 function processHotspots(rawHotspots: any[]) {
-  const DISTANCE_THRESHOLD_KM = 1.1; // ~0.01 degrees
+  const DISTANCE_THRESHOLD_KM = 0.1; // 100 meters
+  const TIME_THRESHOLD_HOURS = 2; // 2 hours
 
   const clusters: any[][] = [];
+
+  const getHotspotTime = (h: any) => {
+    if (h.acq_date) {
+      const paddedTime = String(h.acq_time || '0000').padStart(4, '0');
+      const timeStr = `${paddedTime.slice(0, 2)}:${paddedTime.slice(2, 4)}:00Z`;
+      const t = new Date(`${h.acq_date}T${timeStr}`).getTime();
+      if (!isNaN(t)) return t;
+    }
+    if (h.createdAt) {
+      const t = new Date(h.createdAt).getTime();
+      if (!isNaN(t)) return t;
+    }
+    return 0;
+  };
 
   // Group hotspots into clusters
   for (const hotspot of rawHotspots) {
     if (hotspot.latitude == null || hotspot.longitude == null) continue;
+
+    const hotspotTime = getHotspotTime(hotspot);
 
     let addedToCluster = false;
     for (const cluster of clusters) {
@@ -36,7 +53,10 @@ function processHotspots(rawHotspots: any[]) {
         hotspot.latitude, hotspot.longitude,
         first.latitude, first.longitude
       );
-      if (dist <= DISTANCE_THRESHOLD_KM) {
+      const firstTime = getHotspotTime(first);
+      const diffHours = (hotspotTime && firstTime) ? Math.abs(hotspotTime - firstTime) / (1000 * 60 * 60) : 0;
+
+      if (dist <= DISTANCE_THRESHOLD_KM && diffHours <= TIME_THRESHOLD_HOURS) {
         cluster.push(hotspot);
         addedToCluster = true;
         break;
@@ -79,38 +99,68 @@ function processHotspots(rawHotspots: any[]) {
       })
     );
 
-    // 3. Base Weight
-    let baseWeight = 10; // default low
-    const hasHighConf = cluster.some(h => (String(h.confidence) || '').toLowerCase().includes('high') || (String(h.confidence) || '').toLowerCase() === 'h');
-    const hasMedConf = cluster.some(h => (String(h.confidence) || '').toLowerCase().includes('medium') || (String(h.confidence) || '').toLowerCase().includes('nominal') || (String(h.confidence) || '').toLowerCase() === 'm' || (String(h.confidence) || '').toLowerCase() === 'n');
+    // 3. Base Weight x Native Quality (S_base * C_native)
+    let maxBaseConfidence = 0;
+    cluster.forEach(h => {
+      const inst = String(h.instrument || h.satellite || '').toLowerCase();
+      let s_base = 30; // default (Himawari/other)
+      if (inst.includes('viirs')) s_base = 50;
+      else if (inst.includes('modis')) s_base = 40;
 
-    if (hasHighConf) baseWeight = 40;
-    else if (hasMedConf) baseWeight = 20;
+      const conf = String(h.confidence || '').toLowerCase();
+      let c_native = 0.5; // low
+      if (conf.includes('high') || conf === 'h') c_native = 1.0;
+      else if (conf.includes('medium') || conf.includes('nominal') || conf === 'm' || conf === 'n') c_native = 0.75;
+      else if (conf.includes('low') || conf === 'l') c_native = 0.5;
 
-    // 4. Multi-Satellite Bonus
-    const multiSatelliteBonus = uniqueInstruments.size > 1 ? 40 : 0;
+      const baseConf = s_base * c_native;
+      if (baseConf > maxBaseConfidence) maxBaseConfidence = baseConf;
+    });
 
-    // 5. Radiance Bonus
+    // 4. Multi-Satellite Overlap Bonus (B_overlap)
+    const b_overlap = uniqueInstruments.size > 1 ? 30 : 0;
+
+    // 5. Radiance Bonus (B_radiance)
     const total_frp = cluster.reduce((sum, h) => sum + (parseFloat(h.frp) || 0), 0);
     const max_brightness = Math.max(...cluster.map(h => parseFloat(h.brightness) || 0));
-
-    let radianceBonus = 0;
+    let b_radiance = 0;
     if (total_frp > 100 || max_brightness > 330) {
-      radianceBonus = 10;
+      b_radiance = 20;
     } else if (total_frp > 50 || max_brightness > 310) {
-      radianceBonus = 5;
+      b_radiance = 10;
     }
 
-    // Total score
-    let score = baseWeight + multiSatelliteBonus + radianceBonus;
-    score = Math.min(Math.max(score, 30), 100); // clamp between 30 and 100
-    // Guarantee high confidence if multi-satellite confirmed
-    if (uniqueInstruments.size > 1 && score < 90) score = Math.max(score, 90);
+    // 6. Persistence Bonus (B_persistence)
+    const times = cluster.map(h => {
+      if (h.acq_date) {
+        const paddedTime = String(h.acq_time || '0000').padStart(4, '0');
+        const timeStr = `${paddedTime.slice(0, 2)}:${paddedTime.slice(2, 4)}:00Z`;
+        const t = new Date(`${h.acq_date}T${timeStr}`).getTime();
+        return isNaN(t) ? 0 : t;
+      }
+      return 0;
+    }).filter(t => t > 0);
+    let b_persistence = 0;
+    if (times.length > 1) {
+      const minTime = Math.min(...times);
+      const maxTime = Math.max(...times);
+      const persistenceHours = (maxTime - minTime) / (1000 * 60 * 60);
+      if (persistenceHours >= 0.5) {
+        b_persistence = 15;
+      }
+    }
+
+    // 7. Environment Penalty (P_environment)
+    const p_environment = 0;
+
+    // Final Score
+    let score = Math.floor(maxBaseConfidence + b_overlap + b_radiance + b_persistence - p_environment);
+    score = Math.min(Math.max(score, 0), 100);
 
     // Validation status
-    let validation_status = 'Unverified / Low Confidence';
-    if (score >= 90) validation_status = 'VERIFIED HOTSPOT / HIGH CONFIDENCE';
-    else if (score >= 70) validation_status = 'Moderate Confidence';
+    let validation_status = 'LOW / UNVERIFIED';
+    if (score >= 80) validation_status = 'HIGH / VERIFIED HOTSPOT';
+    else if (score >= 50) validation_status = 'MODERATE CONFIDENCE';
 
     // Dates
     const allDates = cluster
