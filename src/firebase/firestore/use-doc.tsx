@@ -42,8 +42,19 @@ export function useDoc<T = any>(
   type StateDataType = WithId<T> | null;
 
   const [data, setData] = useState<StateDataType>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [isLoading, setIsLoading] = useState<boolean>(!!memoizedDocRef);
   const [error, setError] = useState<FirestoreError | Error | null>(null);
+
+  // Synchronously update loading state when memoizedDocRef changes
+  const [prevRef, setPrevRef] = useState<DocumentReference<DocumentData> | null | undefined>(memoizedDocRef);
+  if (memoizedDocRef !== prevRef) {
+    setPrevRef(memoizedDocRef);
+    setIsLoading(!!memoizedDocRef);
+    if (!memoizedDocRef) {
+      setData(null);
+      setError(null);
+    }
+  }
 
   useEffect(() => {
     if (!memoizedDocRef) {
@@ -55,7 +66,6 @@ export function useDoc<T = any>(
 
     setIsLoading(true);
     setError(null);
-    // Optional: setData(null); // Clear previous data instantly
 
     const unsubscribe = onSnapshot(
       memoizedDocRef,
@@ -82,5 +92,6 @@ export function useDoc<T = any>(
 
   return { data, isLoading, error };
 }
+
 
     

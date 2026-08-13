@@ -47,10 +47,12 @@ type ColumnsProps = {
   onDelete: (userId: string) => void;
 };
 
+import { useRouter } from 'next/navigation';
 import { canDeleteDocument } from '@/lib/role-permissions';
 
 const RowActions = ({ row, onDelete }: { row: any, onDelete: (userId: string) => void }) => {
   const item = row.original as User;
+  const router = useRouter();
   const { user: currentUser } = useUser();
   const canDelete = canDeleteDocument(currentUser);
 
@@ -71,7 +73,7 @@ const RowActions = ({ row, onDelete }: { row: any, onDelete: (userId: string) =>
             <DropdownMenuSeparator />
             <DropdownMenuItem
                 disabled={!canDelete}
-                onSelect={() => window.location.href = `/users/${item.uid}/edit`}
+                onSelect={() => router.push(`/users/${item.uid}/edit`)}
             >
                 Edit Pengguna
             </DropdownMenuItem>

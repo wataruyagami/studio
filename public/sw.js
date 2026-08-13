@@ -53,7 +53,23 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // For page assets and navigations: cache first, stale-while-revalidate
+  // For HTML page navigations, try network first, then fallback to cache (prevents Next.js stale HTML hydration reload loops)
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request)
+        .then((response) => {
+          if (response && response.status === 200) {
+            const responseClone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseClone));
+          }
+          return response;
+        })
+        .catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
+  // For static page assets (images, fonts, static JS/CSS): cache first, stale-while-revalidate
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
       const fetchPromise = fetch(event.request)

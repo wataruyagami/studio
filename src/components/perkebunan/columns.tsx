@@ -49,10 +49,12 @@ const StatusBadge = ({ status }: { status: SectorObject['status'] }) => {
   return <Badge variant={variant} className={statusColor}>{status}</Badge>;
 };
 
+import { useRouter } from 'next/navigation';
 import { canEditSectorObject, canDeleteDocument } from '@/lib/role-permissions';
 
 const RowActions = ({ row, onDelete }: { row: any, onDelete: (id: string) => void }) => {
   const item = row.original as SectorObject;
+  const router = useRouter();
   const { user } = useUser();
   const { toast } = useToast();
 
@@ -74,10 +76,10 @@ const RowActions = ({ row, onDelete }: { row: any, onDelete: (id: string) => voi
             Copy Object ID
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem>View details</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => router.push(`/perkebunan/${item.id}`)}>View details</DropdownMenuItem>
           <DropdownMenuItem
             disabled={!canEdit}
-            onSelect={() => window.location.href = `/perkebunan/${item.id}/edit`}
+            onSelect={() => router.push(`/perkebunan/${item.id}/edit`)}
           >
             Edit
           </DropdownMenuItem>

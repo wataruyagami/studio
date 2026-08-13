@@ -164,11 +164,15 @@ export default function LoginPage() {
     try {
         const userCredential = await signInWithEmailAndPassword(auth, data.email, data.password);
         
-        // Update last login timestamp
-        const userDocRef = doc(firestore, 'users', userCredential.user.uid);
-        await updateDoc(userDocRef, {
-            lastLogin: serverTimestamp()
-        });
+        // Update last login timestamp safely
+        try {
+          const userDocRef = doc(firestore, 'users', userCredential.user.uid);
+          await updateDoc(userDocRef, {
+              lastLogin: serverTimestamp()
+          });
+        } catch (err) {
+          console.warn('Failed to update lastLogin timestamp:', err);
+        }
 
         // The redirect is handled automatically by the main layout effect.
     } catch (e: unknown) {

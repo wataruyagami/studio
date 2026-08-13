@@ -38,8 +38,8 @@ export const useUser = (): UseUserHookResult => {
 
   const { data: userDoc, isLoading: isDocLoading } = useDoc<User>(userDocRef);
 
-  // The final loading state depends on both auth and firestore doc loading.
-  const isUserLoading = isAuthLoading || (!!authUser && isDocLoading);
+  // The final loading state depends on auth loading, userDocRef creation, and firestore doc loading.
+  const isUserLoading = isAuthLoading || (!!authUser && (!userDocRef || isDocLoading));
 
   const user = useMemo(() => {
     if (isUserLoading) {

@@ -18,6 +18,7 @@ import {
   Maximize,
   Minimize,
   FileSpreadsheet,
+  Flame,
 } from 'lucide-react';
 import {
   Sheet,
@@ -186,6 +187,19 @@ export function Header() {
 
   const { data: othersAttentionCases } = useCollection<SectorObject>(othersAttentionQuery);
 
+  // --- Listener for HOTSPOTS IN IUP AREAS ---
+  const iupHotspotsQuery = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return query(
+      collection(firestore, 'validated_hotspots'),
+      where('insideIup', '==', true),
+      orderBy('createdAt', 'desc'),
+      limit(5)
+    );
+  }, [firestore, user]);
+
+  const { data: iupHotspots } = useCollection<any>(iupHotspotsQuery);
+
 
   // Effect for Attention Notifications (Laporan Polisi)
   useEffect(() => {
@@ -297,6 +311,28 @@ export function Header() {
       }
     }
   }, [othersAttentionCases]);
+
+  // Effect for Hotspot IUP Notifications
+  useEffect(() => {
+    if (isInitialLoad.current) return;
+    if (iupHotspots && iupHotspots.length > 0) {
+      const newNotifs: Notification[] = iupHotspots.map(c => ({
+        id: `${c.id}-hotspot-iup`,
+        title: `🔥 Titik Panas di IUP: ${c.iupName || 'Kawasan IUP'}`,
+        subtitle: `Lokasi: ${c.desa && c.desa !== '-' ? `Desa ${c.desa}` : c.kecamatan && c.kecamatan !== '-' ? `Kec. ${c.kecamatan}` : c.location} - Confidence: ${c.confidenceScore || 80}% (${c.statusLabel || c.confidence || 'High'})`,
+        timestamp: c.createdAt,
+        type: 'attention',
+        targetUrl: `/dashboard?lat=${c.latitude}&lng=${c.longitude}`,
+      }));
+      setNotifications(prev => {
+        const existingIds = new Set(prev.map(n => n.id));
+        const filteredNew = newNotifs.filter(n => !existingIds.has(n.id));
+        if (filteredNew.length === 0) return prev;
+        setNotificationCount(cnt => cnt + filteredNew.length);
+        return [...filteredNew, ...prev].slice(0, 15);
+      });
+    }
+  }, [iupHotspots]);
 
   // Handle initial load
   useEffect(() => {

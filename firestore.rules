@@ -42,8 +42,9 @@ service cloud.firestore {
     match /users/{userId} {
       // User dapat melihat data mereka sendiri, Admin bisa melihat semuanya.
       allow read: if isAuthenticated() && (request.auth.uid == userId || isAdmin());
-      // Hanya Admin yang bisa menambah, mengubah, atau menghapus pengguna
-      allow create, update, delete: if isAdmin();
+      // User dapat memperbarui data akun sendiri (seperti lastLogin), Admin bisa kelola seluruhnya.
+      allow update: if isAuthenticated() && (request.auth.uid == userId || isAdmin());
+      allow create, delete: if isAdmin();
     }
 
 
