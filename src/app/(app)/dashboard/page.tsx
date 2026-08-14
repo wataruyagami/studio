@@ -413,7 +413,7 @@ function AdminDashboard() {
                       "text-[10px] ml-1",
                       (selectedItem.system_confidence_score >= 80 || selectedItem.confidence === 'High') ? "border-rose-500 text-rose-600 bg-rose-50 dark:bg-rose-950/30" : 
                       (selectedItem.system_confidence_score >= 50 || selectedItem.confidence === 'Medium') ? "border-amber-500 text-amber-600 bg-amber-50 dark:bg-amber-950/30" : 
-                      "border-emerald-500 text-emerald-600 bg-emerald-50 dark:bg-emerald-950/30"
+                      "border-yellow-500 text-yellow-600 bg-yellow-50 dark:bg-yellow-950/30"
                     )}>
                       {selectedItem.confidence || (selectedItem.system_confidence_score >= 80 ? 'High' : selectedItem.system_confidence_score >= 50 ? 'Medium' : 'Low')}
                     </Badge>
@@ -725,7 +725,7 @@ function AdminDashboard() {
                                         }
                                     }}
                                 >
-                                    <Icon className="h-5 w-5 mr-3 flex-shrink-0" />
+                                    <Icon className={cn("h-5 w-5 mr-3 flex-shrink-0", item.itemType === 'Hotspot NASA' ? (item.score >= 80 ? "text-red-500 animate-pulse" : item.score >= 50 ? "text-orange-500" : "text-yellow-500") : "")} />
                                     <div className="flex-1 overflow-hidden">
                                         <p className="text-sm font-medium truncate">{item.name}</p>
                                         <p className={cn("text-xs", isSelected ? "text-accent-foreground/80" : "text-muted-foreground")}>

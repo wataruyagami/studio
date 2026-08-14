@@ -30,7 +30,7 @@ export function HotspotKukarWidget({ highCount, mediumCount, lowCount, activeFil
   const chartData = [
     { name: "High", value: highCount, fill: "#ef4444", key: "high" },
     { name: "Medium", value: mediumCount, fill: "#f97316", key: "medium" },
-    { name: "Low", value: lowCount, fill: "#10b981", key: "low" },
+    { name: "Low", value: lowCount, fill: "#eab308", key: "low" },
   ];
 
   return (
@@ -102,11 +102,11 @@ export function HotspotKukarWidget({ highCount, mediumCount, lowCount, activeFil
         </div>
 
         <div 
-          className={cn("flex items-start gap-2 cursor-pointer hover:bg-muted/50 p-1.5 rounded-md transition-colors border", activeFilter === 'low' ? "border-emerald-400/50 bg-emerald-50/50 dark:bg-emerald-900/10" : "border-transparent", activeFilter !== 'all' && activeFilter !== 'low' && "opacity-50 grayscale")}
+          className={cn("flex items-start gap-2 cursor-pointer hover:bg-muted/50 p-1.5 rounded-md transition-colors border", activeFilter === 'low' ? "border-yellow-400/50 bg-yellow-50/50 dark:bg-yellow-900/10" : "border-transparent", activeFilter !== 'all' && activeFilter !== 'low' && "opacity-50 grayscale")}
           onClick={() => onFilterChange(activeFilter === 'low' ? 'all' : 'low')}
         >
-          <div className="w-6 h-6 rounded-full bg-emerald-50 border-emerald-300 border shadow-sm flex items-center justify-center flex-shrink-0">
-            <Flame className="w-3.5 h-3.5 text-emerald-500" />
+          <div className="w-6 h-6 rounded-full bg-yellow-50 border-yellow-300 border shadow-sm flex items-center justify-center flex-shrink-0">
+            <Flame className="w-3.5 h-3.5 text-yellow-500" />
           </div>
           <p className="text-[10px] sm:text-[11px] leading-tight text-muted-foreground select-none">
             <strong className="text-foreground">Low Confidence:</strong> {lowCount} titik. Sensor MODIS (1km).

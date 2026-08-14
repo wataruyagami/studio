@@ -583,12 +583,12 @@ const getCategoryStyle = (subType: string, isSelected: boolean, isHotspot?: bool
       };
     }
     if (isLow) {
-      // Low confidence -> Green
+      // Low confidence -> Yellow
       return {
-        icon: <Flame className="h-3.5 w-3.5 text-emerald-500" />,
+        icon: <Flame className="h-3.5 w-3.5 text-yellow-500" />,
         className: isSelected 
-          ? 'w-8 h-8 bg-emerald-100/90 text-emerald-600 border-emerald-500 shadow-lg z-50 ring-2 ring-emerald-400 opacity-90' 
-          : 'w-6 h-6 bg-emerald-50/70 border-emerald-300/80 shadow-sm hover:scale-110 opacity-70'
+          ? 'w-8 h-8 bg-yellow-100/90 text-yellow-600 border-yellow-500 shadow-lg z-50 ring-2 ring-yellow-400 opacity-90' 
+          : 'w-6 h-6 bg-yellow-50/70 border-yellow-300/80 shadow-sm hover:scale-110 opacity-70'
       };
     }
     // Medium / Nominal -> Orange
