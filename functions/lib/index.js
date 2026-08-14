@@ -36,7 +36,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.cleanupNasaHotspots = exports.processSpatialHotspots = void 0;
+exports.processSpatialHotspots = void 0;
 const functions = __importStar(require("firebase-functions/v2"));
 const admin = __importStar(require("firebase-admin"));
 const axios_1 = __importDefault(require("axios"));
@@ -568,7 +568,8 @@ exports.processSpatialHotspots = functions.scheduler.onSchedule({ schedule: 'eve
             await rawBatch.commit();
         }
         // 3. Spatial Clustering & Validation (Turf.js)
-        const clusteredHotspots = spatialClusterAndValidate(allRecords, 1.0);
+        // Set clustering distance to 0.03 km (30 meters)
+        const clusteredHotspots = spatialClusterAndValidate(allRecords, 0.03);
         console.log(`Setelah spatial clustering & overlap validation: ${clusteredHotspots.length} titik hotspot.`);
         // 3.1. Irisan Spasial dengan Kawasan IUP (Point-in-Polygon Check)
         const wiupList = await loadWiupFeatures();
@@ -628,57 +629,27 @@ exports.processSpatialHotspots = functions.scheduler.onSchedule({ schedule: 'eve
             await batch.commit();
             console.log(`Final batch upload selesai.`);
         }
+        // 5. Menghapus raw data dari hotspots_nasa setelah diolah
+        console.log(`Menghapus data mentah yang sudah diolah dari hotspots_nasa...`);
+        let delBatch = db.batch();
+        let delOpCount = 0;
+        for (const item of allRecords) {
+            const docRef = rawCollectionRef.doc(item.id);
+            delBatch.delete(docRef);
+            delOpCount++;
+            if (delOpCount >= 400) {
+                await delBatch.commit();
+                delBatch = db.batch();
+                delOpCount = 0;
+            }
+        }
+        if (delOpCount > 0) {
+            await delBatch.commit();
+        }
         console.log('Selesai memproses dan menyimpan data hotspot tervalidasi.');
     }
     catch (error) {
         console.error('Fatal error dalam Spatial Engine:', error);
-    }
-});
-// ----------------------------------------------------------------------
-// Scheduled Task: Cleanup Raw Hotspots from hotspots_nasa Collection
-// ----------------------------------------------------------------------
-exports.cleanupNasaHotspots = functions.scheduler.onSchedule({
-    schedule: '0 0 * * *',
-    timeZone: 'Asia/Makassar',
-    timeoutSeconds: 300,
-    memory: '256MiB'
-}, async (event) => {
-    console.log('Memulai proses pembersihan koleksi hotspots_nasa (Data berumur > 24 jam)...');
-    try {
-        const rawCollectionRef = db.collection('hotspots_nasa');
-        // Calculate timestamp for 24 hours ago
-        const twentyFourHoursAgo = new Date();
-        twentyFourHoursAgo.setHours(twentyFourHoursAgo.getHours() - 24);
-        const oldDocsSnapshot = await rawCollectionRef
-            .where('ingestedAt', '<=', twentyFourHoursAgo)
-            .get();
-        if (oldDocsSnapshot.empty) {
-            console.log('Tidak ada data kedaluwarsa yang perlu dihapus dari hotspots_nasa.');
-            return;
-        }
-        console.log(`Menemukan ${oldDocsSnapshot.size} dokumen untuk dihapus...`);
-        let batch = db.batch();
-        let operationCounter = 0;
-        let batchCount = 0;
-        for (const doc of oldDocsSnapshot.docs) {
-            batch.delete(doc.ref);
-            operationCounter++;
-            if (operationCounter >= 400) {
-                await batch.commit();
-                batchCount++;
-                console.log(`Batch hapus ke-${batchCount} (400 dokumen) selesai.`);
-                batch = db.batch();
-                operationCounter = 0;
-            }
-        }
-        if (operationCounter > 0) {
-            await batch.commit();
-            console.log(`Final batch hapus selesai (${operationCounter} dokumen).`);
-        }
-        console.log(`Proses pembersihan selesai. Total dokumen terhapus: ${oldDocsSnapshot.size}`);
-    }
-    catch (error) {
-        console.error('Terjadi kesalahan saat melakukan pembersihan hotspots_nasa:', error);
     }
 });
 //# sourceMappingURL=index.js.map
