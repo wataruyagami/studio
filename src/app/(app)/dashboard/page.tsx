@@ -25,8 +25,8 @@ import { ObjectDetailPerkebunan } from "@/components/perkebunan/object-detail-pe
 import { ObjectDetailLainnya } from "@/components/lainnya/object-detail-lainnya";
 import { LaporanPolisiDetail } from "@/components/laporan-polisi/laporan-polisi-detail";
 import { Badge } from "@/components/ui/badge";
-import { ObjectPieChart } from "@/components/dashboard/object-pie-chart";
-import { CaseStatusPieChart } from "@/components/dashboard/case-status-pie-chart";
+import { ObjectBarChart } from "@/components/dashboard/object-bar-chart";
+import { CaseStatusLineChart } from "@/components/dashboard/case-status-line-chart";
 
 
 import { cachedFetch } from '@/lib/data-cache';
@@ -302,7 +302,7 @@ function AdminDashboard() {
                     <CardTitle className="text-base">Perbandingan Objek</CardTitle>
                   </CardHeader>
                   <CardContent className="flex-1 -mt-4">
-                      <ObjectPieChart 
+                      <ObjectBarChart 
                         miningCount={stats.totalMinings} 
                         plantationCount={stats.totalPlantations} 
                         lainnyaCount={stats.totalOthers}
@@ -315,7 +315,7 @@ function AdminDashboard() {
                   <CardTitle className="text-base">Perbandingan Status Perkara</CardTitle>
                 </CardHeader>
                 <CardContent className="flex-1 -mt-4">
-                    <CaseStatusPieChart
+                    <CaseStatusLineChart
                       processedCount={stats.processedCases}
                       completedCount={stats.completedCases}
                     />
