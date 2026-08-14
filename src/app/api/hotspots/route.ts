@@ -34,7 +34,9 @@ function processHotspots(rawHotspots: any[]) {
       if (!isNaN(t)) return t;
     }
     if (h.createdAt) {
-      const t = new Date(h.createdAt).getTime();
+      // Handle Firebase Timestamp object or string
+      const t = h.createdAt.toDate ? h.createdAt.toDate().getTime() : 
+                (h.createdAt._seconds ? h.createdAt._seconds * 1000 : new Date(h.createdAt).getTime());
       if (!isNaN(t)) return t;
     }
     return 0;
@@ -162,17 +164,18 @@ function processHotspots(rawHotspots: any[]) {
     if (score >= 80) validation_status = 'HIGH / VERIFIED HOTSPOT';
     else if (score >= 50) validation_status = 'MODERATE CONFIDENCE';
 
-    // Dates
+    // Dates (Prioritize satellite acquisition time over database insertion time)
     const allDates = cluster
       .map(h => {
-        if (h.createdAt) {
-          const t = new Date(h.createdAt).getTime();
-          if (!isNaN(t)) return t;
-        }
         if (h.acq_date) {
           const paddedTime = String(h.acq_time || '0000').padStart(4, '0');
           const timeStr = `${paddedTime.slice(0, 2)}:${paddedTime.slice(2, 4)}:00Z`;
           const t = new Date(`${h.acq_date}T${timeStr}`).getTime();
+          if (!isNaN(t)) return t;
+        }
+        if (h.createdAt) {
+          const t = h.createdAt.toDate ? h.createdAt.toDate().getTime() : 
+                    (h.createdAt._seconds ? h.createdAt._seconds * 1000 : new Date(h.createdAt).getTime());
           if (!isNaN(t)) return t;
         }
         return 0;
@@ -180,8 +183,17 @@ function processHotspots(rawHotspots: any[]) {
       .filter(t => !isNaN(t) && t > 0)
       .sort((a, b) => a - b);
 
-    const first_detected = allDates.length > 0 ? new Date(allDates[0]).toISOString() : new Date().toISOString();
-    const last_detected = allDates.length > 0 ? new Date(allDates[allDates.length - 1]).toISOString() : new Date().toISOString();
+    // Default to the first detected time if cluster is completely missing time, otherwise default to current server time if array is empty
+    let first_detected = new Date().toISOString();
+    let last_detected = new Date().toISOString();
+    if (allDates.length > 0) {
+      first_detected = new Date(allDates[0]).toISOString();
+      last_detected = new Date(allDates[allDates.length - 1]).toISOString();
+    } else if (cluster[0]?.acq_date) {
+      // Ultimate fallback to string parsing if strict timeStr failed
+      first_detected = new Date(`${cluster[0].acq_date}T00:00:00Z`).toISOString();
+      last_detected = first_detected;
+    }
     const dateStr = first_detected.split('T')[0].replace(/-/g, '');
 
     return {
