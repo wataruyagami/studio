@@ -414,6 +414,19 @@ function AdminDashboard() {
           </SelectContent>
         </Select>
       </div>
+      <div className="bg-background/65 backdrop-blur-md hover:bg-background/85 transition-all duration-300 rounded-md shadow-md border border-border/50">
+        <Select value={activeConfidenceFilter} onValueChange={(v: any) => setActiveConfidenceFilter(v)}>
+          <SelectTrigger className="w-[140px] h-9 text-xs bg-transparent border-0">
+            <SelectValue placeholder="Confidence Hotspot" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Semua Confidence</SelectItem>
+            <SelectItem value="high">High Confidence</SelectItem>
+            <SelectItem value="medium">Medium Confidence</SelectItem>
+            <SelectItem value="low">Low Confidence</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
     </div>
   );
 
