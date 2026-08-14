@@ -49,6 +49,8 @@ import {
   Maximize2,
   ShieldCheck,
   Trees,
+  Hand,
+  Lock,
 } from 'lucide-react';
 import {Button} from './ui/button';
 import {useToast} from '@/hooks/use-toast';
@@ -176,7 +178,13 @@ type MapComponentProps = {
 
 const KUTAI_KARTANEGARA_CENTER = {lat: -0.444, lng: 116.992};
 
-function CustomRightMapControls() {
+function CustomRightMapControls({
+  isPanLocked,
+  onTogglePan,
+}: {
+  isPanLocked: boolean;
+  onTogglePan: () => void;
+}) {
   const map = useMap();
   const { toast } = useToast();
   const [mapTypeId, setMapTypeId] = useCookieState<'roadmap' | 'hybrid'>('app_map_type_id', 'roadmap');
@@ -248,6 +256,15 @@ function CustomRightMapControls() {
       <Button
         variant="outline"
         size="icon"
+        className={cn("w-9 h-9 sm:w-10 sm:h-10 bg-background/90 backdrop-blur border-border/50", isPanLocked ? "text-red-500 bg-red-500/10" : "text-foreground")}
+        onClick={onTogglePan}
+        title={isPanLocked ? 'Buka Kunci Geser Peta' : 'Kunci Geser Peta'}
+      >
+        {isPanLocked ? <Lock className="w-4 h-4 sm:w-5 sm:h-5" /> : <Hand className="w-4 h-4 sm:w-5 sm:h-5" />}
+      </Button>
+      <Button
+        variant="outline"
+        size="icon"
         onClick={handleGoToLocation}
         className="h-9 w-9 rounded-md bg-background/80 hover:bg-background backdrop-blur-md border-border/60 shadow-md text-foreground"
         title="Lokasi Saya saat Ini"
@@ -301,6 +318,8 @@ function MapLegend({
   highConfidenceCount = 0,
   mediumConfidenceCount = 0,
   lowConfidenceCount = 0,
+  activeConfidences,
+  onToggleConfidence,
 }: { 
   showProtectedArea?: boolean; 
   showRealtime?: boolean; 
@@ -308,6 +327,8 @@ function MapLegend({
   highConfidenceCount?: number;
   mediumConfidenceCount?: number;
   lowConfidenceCount?: number;
+  activeConfidences: string[];
+  onToggleConfidence: (level: string) => void;
 }) {
   const [isCollapsed, setIsCollapsed] = useCookieState<boolean>('app_map_legend_minimized', false);
 
@@ -348,27 +369,36 @@ function MapLegend({
             Titik Konsolidasi Real-time ({realtimeCount} titik)
           </p>
           <div className="space-y-1.5">
-            <div className="flex items-start gap-1.5">
+            <div 
+              className={cn("flex items-start gap-1.5 cursor-pointer hover:bg-muted/50 p-1 -ml-1 rounded transition-colors", !activeConfidences.includes('high') && "opacity-50 grayscale")}
+              onClick={() => onToggleConfidence('high')}
+            >
               <div className="w-5 h-5 rounded-full bg-red-50 border-red-300 border shadow-md flex items-center justify-center flex-shrink-0 mt-0.5">
                 <Flame className="w-3 h-3 text-red-500 animate-pulse" />
               </div>
-              <p className="text-[9px] sm:text-[10px] leading-tight text-muted-foreground">
+              <p className="text-[9px] sm:text-[10px] leading-tight text-muted-foreground select-none">
                 <strong className="text-foreground">High / Verified Hotspot:</strong> {highConfidenceCount} titik. Sensor Landsat [30m] / Konfirmasi Multi-Sensor.
               </p>
             </div>
-            <div className="flex items-start gap-1.5">
+            <div 
+              className={cn("flex items-start gap-1.5 cursor-pointer hover:bg-muted/50 p-1 -ml-1 rounded transition-colors", !activeConfidences.includes('medium') && "opacity-50 grayscale")}
+              onClick={() => onToggleConfidence('medium')}
+            >
               <div className="w-5 h-5 rounded-full bg-orange-50 border-orange-300 border shadow-sm flex items-center justify-center flex-shrink-0 mt-0.5">
                 <Flame className="w-3 h-3 text-orange-500" />
               </div>
-              <p className="text-[9px] sm:text-[10px] leading-tight text-muted-foreground">
+              <p className="text-[9px] sm:text-[10px] leading-tight text-muted-foreground select-none">
                 <strong className="text-foreground">Moderate Confidence:</strong> {mediumConfidenceCount} titik. Sensor VIIRS (S-NPP, NOAA-20 & NOAA-21) [375m].
               </p>
             </div>
-            <div className="flex items-start gap-1.5">
+            <div 
+              className={cn("flex items-start gap-1.5 cursor-pointer hover:bg-muted/50 p-1 -ml-1 rounded transition-colors", !activeConfidences.includes('low') && "opacity-50 grayscale")}
+              onClick={() => onToggleConfidence('low')}
+            >
               <div className="w-5 h-5 rounded-full bg-emerald-50 border-emerald-300 border shadow-sm flex items-center justify-center flex-shrink-0 mt-0.5">
                 <Flame className="w-3 h-3 text-emerald-500" />
               </div>
-              <p className="text-[9px] sm:text-[10px] leading-tight text-muted-foreground">
+              <p className="text-[9px] sm:text-[10px] leading-tight text-muted-foreground select-none">
                 <strong className="text-foreground">Low / Unverified:</strong> {lowConfidenceCount} titik. Sensor MODIS (Aqua & Terra) [1km].
               </p>
             </div>
@@ -955,6 +985,17 @@ export function MapComponent({
     return subType.includes('confidence') || name.includes('titik panas') || name.includes('hotspot') || name.includes('wfs');
   }, []);
 
+  const [isPanLocked, setIsPanLocked] = useState(false);
+  const [activeConfidences, setActiveConfidences] = useState<string[]>(['high', 'medium', 'low']);
+
+  const toggleConfidence = (level: string) => {
+    setActiveConfidences(prev => 
+      prev.includes(level) 
+        ? prev.filter(l => l !== level)
+        : [...prev, level]
+    );
+  };
+
   const validMarkers = useMemo(
     () => markers.filter((m: MarkerData) => m.lat != null && m.lng != null),
     [markers]
@@ -1064,8 +1105,18 @@ export function MapComponent({
 
   const hotspotMarkers = useMemo(() => {
     if (!showRealtime) return [];
-    return validMarkers.filter(m => isHotspotMarker(m) && isMarkerVisible(m));
-  }, [validMarkers, showRealtime, isHotspotMarker, isMarkerVisible]);
+    return validMarkers.filter(m => {
+      if (!isHotspotMarker(m) || !isMarkerVisible(m)) return false;
+      const score = m.system_confidence_score || 0;
+      
+      // Filter by confidence score
+      if (score >= 80 && !activeConfidences.includes('high')) return false;
+      if (score >= 50 && score < 80 && !activeConfidences.includes('medium')) return false;
+      if (score < 50 && !activeConfidences.includes('low')) return false;
+      
+      return true;
+    });
+  }, [validMarkers, showRealtime, isHotspotMarker, isMarkerVisible, activeConfidences]);
 
   const regularMarkers = useMemo(() => {
     return validMarkers.filter(m => !isHotspotMarker(m));
@@ -1100,7 +1151,7 @@ export function MapComponent({
         <Map
           defaultCenter={KUTAI_KARTANEGARA_CENTER}
           defaultZoom={8}
-          gestureHandling={'greedy'}
+          gestureHandling={isPanLocked ? 'none' : 'greedy'}
           disableDefaultUI={true}
           mapId={'9fb983ff186ad4fab6235a86'}
           mapTypeControl={false}
@@ -1258,15 +1309,17 @@ export function MapComponent({
               </div>
             </InfoWindow>
           )}
-          <CustomRightMapControls />
+          <CustomRightMapControls isPanLocked={isPanLocked} onTogglePan={() => setIsPanLocked(!isPanLocked)} />
         </Map>
         <MapLegend 
           showProtectedArea={showProtectedArea} 
           showRealtime={showRealtime} 
-          realtimeCount={hotspotsData.length} 
-          highConfidenceCount={highConfidenceData.length} 
+          realtimeCount={hotspotMarkers.length}
+          highConfidenceCount={highConfidenceData.length}
           mediumConfidenceCount={mediumConfidenceData.length}
           lowConfidenceCount={lowConfidenceData.length}
+          activeConfidences={activeConfidences}
+          onToggleConfidence={toggleConfidence}
         />
         {!showProtectedArea && !showRealtime && !hideLegend && (
           <SectorLegend markers={regularMarkers} />
@@ -1274,5 +1327,5 @@ export function MapComponent({
       </APIProvider>
     </Card>
   );
-}
 
+}
