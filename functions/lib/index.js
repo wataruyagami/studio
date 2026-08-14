@@ -36,7 +36,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.processSpatialHotspots = void 0;
+exports.cleanupNasaHotspots = exports.processSpatialHotspots = void 0;
 const functions = __importStar(require("firebase-functions/v2"));
 const admin = __importStar(require("firebase-admin"));
 const axios_1 = __importDefault(require("axios"));
@@ -94,6 +94,92 @@ async function reverseGeocode(lat, lng) {
         console.error('Geocoding error:', e);
     }
     return `Lat: ${lat.toFixed(4)}, Lng: ${lng.toFixed(4)}`;
+}
+// ----------------------------------------------------------------------
+// WIUP GeoJSON Loading & Spatial Intersection Helper (Point-in-Polygon)
+// ----------------------------------------------------------------------
+const WIUP_STORAGE_URL = 'https://firebasestorage.googleapis.com/v0/b/studio-7050084680-2c4aa.firebasestorage.app/o/WIUP_Indonesia.geojson?alt=media';
+let cachedWiupFeatures = null;
+async function loadWiupFeatures() {
+    var _a;
+    if (cachedWiupFeatures)
+        return cachedWiupFeatures;
+    try {
+        console.log('Mengunduh & memuat WIUP GeoJSON untuk analisis irisan IUP...');
+        const res = await axios_1.default.get(WIUP_STORAGE_URL, { timeout: 30000 });
+        const geojson = res.data;
+        const features = (geojson === null || geojson === void 0 ? void 0 : geojson.features) || [];
+        cachedWiupFeatures = [];
+        for (const f of features) {
+            let minLng = Infinity, minLat = Infinity, maxLng = -Infinity, maxLat = -Infinity;
+            const processCoords = (coords) => {
+                if (!coords || !Array.isArray(coords))
+                    return;
+                if (typeof coords[0] === 'number' && typeof coords[1] === 'number') {
+                    const lng = coords[0], lat = coords[1];
+                    if (lng < minLng)
+                        minLng = lng;
+                    if (lng > maxLng)
+                        maxLng = lng;
+                    if (lat < minLat)
+                        minLat = lat;
+                    if (lat > maxLat)
+                        maxLat = lat;
+                }
+                else {
+                    for (const c of coords)
+                        processCoords(c);
+                }
+            };
+            if ((_a = f === null || f === void 0 ? void 0 : f.geometry) === null || _a === void 0 ? void 0 : _a.coordinates)
+                processCoords(f.geometry.coordinates);
+            const props = (f === null || f === void 0 ? void 0 : f.properties) || {};
+            const name = props.NAMA_PERUSAHAAN || props.nama_perusahaan || props.KOMODITAS || props.nama_iup || props.NAMA_IUP || 'Kawasan IUP';
+            const komoditas = props.KOMODITAS || props.komoditas || '-';
+            const tahapan = props.TAHAPAN || props.tahapan || '-';
+            cachedWiupFeatures.push({
+                feature: f,
+                bbox: { minLng, minLat, maxLng, maxLat },
+                name,
+                komoditas,
+                tahapan
+            });
+        }
+        console.log(`Berhasil memuat ${cachedWiupFeatures.length} fitur WIUP.`);
+    }
+    catch (err) {
+        console.error('Gagal memuat WIUP GeoJSON:', err.message);
+        cachedWiupFeatures = [];
+    }
+    return cachedWiupFeatures;
+}
+function checkIupIntersection(lat, lng, wiupList) {
+    if (!wiupList || wiupList.length === 0)
+        return { insideIup: false };
+    const pt = turf.point([lng, lat]);
+    for (const item of wiupList) {
+        const b = item.bbox;
+        // Bounding Box Pre-filter
+        if (lng < b.minLng || lng > b.maxLng || lat < b.minLat || lat > b.maxLat) {
+            continue;
+        }
+        try {
+            // Precise Point-in-Polygon Check
+            const isInside = turf.booleanPointInPolygon(pt, item.feature);
+            if (isInside) {
+                return {
+                    insideIup: true,
+                    iupName: item.name,
+                    iupKomoditas: item.komoditas,
+                    iupTahapan: item.tahapan,
+                };
+            }
+        }
+        catch (e) {
+            // Ignore geometry parsing error for malformed features
+        }
+    }
+    return { insideIup: false };
 }
 // ----------------------------------------------------------------------
 // Himawari KMZ Parsing Helper
@@ -157,44 +243,63 @@ function parseKmzPlacemarks(kmlText) {
     return placemarks;
 }
 // ----------------------------------------------------------------------
-// Turf.js Clustering & Cross-Satellite Overlap Validation
+// 3-Stage Self-Validated Spatial Engine (Tahap A, Tahap B, Tahap C)
 // ----------------------------------------------------------------------
-function normalizeConfidence(conf) {
-    if (conf == null)
-        return 50; // default medium
-    const confStr = String(conf).trim().toLowerCase();
-    const num = Number(confStr);
-    if (!isNaN(num)) {
-        return num; // 0-100%
+function isWithinTimeWindow(p1, p2, maxHours = 3.0) {
+    if (!p1.acq_date || !p2.acq_date)
+        return true;
+    try {
+        const parseDate = (dStr, tStr) => {
+            if (!dStr)
+                return 0;
+            const cleanD = dStr.trim().replace(/\//g, '-');
+            let t = (tStr || '00:00').trim();
+            if (/^\d{4}$/.test(t)) {
+                t = `${t.substring(0, 2)}:${t.substring(2, 4)}`;
+            }
+            const timestamp = Date.parse(`${cleanD}T${t}:00Z`);
+            return isNaN(timestamp) ? 0 : timestamp;
+        };
+        const t1 = parseDate(p1.acq_date, p1.acq_time);
+        const t2 = parseDate(p2.acq_date, p2.acq_time);
+        if (t1 === 0 || t2 === 0)
+            return true;
+        const diffHours = Math.abs(t1 - t2) / (1000 * 60 * 60);
+        return diffHours <= maxHours;
     }
-    if (confStr.includes('h') || confStr === 'high')
-        return 90;
-    if (confStr.includes('l') || confStr === 'low')
-        return 20;
-    return 50; // medium/nominal
+    catch (e) {
+        return true;
+    }
 }
 function spatialClusterAndValidate(rawItems, radiusKm = 1.0) {
+    // ------------------------------------------------------------------
+    // Tahap B.1: Filter Ambang Batas Minimum (Brightness < 310 K diabaikan)
+    // ------------------------------------------------------------------
+    const validRawItems = rawItems.filter(item => {
+        if (item.brightness != null && !isNaN(item.brightness)) {
+            // Ignore hotspots with Brightness < 310 Kelvin (warm ground / asphalt noise)
+            return item.brightness >= 310.0;
+        }
+        return true;
+    });
     const clusters = [];
-    for (const item of rawItems) {
+    // ------------------------------------------------------------------
+    // Tahap A: Pengelompokan Spasial & Temporal (Radius <= 1km & Time Window <= 3 Jam)
+    // ------------------------------------------------------------------
+    for (const item of validRawItems) {
         let matchedCluster = null;
-        // Turf.js spatial match
         for (const c of clusters) {
             const dist = turf.distance(turf.point([c.longitude, c.latitude]), turf.point([item.longitude, item.latitude]), { units: 'kilometers' });
-            if (dist <= radiusKm) {
+            const timeMatch = isWithinTimeWindow(c.mergedPoints[0], item, 3.0);
+            if (dist <= radiusKm && timeMatch) {
                 matchedCluster = c;
                 break;
             }
         }
-        const itemConfScore = normalizeConfidence(item.confidence);
         if (matchedCluster) {
             matchedCluster.mergedPoints.push(item);
             if (item.satellite)
                 matchedCluster.sources.add(item.satellite);
-            // Update highest base confidence
-            if (itemConfScore > matchedCluster.baseConfidenceScore) {
-                matchedCluster.baseConfidenceScore = itemConfScore;
-            }
-            // Keep richer location data
             if (item.location && !item.location.startsWith('Lat:') && matchedCluster.location.startsWith('Lat:')) {
                 matchedCluster.location = item.location;
             }
@@ -202,7 +307,6 @@ function spatialClusterAndValidate(rawItems, radiusKm = 1.0) {
                 matchedCluster.desa = item.desa;
             if (item.kecamatan && !matchedCluster.kecamatan)
                 matchedCluster.kecamatan = item.kecamatan;
-            // Retain max FRP and brightness
             if (item.frp != null && (matchedCluster.frp == null || item.frp > matchedCluster.frp)) {
                 matchedCluster.frp = item.frp;
             }
@@ -218,8 +322,6 @@ function spatialClusterAndValidate(rawItems, radiusKm = 1.0) {
                 id: item.id,
                 latitude: item.latitude,
                 longitude: item.longitude,
-                baseConfidenceScore: itemConfScore,
-                finalConfidenceScore: itemConfScore,
                 sources: initialSources,
                 location: item.location || `Lat: ${item.latitude.toFixed(4)}, Lng: ${item.longitude.toFixed(4)}`,
                 desa: item.desa,
@@ -237,39 +339,120 @@ function spatialClusterAndValidate(rawItems, radiusKm = 1.0) {
             });
         }
     }
-    // Confidence Calculation: Increase by +20% for each additional distinct satellite source that overlaps. Max 100%.
+    // ------------------------------------------------------------------
+    // Tahap B.2, B.3 & Tahap C: Validasi Radiance & Kalkulasi Scoring Validitas Mandiri
+    // Score = Base Weight (Sensor) + Multi-Satellite Bonus + Radiance Bonus
+    // ------------------------------------------------------------------
     return clusters.map(c => {
-        var _a, _b;
-        const uniqueSourcesCount = c.sources.size;
-        let score = c.baseConfidenceScore;
-        if (uniqueSourcesCount > 1) {
-            score += (uniqueSourcesCount - 1) * 20;
-        }
-        c.finalConfidenceScore = Math.min(100, Math.max(0, score)); // clamp 0-100
+        var _a;
         const sourcesArr = Array.from(c.sources);
-        const sourceStr = sourcesArr.length > 0 ? sourcesArr.join(', ') : 'NASA Satellite';
-        const isMulti = c.mergedPoints.length > 1;
-        let confLabel = 'Medium';
-        if (c.finalConfidenceScore >= 80)
-            confLabel = 'High';
-        else if (c.finalConfidenceScore < 40)
-            confLabel = 'Low';
+        const uniqueSourcesCount = sourcesArr.length;
+        // 1. Calculate Weighted Centroid & Max Distance
+        let sumLatWeight = 0;
+        let sumLngWeight = 0;
+        let sumWeight = 0;
+        let maxFrp = 0;
+        let maxBrightness = 0;
+        let bestRes = 2000;
+        const firstDetected = c.mergedPoints[0].acq_date + 'T' + (c.mergedPoints[0].acq_time || '00:00') + 'Z';
+        const sourceDetections = c.mergedPoints.map(p => {
+            let res = 2000;
+            let resStr = "2000m";
+            const satLower = (p.satellite || '').toLowerCase();
+            if (satLower.includes('viirs')) {
+                res = 375;
+                resStr = "375m";
+            }
+            else if (satLower.includes('modis')) {
+                res = 1000;
+                resStr = "1000m";
+            }
+            if (res < bestRes)
+                bestRes = res;
+            const w = (p.frp && p.frp > 0) ? p.frp : ((p.brightness && p.brightness > 0) ? p.brightness : 1);
+            sumLatWeight += p.latitude * w;
+            sumLngWeight += p.longitude * w;
+            sumWeight += w;
+            if (p.frp && p.frp > maxFrp)
+                maxFrp = p.frp;
+            if (p.brightness && p.brightness > maxBrightness)
+                maxBrightness = p.brightness;
+            return {
+                satellite: p.satellite || 'UNKNOWN',
+                resolution: resStr,
+                raw_lat: p.latitude,
+                raw_lng: p.longitude,
+                brightness: p.brightness || 0,
+                frp: p.frp || 0,
+                confidence: p.confidence || 'nominal',
+                acq_time: `${p.acq_date} ${p.acq_time} UTC`
+            };
+        });
+        const centroidLat = sumWeight > 0 ? sumLatWeight / sumWeight : c.latitude;
+        const centroidLng = sumWeight > 0 ? sumLngWeight / sumWeight : c.longitude;
+        // Calculate dynamic radius (D_max + Res_best / 2)
+        let maxDist = 0;
+        const centerPt = turf.point([centroidLng, centroidLat]);
+        for (const p of c.mergedPoints) {
+            const dist = turf.distance(centerPt, turf.point([p.longitude, p.latitude]), { units: 'kilometers' }) * 1000;
+            if (dist > maxDist)
+                maxDist = dist;
+        }
+        const R_min = 250;
+        const R_final = Math.max(R_min, maxDist + (bestRes / 2));
+        // 2. Calculate Unified Confidence Score
+        let S_max_base = 20; // Himawari
+        if (bestRes === 375)
+            S_max_base = 40;
+        else if (bestRes === 1000)
+            S_max_base = 30;
+        let C_native = 0.75; // nominal
+        const confidences = c.mergedPoints.map(p => String(p.confidence || '').toLowerCase());
+        if (confidences.some(x => x === 'h' || x === 'high' || x === 'tinggi'))
+            C_native = 1.0;
+        else if (confidences.some(x => x === 'l' || x === 'low' || x === 'rendah'))
+            C_native = 0.4;
+        let B_overlap = 0;
+        if (uniqueSourcesCount >= 3)
+            B_overlap = 40;
+        else if (uniqueSourcesCount === 2)
+            B_overlap = 25;
+        let B_radiance = 0;
+        if (maxBrightness >= 340)
+            B_radiance = 20;
+        else if (maxBrightness >= 320)
+            B_radiance = 10;
+        let B_persistence = 0;
+        if (uniqueSourcesCount > 1 && sourcesArr.some(s => s.toLowerCase().includes('himawari')))
+            B_persistence = 10;
+        const P_env = 0; // Environment penalty
+        let confidenceScore = Math.min(100, Math.floor((S_max_base * C_native) + B_overlap + B_radiance + B_persistence - P_env));
+        if (confidenceScore < 0)
+            confidenceScore = 0;
+        let statusLabel = 'Unverified / Low Confidence';
+        if (confidenceScore >= 80)
+            statusLabel = 'HIGH / VERIFIED HOTSPOT';
+        else if (confidenceScore >= 50)
+            statusLabel = 'MODERATE CONFIDENCE';
         return {
             id: c.id,
-            name: isMulti ? `Titik Panas (${c.mergedPoints.length} Deteksi)` : `Titik Panas (${sourceStr})`,
-            subType: `Confidence: ${c.finalConfidenceScore}% (${confLabel})`,
-            latitude: c.latitude,
-            longitude: c.longitude,
-            brightness: (_a = c.brightness) !== null && _a !== void 0 ? _a : null,
-            confidence: confLabel,
-            confidenceScore: c.finalConfidenceScore,
-            acq_date: c.acq_date || new Date().toISOString().slice(0, 10),
-            acq_time: c.acq_time || '',
-            satellite: sourceStr,
-            instrument: c.instrument || 'VIIRS/MODIS',
-            frp: (_b = c.frp) !== null && _b !== void 0 ? _b : null,
-            daynight: c.daynight || 'D',
-            mergedCount: c.mergedPoints.length,
+            cluster_id: `cluster_kaltim_${(_a = c.acq_date) === null || _a === void 0 ? void 0 : _a.replace(/-/g, '')}_${centroidLng.toFixed(3)}_${centroidLat.toFixed(3)}`,
+            centroid: {
+                latitude: centroidLat,
+                longitude: centroidLng,
+                radius_meters: R_final
+            },
+            analysis: {
+                system_confidence_score: confidenceScore,
+                status: statusLabel,
+                total_satellites_detected: uniqueSourcesCount,
+                max_brightness_kelvin: maxBrightness,
+                total_frp_mw: maxFrp,
+                first_detected_at: firstDetected,
+                last_updated_at: new Date().toISOString()
+            },
+            source_detections: sourceDetections,
+            // Include legacy fields to ease frontend mapping
             location: c.location,
             desa: c.desa || '-',
             kecamatan: c.kecamatan || '-',
@@ -278,7 +461,6 @@ function spatialClusterAndValidate(rawItems, radiusKm = 1.0) {
             isHotspot: true,
             category: 'Hotspot',
             createdAt: admin.firestore.FieldValue.serverTimestamp(),
-            // We store expiration date to easily query and delete old records
             expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000)
         };
     });
@@ -290,13 +472,14 @@ exports.processSpatialHotspots = functions.scheduler.onSchedule({ schedule: 'eve
     try {
         console.log('Mulai Spatial Engine: Menarik data satelit, clustering, & validasi...');
         let allRecords = [];
-        // 1. Fetch NASA FIRMS
-        for (const source of SATELLITE_SOURCES) {
+        // 1. Parallel Fetching for all NASA FIRMS sources & Himawari KMZ concurrently
+        const nasaTasks = SATELLITE_SOURCES.map(async (source) => {
             try {
                 console.log(`Mengambil data NASA dari ${source}...`);
                 const endpoint = `https://firms.modaps.eosdis.nasa.gov/api/area/csv/${NASA_FIRMS_API_KEY}/${source}/${BBOX_STRING}/${DAYS}`;
-                const response = await axios_1.default.get(endpoint);
+                const response = await axios_1.default.get(endpoint, { timeout: 20000 });
                 const csvData = response.data;
+                const items = [];
                 if (csvData) {
                     const records = (0, sync_1.parse)(csvData, {
                         columns: true,
@@ -310,8 +493,7 @@ exports.processSpatialHotspots = functions.scheduler.onSchedule({ schedule: 'eve
                         if (lng < BOUNDS.minLng || lng > BOUNDS.maxLng || lat < BOUNDS.minLat || lat > BOUNDS.maxLat)
                             continue;
                         const brightnessVal = record.brightness || record.bright_ti4 || record.bright_t31;
-                        // Brightness filter: Ignore extremely low confidence/radiance if needed
-                        allRecords.push({
+                        items.push({
                             id: `${lat}_${lng}_${record.acq_date}_${record.acq_time}`.replace(/[\.\-]/g, '_'),
                             latitude: lat,
                             longitude: lng,
@@ -326,47 +508,93 @@ exports.processSpatialHotspots = functions.scheduler.onSchedule({ schedule: 'eve
                         });
                     }
                 }
+                return items;
             }
             catch (err) {
                 console.error(`Gagal mengambil data NASA ${source}:`, err.message);
+                return [];
             }
-        }
-        // 2. Fetch Himawari / KMZ
-        try {
-            console.log('Mengambil data Himawari KMZ...');
-            const kmzRes = await axios_1.default.get(DEFAULT_KMZ_URL, { responseType: 'arraybuffer' });
-            const zip = new adm_zip_1.default(Buffer.from(kmzRes.data));
-            const zipEntries = zip.getEntries();
-            let kmlText = '';
-            for (const entry of zipEntries) {
-                if (entry.entryName.endsWith('.kml')) {
-                    kmlText = zip.readAsText(entry);
-                    break;
+        });
+        const himawariTask = (async () => {
+            try {
+                console.log('Mengambil data Himawari KMZ...');
+                const kmzRes = await axios_1.default.get(DEFAULT_KMZ_URL, { responseType: 'arraybuffer', timeout: 20000 });
+                const zip = new adm_zip_1.default(Buffer.from(kmzRes.data));
+                const zipEntries = zip.getEntries();
+                let kmlText = '';
+                for (const entry of zipEntries) {
+                    if (entry.entryName.endsWith('.kml')) {
+                        kmlText = zip.readAsText(entry);
+                        break;
+                    }
+                }
+                if (kmlText) {
+                    return parseKmzPlacemarks(kmlText);
                 }
             }
-            if (kmlText) {
-                const kmzPoints = parseKmzPlacemarks(kmlText);
-                allRecords = allRecords.concat(kmzPoints);
+            catch (err) {
+                console.error('Gagal mengambil data KMZ Himawari:', err.message);
             }
-        }
-        catch (err) {
-            console.error('Gagal mengambil data KMZ Himawari:', err.message);
-        }
+            return [];
+        })();
+        // Execute all satellite fetch tasks in parallel (concurrent execution)
+        const fetchResults = await Promise.allSettled([...nasaTasks, himawariTask]);
+        fetchResults.forEach(res => {
+            if (res.status === 'fulfilled' && Array.isArray(res.value)) {
+                allRecords = allRecords.concat(res.value);
+            }
+        });
         console.log(`Total titik panas mentah ditarik: ${allRecords.length}`);
         if (allRecords.length === 0) {
             console.log('Tidak ada data hotspot untuk diproses.');
             return;
         }
+        // 2. Simpan raw data ke hotspots_nasa (Staging)
+        console.log(`Menyimpan ${allRecords.length} data mentah ke hotspots_nasa...`);
+        let rawBatch = db.batch();
+        let rawOpCount = 0;
+        const rawCollectionRef = db.collection('hotspots_nasa');
+        for (const item of allRecords) {
+            const docRef = rawCollectionRef.doc(item.id);
+            rawBatch.set(docRef, Object.assign(Object.assign({}, item), { ingestedAt: admin.firestore.FieldValue.serverTimestamp() }));
+            rawOpCount++;
+            if (rawOpCount >= 400) {
+                await rawBatch.commit();
+                rawBatch = db.batch();
+                rawOpCount = 0;
+            }
+        }
+        if (rawOpCount > 0) {
+            await rawBatch.commit();
+        }
         // 3. Spatial Clustering & Validation (Turf.js)
-        // Using 1.0 km radius (adjustable)
         const clusteredHotspots = spatialClusterAndValidate(allRecords, 1.0);
         console.log(`Setelah spatial clustering & overlap validation: ${clusteredHotspots.length} titik hotspot.`);
+        // 3.1. Irisan Spasial dengan Kawasan IUP (Point-in-Polygon Check)
+        const wiupList = await loadWiupFeatures();
+        let iupHotspotCount = 0;
+        for (const hotspot of clusteredHotspots) {
+            const iupResult = checkIupIntersection(hotspot.centroid.latitude, hotspot.centroid.longitude, wiupList);
+            if (iupResult.insideIup) {
+                hotspot.insideIup = true;
+                hotspot.iupName = iupResult.iupName;
+                hotspot.iupKomoditas = iupResult.iupKomoditas;
+                hotspot.iupTahapan = iupResult.iupTahapan;
+                hotspot.name = `🔥 PERINGATAN IUP: ${iupResult.iupName}`;
+                hotspot.subType = `PERINGATAN: TERDETEKSI DI KAWASAN IUP (${iupResult.iupName}) - ${hotspot.analysis.status}`;
+                iupHotspotCount++;
+            }
+            else {
+                hotspot.insideIup = false;
+            }
+        }
+        console.log(`Terdeteksi ${iupHotspotCount} titik hotspot berada di dalam Kawasan IUP.`);
         // 4. Batch Write to Firestore (validated_hotspots)
         const collectionRef = db.collection('validated_hotspots');
         // 4.1. Clean up old records (older than 48h)
         const oldDocsSnapshot = await collectionRef.where('expiresAt', '<=', new Date()).get();
         if (!oldDocsSnapshot.empty) {
-            console.log(`Menghapus ${oldDocsSnapshot.size} dokumen kadaluarsa (> 48 jam)...`);
+            console.log(`Menghapus ${oldDocsSnapshot.size} dokumen kadaluarsa (> 48 jam) pada validated_hotspots...`);
             const deleteBatch = db.batch();
             oldDocsSnapshot.docs.forEach(doc => {
                 deleteBatch.delete(doc.ref);
@@ -383,7 +611,7 @@ exports.processSpatialHotspots = functions.scheduler.onSchedule({ schedule: 'eve
             await Promise.all(chunk.map(async (hotspot) => {
                 // Check if we need reverse geocoding
                 if (!hotspot.location || hotspot.location.startsWith('Lat:')) {
-                    hotspot.location = await reverseGeocode(hotspot.latitude, hotspot.longitude);
+                    hotspot.location = await reverseGeocode(hotspot.centroid.latitude, hotspot.centroid.longitude);
                 }
                 const docRef = collectionRef.doc(hotspot.id);
                 batch.set(docRef, hotspot, { merge: true });
@@ -404,6 +632,53 @@ exports.processSpatialHotspots = functions.scheduler.onSchedule({ schedule: 'eve
     }
     catch (error) {
         console.error('Fatal error dalam Spatial Engine:', error);
+    }
+});
+// ----------------------------------------------------------------------
+// Scheduled Task: Cleanup Raw Hotspots from hotspots_nasa Collection
+// ----------------------------------------------------------------------
+exports.cleanupNasaHotspots = functions.scheduler.onSchedule({
+    schedule: '0 0 * * *',
+    timeZone: 'Asia/Makassar',
+    timeoutSeconds: 300,
+    memory: '256MiB'
+}, async (event) => {
+    console.log('Memulai proses pembersihan koleksi hotspots_nasa (Data berumur > 24 jam)...');
+    try {
+        const rawCollectionRef = db.collection('hotspots_nasa');
+        // Calculate timestamp for 24 hours ago
+        const twentyFourHoursAgo = new Date();
+        twentyFourHoursAgo.setHours(twentyFourHoursAgo.getHours() - 24);
+        const oldDocsSnapshot = await rawCollectionRef
+            .where('ingestedAt', '<=', twentyFourHoursAgo)
+            .get();
+        if (oldDocsSnapshot.empty) {
+            console.log('Tidak ada data kedaluwarsa yang perlu dihapus dari hotspots_nasa.');
+            return;
+        }
+        console.log(`Menemukan ${oldDocsSnapshot.size} dokumen untuk dihapus...`);
+        let batch = db.batch();
+        let operationCounter = 0;
+        let batchCount = 0;
+        for (const doc of oldDocsSnapshot.docs) {
+            batch.delete(doc.ref);
+            operationCounter++;
+            if (operationCounter >= 400) {
+                await batch.commit();
+                batchCount++;
+                console.log(`Batch hapus ke-${batchCount} (400 dokumen) selesai.`);
+                batch = db.batch();
+                operationCounter = 0;
+            }
+        }
+        if (operationCounter > 0) {
+            await batch.commit();
+            console.log(`Final batch hapus selesai (${operationCounter} dokumen).`);
+        }
+        console.log(`Proses pembersihan selesai. Total dokumen terhapus: ${oldDocsSnapshot.size}`);
+    }
+    catch (error) {
+        console.error('Terjadi kesalahan saat melakukan pembersihan hotspots_nasa:', error);
     }
 });
 //# sourceMappingURL=index.js.map

@@ -72,6 +72,7 @@ export async function GET(request: Request) {
                 const confStr = String(confRaw).toLowerCase();
                 const confNum = Number(confStr);
                 if (!isNaN(confNum)) {
+                  if (confNum < 35) continue;
                   confLevel = confNum >= 80 ? 'High' : confNum >= 40 ? 'Medium' : 'Low';
                 } else if (confStr === 'h' || confStr === 'high') {
                   confLevel = 'High';

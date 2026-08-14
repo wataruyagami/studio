@@ -22,9 +22,7 @@ import {
   useMapsLibrary,
   ControlPosition,
 } from '@vis.gl/react-google-maps';
-import Supercluster, { PointFeature } from 'supercluster';
 type BBox = [number, number, number, number];
-import KDBush from 'kdbush';
 import { Card, CardContent } from './ui/card';
 import {
   MapIcon,
@@ -57,32 +55,19 @@ import {useToast} from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { ProtectedAreaLayer } from './protected-area-layer';
 import { WiupLayer } from './wiup-layer';
-import { OfflineKalimantanLayer } from './offline-kalimantan-layer';
 
 type MarkerData = {
   id: string;
-  lat?: number;
-  lng?: number;
-  name: string;
-  subType: string;
+  lat: number | null;
+  lng: number | null;
+  name?: string;
+  subType?: string;
   location?: string;
-  desa?: string;
-  kecamatan?: string;
-  kabupaten?: string;
-  provinsi?: string;
-  brightness?: number | null;
-  confidence?: string;
-  acq_date?: string;
-  acq_time?: string;
-  satellite?: string;
-  instrument?: string;
-  frp?: number | null;
-  daynight?: string;
-  system_confidence_score?: number;
-  validation_status?: string;
-  detected_by_satellites?: any[];
-  first_detected?: string;
-  last_detected?: string;
+  isHotspot?: boolean;
+  isWfs?: boolean;
+  centroid?: { latitude: number; longitude: number; radius_meters: number };
+  source_detections?: any[];
+  [key: string]: any;
 };
 
 const formatToWITA = (dateStr?: string, timeStr?: string) => {
@@ -403,6 +388,44 @@ function MapControl({
   return null;
 }
 
+const HotspotCircles = ({ markers }: { markers: MarkerData[] }) => {
+  const map = useMap();
+  const [circles, setCircles] = useState<google.maps.Circle[]>([]);
+
+  useEffect(() => {
+    if (!map) return;
+
+    circles.forEach(c => c.setMap(null));
+    const newCircles: google.maps.Circle[] = [];
+
+    markers.forEach(marker => {
+      const radius = (marker as any).centroid?.radius_meters;
+      if (radius && marker.lat && marker.lng) {
+        const score = (marker as any).system_confidence_score || 0;
+        const circle = new google.maps.Circle({
+          strokeColor: score >= 80 ? "#DC2626" : "#EA580C",
+          strokeOpacity: 0.8,
+          strokeWeight: 1.5,
+          fillColor: score >= 80 ? "#EF4444" : "#F97316",
+          fillOpacity: 0.25,
+          map,
+          center: { lat: marker.lat, lng: marker.lng },
+          radius: radius
+        });
+        newCircles.push(circle);
+      }
+    });
+
+    setCircles(newCircles);
+
+    return () => {
+      newCircles.forEach(c => c.setMap(null));
+    };
+  }, [map, markers]);
+
+  return null;
+};
+
 const ClusteredHotspotMarkers = ({ 
   markers, 
   selectedMarkerId, 
@@ -414,6 +437,7 @@ const ClusteredHotspotMarkers = ({
 }) => {
   return (
     <>
+      <HotspotCircles markers={markers} />
       {markers.map((marker) => {
         const markerId = marker.id;
         const subType = marker.subType || '';
@@ -443,122 +467,21 @@ const ClusteredRegularMarkers = ({
   selectedMarkerId?: string | null; 
   onMarkerClick?: (id: string) => void;
 }) => {
-  const map = useMap();
-  const [clusters, setClusters] = useState<PointFeature<SuperclusterProperties>[]>([]);
-  const superclusterRef = useRef<Supercluster<SuperclusterProperties> | null>(null);
-
-  // Initialize 2D K-d tree spatial index (Supercluster + KDBush)
-  const supercluster = useMemo(() => {
-    const sc = new Supercluster<SuperclusterProperties>({
-      radius: 60,
-      minPoints: 2,
-      maxZoom: 16,
-    });
-
-    const points: PointFeature<SuperclusterProperties>[] = markers
-      .filter(m => m.lat != null && m.lng != null)
-      .map(m => ({
-        type: 'Feature',
-        properties: {
-          cluster: false,
-          markerId: m.id,
-          subType: m.subType,
-          name: m.name,
-        },
-        geometry: {
-          type: 'Point',
-          coordinates: [m.lng!, m.lat!],
-        },
-      }));
-
-    sc.load(points);
-    superclusterRef.current = sc;
-    return sc;
-  }, [markers]);
-
-  // High-speed 2D spatial viewport query
-  const updateClusters = useCallback(() => {
-    if (!map || !supercluster) return;
-    const bounds = map.getBounds();
-    const zoom = Math.floor(map.getZoom() ?? 8);
-    if (!bounds) return;
-
-    const ne = bounds.getNorthEast();
-    const sw = bounds.getSouthWest();
-    const bbox: BBox = [sw.lng(), sw.lat(), ne.lng(), ne.lat()];
-
-    const queried = supercluster.getClusters(bbox, zoom) as PointFeature<SuperclusterProperties>[];
-    setClusters(queried);
-  }, [map, supercluster]);
-
-  useEffect(() => {
-    if (!map) return;
-    updateClusters();
-
-    const idleListener = map.addListener('idle', updateClusters);
-    const zoomListener = map.addListener('zoom_changed', updateClusters);
-
-    return () => {
-      google.maps.event.removeListener(idleListener);
-      google.maps.event.removeListener(zoomListener);
-    };
-  }, [map, updateClusters]);
-
-  const handleClusterClick = useCallback((clusterId: number, lat: number, lng: number) => {
-    if (!map || !superclusterRef.current) return;
-    const expansionZoom = Math.min(
-      superclusterRef.current.getClusterExpansionZoom(clusterId),
-      18
-    );
-    map.panTo({ lat, lng });
-    map.setZoom(expansionZoom);
-  }, [map]);
-
   return (
     <>
-      {clusters.map((cluster) => {
-        const [lng, lat] = cluster.geometry.coordinates;
-        const isCluster = cluster.properties.cluster === true;
-        const count = cluster.properties.point_count || 1;
-        const clusterId = cluster.id as number;
-
-        if (isCluster) {
-          const color = count > 50 ? 'rgba(37, 99, 235, 0.9)' : count > 20 ? 'rgba(59, 130, 246, 0.9)' : 'rgba(96, 165, 250, 0.9)';
-          const size = count > 50 ? '36px' : count > 20 ? '32px' : '28px';
-
-          return (
-            <AdvancedMarker
-              key={`regular-cluster-${clusterId}`}
-              position={{ lat, lng }}
-              clickable={true}
-              onClick={() => handleClusterClick(clusterId, lat, lng)}
-              zIndex={1000 + count}
-            >
-              <div
-                className="flex items-center justify-center rounded-full text-white font-bold text-xs shadow-md border-2 border-white transition-transform hover:scale-110 cursor-pointer"
-                style={{
-                  backgroundColor: color,
-                  width: size,
-                  height: size,
-                }}
-              >
-                {count}
-              </div>
-            </AdvancedMarker>
-          );
-        }
-
-        const markerId = cluster.properties.markerId!;
-        const subType = cluster.properties.subType || '';
+      {markers.map((marker) => {
+        if (marker.lat == null || marker.lng == null) return null;
+        const markerId = marker.id;
+        const subType = marker.subType || '';
 
         return (
           <AdvancedMarker
             key={markerId}
-            position={{ lat, lng }}
+            position={{ lat: marker.lat, lng: marker.lng }}
             clickable={true}
             onClick={() => onMarkerClick && onMarkerClick(markerId)}
           >
-            <CustomMarkerIcon subType={subType} isSelected={selectedMarkerId === markerId} isHotspot={cluster.properties.isHotspot} />
+            <CustomMarkerIcon subType={subType} isSelected={selectedMarkerId === markerId} isHotspot={marker.isHotspot} />
           </AdvancedMarker>
         );
       })}
@@ -1016,7 +939,6 @@ export function MapComponent({
         >
           <MapControl center={center} zoom={zoom} />
           
-          <OfflineKalimantanLayer visible={true} />
           <ProtectedAreaLayer visible={showProtectedArea} opacity={0.65} />
           <WiupLayer
             visible={showWiup}
@@ -1084,23 +1006,24 @@ export function MapComponent({
                 
                 <div className="mt-2 text-xs space-y-2 bg-slate-800/90 p-3 rounded-lg border border-slate-700 text-white max-h-[40vh] overflow-y-auto">
                   <p><strong className="text-white font-semibold">Koordinat:</strong> {selectedHotspot.lat?.toFixed(5) ?? '-'}, {selectedHotspot.lng?.toFixed(5) ?? '-'}</p>
-                  <p><strong className="text-white font-semibold">Prakiraan Radius Area:</strong> ± 1.1 km</p>
+                  <p><strong className="text-white font-semibold">Prakiraan Radius Area:</strong> ± {selectedHotspot.centroid?.radius_meters ? Math.round(selectedHotspot.centroid.radius_meters) : 1100} meter</p>
                   <p><strong className="text-white font-semibold">Lokasi:</strong> {geoLocationData.isLoading ? <span className="text-slate-300 italic">Memuat...</span> : (
                     <>Desa {geoLocationData.desa !== '-' ? geoLocationData.desa : (selectedHotspot.desa || '-')}, Kec. {geoLocationData.kecamatan !== '-' ? geoLocationData.kecamatan : (selectedHotspot.kecamatan || '-')}</>
                   )}</p>
                   <p><strong className="text-white font-semibold">Kota/Kabupaten:</strong> {geoLocationData.isLoading ? <span className="text-slate-300 italic">Memuat...</span> : (geoLocationData.kabupaten !== '-' ? geoLocationData.kabupaten : (selectedHotspot.kabupaten || 'Kutai Kartanegara'))}</p>
                   
-                  {selectedHotspot.detected_by_satellites && selectedHotspot.detected_by_satellites.length > 0 ? (
+                  {selectedHotspot.source_detections && selectedHotspot.source_detections.length > 0 ? (
                     <div className="pt-2 mt-2 border-t border-slate-600">
-                      <strong className="text-white font-semibold block mb-2">Terdeteksi oleh ({selectedHotspot.detected_by_satellites.length} sumber):</strong>
+                      <strong className="text-white font-semibold block mb-2">Terdeteksi oleh ({selectedHotspot.source_detections.length} sumber):</strong>
                       <div className="space-y-2">
-                        {selectedHotspot.detected_by_satellites.map((sat: any, idx: number) => (
+                        {selectedHotspot.source_detections.map((sat: any, idx: number) => (
                           <div key={idx} className="bg-slate-700/50 p-2 rounded border border-slate-600">
-                            <p><span className="text-slate-300">Sensor:</span> <strong className="text-orange-300">{sat.sensor} {sat.instrument ? `(${sat.instrument})` : ''}</strong></p>
-                            <p><span className="text-slate-300">Waktu:</span> {formatToWITA(sat.acq_date, sat.acq_time)}</p>
+                            <p><span className="text-slate-300">Sensor:</span> <strong className="text-orange-300">{sat.satellite} ({sat.resolution})</strong></p>
+                            <p><span className="text-slate-300">Waktu:</span> {formatToWITA(sat.acq_time.split(' ')[0], sat.acq_time.split(' ')[1])}</p>
                             <div className="flex gap-3 mt-1">
                               {sat.frp != null && <p><span className="text-slate-300">FRP:</span> {sat.frp}</p>}
                               {sat.brightness != null && <p><span className="text-slate-300">Temp:</span> {sat.brightness}K</p>}
+                              <p><span className="text-slate-300">Conf:</span> {sat.confidence}</p>
                             </div>
                           </div>
                         ))}
