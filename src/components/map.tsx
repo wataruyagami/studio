@@ -426,7 +426,7 @@ const ClusteredHotspotMarkers = ({
             onClick={() => onMarkerClick && onMarkerClick(markerId)}
             zIndex={900}
           >
-            <CustomMarkerIcon subType={subType} isSelected={selectedMarkerId === markerId} />
+            <CustomMarkerIcon subType={subType} isSelected={selectedMarkerId === markerId} isHotspot={marker.isHotspot} />
           </AdvancedMarker>
         );
       })}
@@ -558,7 +558,7 @@ const ClusteredRegularMarkers = ({
             clickable={true}
             onClick={() => onMarkerClick && onMarkerClick(markerId)}
           >
-            <CustomMarkerIcon subType={subType} isSelected={selectedMarkerId === markerId} />
+            <CustomMarkerIcon subType={subType} isSelected={selectedMarkerId === markerId} isHotspot={cluster.properties.isHotspot} />
           </AdvancedMarker>
         );
       })}
@@ -566,13 +566,13 @@ const ClusteredRegularMarkers = ({
   );
 };
 
-const getCategoryStyle = (subType: string, isSelected: boolean) => {
+const getCategoryStyle = (subType: string, isSelected: boolean, isHotspot?: boolean) => {
   const st = (subType || "").toLowerCase();
   
   // Hotspots
-  if (st.includes('confidence') || st.includes('hotspot') || st.includes('titik panas') || st.includes('wfs')) {
-    const isHigh = st.includes('high') || st.includes(': h') || (st.includes('verified') && !st.includes('unverified'));
-    const isLow = st.includes('low') || st.includes(': l') || st.includes('unverified');
+  if (isHotspot || st.includes('confidence') || st.includes('hotspot') || st.includes('titik panas') || st.includes('wfs')) {
+    const isHigh = st.includes('high') || st.includes(': h') || (st.includes('verified') && !st.includes('unverified')) || st === 'true';
+    const isLow = st.includes('low') || st.includes(': l') || st.includes('unverified') || st === 'false';
 
     if (isHigh) {
       return {
@@ -712,8 +712,8 @@ const getCategoryStyle = (subType: string, isSelected: boolean) => {
   };
 };
 
-const CustomMarkerIcon = ({ subType, isSelected }: { subType: string, isSelected: boolean }) => {
-  const style = getCategoryStyle(subType, isSelected);
+const CustomMarkerIcon = ({ subType, isSelected, isHotspot }: { subType: string, isSelected: boolean, isHotspot?: boolean }) => {
+  const style = getCategoryStyle(subType, isSelected, isHotspot);
   return (
     <div className={cn("flex items-center justify-center rounded-full border-2 transition-all duration-300", style.className)}>
       {style.icon}
