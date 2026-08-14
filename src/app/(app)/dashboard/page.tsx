@@ -27,6 +27,7 @@ import { LaporanPolisiDetail } from "@/components/laporan-polisi/laporan-polisi-
 import { Badge } from "@/components/ui/badge";
 import { ObjectBarChart } from "@/components/dashboard/object-bar-chart";
 import { CaseStatusLineChart } from "@/components/dashboard/case-status-line-chart";
+import { HotspotKukarWidget } from "@/components/dashboard/hotspot-kukar-widget";
 
 
 import { cachedFetch } from '@/lib/data-cache';
@@ -40,6 +41,7 @@ function AdminDashboard() {
   const [rawHotspotArea, setHotspotArea] = useCookieState<string>('app_hotspot_area', 'kukar');
   const hotspotArea = useMemo(() => (rawHotspotArea === 'kaltim' ? 'kaltim' : 'kukar'), [rawHotspotArea]);
   const [showProtectedArea, setShowProtectedArea] = useCookieState<boolean>('app_show_protected_area', true);
+  const [activeConfidenceFilter, setActiveConfidenceFilter] = useState<'all' | 'high' | 'medium' | 'low'>('all');
 
   const [serverStats, setServerStats] = useState({
     totalMinings: 0,
@@ -162,6 +164,23 @@ function AdminDashboard() {
       .filter(h => h.timeMs ? h.timeMs >= cutoffTime : true)
       .map(({ timeMs, ...h }) => h);
   }, [hotspots, hotspotTimeRange]);
+
+  const kukarHotspotStats = useMemo(() => {
+    const kukarHotspots = (filteredHotspotsByTime || []).filter(h => {
+      const kab = (h.kabupaten || "Kutai Kartanegara").toLowerCase();
+      return kab.includes("kutai kartanegara") || kab === "kukar";
+    });
+
+    let high = 0, medium = 0, low = 0;
+    kukarHotspots.forEach(h => {
+      const score = h.system_confidence_score || 0;
+      if (score >= 80) high++;
+      else if (score >= 50) medium++;
+      else low++;
+    });
+
+    return { highCount: high, mediumCount: medium, lowCount: low };
+  }, [filteredHotspotsByTime]);
 
   const { data: minings, isLoading: isLoadingMinings } = useCollection<SectorObject>(miningQuery);
   const { data: plantations, isLoading: isLoadingPlantations } = useCollection<SectorObject>(plantationQuery);
@@ -311,13 +330,16 @@ function AdminDashboard() {
               </Card>
             )}
             <Card className="flex-1 bg-muted/30 hidden md:flex flex-col">
-                <CardHeader>
-                  <CardTitle className="text-base">Perbandingan Status Perkara</CardTitle>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base">Hotspot Kutai Kartanegara</CardTitle>
                 </CardHeader>
-                <CardContent className="flex-1 -mt-4">
-                    <CaseStatusLineChart
-                      processedCount={stats.processedCases}
-                      completedCount={stats.completedCases}
+                <CardContent className="flex-1 -mt-4 pb-2">
+                    <HotspotKukarWidget
+                      highCount={kukarHotspotStats.highCount}
+                      mediumCount={kukarHotspotStats.mediumCount}
+                      lowCount={kukarHotspotStats.lowCount}
+                      activeFilter={activeConfidenceFilter}
+                      onFilterChange={setActiveConfidenceFilter}
                     />
                 </CardContent>
             </Card>
@@ -626,6 +648,7 @@ function AdminDashboard() {
               showRealtime={true}
               center={selectedItem?.latitude && selectedItem?.longitude ? { lat: selectedItem.latitude, lng: selectedItem.longitude } : undefined}
               zoom={selectedItem ? 14 : undefined}
+              activeConfidenceFilter={activeConfidenceFilter}
             />
         </div>
         <Card className="lg:col-span-1 flex flex-col overflow-hidden h-full max-h-[calc(100vh-13rem)]">
@@ -648,6 +671,7 @@ function AdminDashboard() {
               showRealtime={true}
               center={selectedItem?.latitude && selectedItem?.longitude ? { lat: selectedItem.latitude, lng: selectedItem.longitude } : undefined}
               zoom={selectedItem ? 14 : undefined}
+              activeConfidenceFilter={activeConfidenceFilter}
             />
           </div>
         )}

@@ -172,6 +172,7 @@ type MapComponentProps = {
   filterKabupaten?: string;
   filterJenisIzin?: string;
   filterKomoditas?: string;
+  activeConfidenceFilter?: 'all' | 'high' | 'medium' | 'low';
 };
 
 
@@ -311,126 +312,6 @@ function CustomRightMapControls({
   );
 }
 
-function MapLegend({ 
-  showProtectedArea, 
-  showRealtime = true, 
-  realtimeCount = 0, 
-  highConfidenceCount = 0,
-  mediumConfidenceCount = 0,
-  lowConfidenceCount = 0,
-  activeConfidences,
-  onToggleConfidence,
-}: { 
-  showProtectedArea?: boolean; 
-  showRealtime?: boolean; 
-  realtimeCount?: number; 
-  highConfidenceCount?: number;
-  mediumConfidenceCount?: number;
-  lowConfidenceCount?: number;
-  activeConfidences: string[];
-  onToggleConfidence: (level: string) => void;
-}) {
-  const [isCollapsed, setIsCollapsed] = useCookieState<boolean>('app_map_legend_minimized', false);
-
-  if (!showProtectedArea && !showRealtime) return null;
-
-  if (isCollapsed) {
-    return (
-      <button
-        onClick={() => setIsCollapsed(false)}
-        className="absolute bottom-4 left-3 z-10 bg-background/85 hover:bg-background backdrop-blur-md transition-all duration-200 rounded-lg shadow-md border border-border/60 px-3 py-2 pointer-events-auto flex items-center gap-2 text-xs font-semibold text-foreground hover:border-accent"
-        title="Buka / Tampilkan Legenda Peta"
-      >
-        <Flame className="w-4 h-4 text-orange-500" />
-        <span>Legenda Hotspot</span>
-        <Maximize2 className="w-3.5 h-3.5 text-muted-foreground ml-1" />
-      </button>
-    );
-  }
-
-  return (
-    <div className="absolute bottom-4 left-3 z-10 bg-background/85 backdrop-blur-md hover:bg-background/95 transition-all duration-300 rounded-lg shadow-lg border border-border/60 p-2 sm:p-3 max-w-[220px] xs:max-w-[260px] sm:max-w-[300px] max-h-[40vh] sm:max-h-[280px] overflow-y-auto pointer-events-auto">
-      <div className="flex items-center justify-between gap-1 mb-2 pb-1 border-b border-border/40">
-        <h4 className="text-[10px] sm:text-[11px] font-semibold flex items-center gap-1.5 uppercase tracking-wider text-muted-foreground truncate">
-          <Flame className="w-3.5 h-3.5 text-orange-500 flex-shrink-0" /> Legenda Hotspot & Area
-        </h4>
-        <button
-          onClick={() => setIsCollapsed(true)}
-          className="text-muted-foreground hover:text-foreground p-1 rounded-md hover:bg-muted/60 transition-colors flex-shrink-0 flex items-center gap-1 text-[10px]"
-          title="Minimize Legenda Peta"
-        >
-          <Minimize2 className="w-3.5 h-3.5" />
-        </button>
-      </div>
-
-      {showRealtime && (
-        <div className={cn("mb-2.5 pb-2", showProtectedArea && "border-b border-border/50")}>
-          <p className="text-[9px] sm:text-[10px] text-muted-foreground font-medium mb-1.5">
-            Titik Konsolidasi Real-time ({realtimeCount} titik)
-          </p>
-          <div className="space-y-1.5">
-            <div 
-              className={cn("flex items-start gap-1.5 cursor-pointer hover:bg-muted/50 p-1 -ml-1 rounded transition-colors", !activeConfidences.includes('high') && "opacity-50 grayscale")}
-              onClick={() => onToggleConfidence('high')}
-            >
-              <div className="w-5 h-5 rounded-full bg-red-50 border-red-300 border shadow-md flex items-center justify-center flex-shrink-0 mt-0.5">
-                <Flame className="w-3 h-3 text-red-500 animate-pulse" />
-              </div>
-              <p className="text-[9px] sm:text-[10px] leading-tight text-muted-foreground select-none">
-                <strong className="text-foreground">High / Verified Hotspot:</strong> {highConfidenceCount} titik. Sensor Landsat [30m] / Konfirmasi Multi-Sensor.
-              </p>
-            </div>
-            <div 
-              className={cn("flex items-start gap-1.5 cursor-pointer hover:bg-muted/50 p-1 -ml-1 rounded transition-colors", !activeConfidences.includes('medium') && "opacity-50 grayscale")}
-              onClick={() => onToggleConfidence('medium')}
-            >
-              <div className="w-5 h-5 rounded-full bg-orange-50 border-orange-300 border shadow-sm flex items-center justify-center flex-shrink-0 mt-0.5">
-                <Flame className="w-3 h-3 text-orange-500" />
-              </div>
-              <p className="text-[9px] sm:text-[10px] leading-tight text-muted-foreground select-none">
-                <strong className="text-foreground">Moderate Confidence:</strong> {mediumConfidenceCount} titik. Sensor VIIRS (S-NPP, NOAA-20 & NOAA-21) [375m].
-              </p>
-            </div>
-            <div 
-              className={cn("flex items-start gap-1.5 cursor-pointer hover:bg-muted/50 p-1 -ml-1 rounded transition-colors", !activeConfidences.includes('low') && "opacity-50 grayscale")}
-              onClick={() => onToggleConfidence('low')}
-            >
-              <div className="w-5 h-5 rounded-full bg-emerald-50 border-emerald-300 border shadow-sm flex items-center justify-center flex-shrink-0 mt-0.5">
-                <Flame className="w-3 h-3 text-emerald-500" />
-              </div>
-              <p className="text-[9px] sm:text-[10px] leading-tight text-muted-foreground select-none">
-                <strong className="text-foreground">Low / Unverified:</strong> {lowConfidenceCount} titik. Sensor MODIS (Aqua & Terra) [1km].
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-2 p-1.5 rounded bg-muted/40 text-[9px] text-muted-foreground space-y-0.5 border border-border/30">
-            <p className="font-semibold text-foreground text-[9.5px] mb-0.5">Resolusi Sumber Satelit:</p>
-            <p>• <strong>Landsat 8/9</strong>: Resolusi 30m</p>
-            <p>• <strong>VIIRS (S-NPP, NOAA-20, 21)</strong>: Resolusi 375m</p>
-            <p>• <strong>MODIS (Aqua & Terra)</strong>: Resolusi 1km</p>
-          </div>
-        </div>
-      )}
-
-      {showProtectedArea && (
-        <div>
-          <p className="text-[9px] sm:text-[10px] text-muted-foreground font-medium mb-1 flex items-center gap-1">
-            <Trees className="w-3 h-3 text-emerald-500" /> Kawasan Lindung (Protected Area)
-          </p>
-          <div className="flex items-start gap-1.5">
-            <div className="w-5 h-5 rounded-md bg-emerald-500/20 border border-emerald-500 flex items-center justify-center flex-shrink-0 mt-0.5 shadow-sm">
-              <ShieldCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-            </div>
-            <p className="text-[9px] sm:text-[10px] leading-tight text-muted-foreground">
-              Overlay Kawasan Hutan Lindung, Cagar Alam & Taman Nasional (WDPA / IUCN).
-            </p>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
 
 function MapControl({
   center,
@@ -925,6 +806,7 @@ export function MapComponent({
   filterKabupaten = 'ALL',
   filterJenisIzin = 'ALL',
   filterKomoditas = 'ALL',
+  activeConfidenceFilter = 'all',
 }: MapComponentProps) {
   // Internal state for hotspot InfoWindow popup (independent from dashboard sidebar)
   const [selectedHotspot, setSelectedHotspot] = useState<MarkerData | null>(null);
@@ -986,15 +868,6 @@ export function MapComponent({
   }, []);
 
   const [isPanLocked, setIsPanLocked] = useState(false);
-  const [activeConfidences, setActiveConfidences] = useState<string[]>(['high', 'medium', 'low']);
-
-  const toggleConfidence = (level: string) => {
-    setActiveConfidences(prev => 
-      prev.includes(level) 
-        ? prev.filter(l => l !== level)
-        : [...prev, level]
-    );
-  };
 
   const validMarkers = useMemo(
     () => markers.filter((m: MarkerData) => m.lat != null && m.lng != null),
@@ -1005,27 +878,6 @@ export function MapComponent({
     if (!showRealtime) return [];
     return validMarkers.filter(isHotspotMarker);
   }, [validMarkers, showRealtime, isHotspotMarker]);
-
-  const highConfidenceData = useMemo(() => {
-    return hotspotsData.filter((m: MarkerData) => {
-      const conf = (m.confidence || m.subType || "").toLowerCase();
-      return conf.includes('high') || conf.includes(': h');
-    });
-  }, [hotspotsData]);
-
-  const mediumConfidenceData = useMemo(() => {
-    return hotspotsData.filter((m: MarkerData) => {
-      const conf = (m.confidence || m.subType || "").toLowerCase();
-      return conf.includes('medium') || conf.includes('moderate') || conf.includes('nominal') || conf.includes(': m') || conf.includes(': n');
-    });
-  }, [hotspotsData]);
-
-  const lowConfidenceData = useMemo(() => {
-    return hotspotsData.filter((m: MarkerData) => {
-      const conf = (m.confidence || m.subType || "").toLowerCase();
-      return conf.includes('low') || conf.includes(': l');
-    });
-  }, [hotspotsData]);
 
   // Handle marker clicks: hotspots open popup internally, non-hotspots propagate to dashboard
   const handleMarkerClick = useCallback((markerId: string) => {
@@ -1109,14 +961,18 @@ export function MapComponent({
       if (!isHotspotMarker(m) || !isMarkerVisible(m)) return false;
       const score = m.system_confidence_score || 0;
       
-      // Filter by confidence score
-      if (score >= 80 && !activeConfidences.includes('high')) return false;
-      if (score >= 50 && score < 80 && !activeConfidences.includes('medium')) return false;
-      if (score < 50 && !activeConfidences.includes('low')) return false;
+      // Filter by single active confidence
+      if (activeConfidenceFilter === 'high') {
+        if (score < 80) return false;
+      } else if (activeConfidenceFilter === 'medium') {
+        if (score < 50 || score >= 80) return false;
+      } else if (activeConfidenceFilter === 'low') {
+        if (score >= 50) return false;
+      }
       
       return true;
     });
-  }, [validMarkers, showRealtime, isHotspotMarker, isMarkerVisible, activeConfidences]);
+  }, [validMarkers, showRealtime, isHotspotMarker, isMarkerVisible, activeConfidenceFilter]);
 
   const regularMarkers = useMemo(() => {
     return validMarkers.filter(m => !isHotspotMarker(m));
@@ -1311,16 +1167,6 @@ export function MapComponent({
           )}
           <CustomRightMapControls isPanLocked={isPanLocked} onTogglePan={() => setIsPanLocked(!isPanLocked)} />
         </Map>
-        <MapLegend 
-          showProtectedArea={showProtectedArea} 
-          showRealtime={showRealtime} 
-          realtimeCount={hotspotMarkers.length}
-          highConfidenceCount={highConfidenceData.length}
-          mediumConfidenceCount={mediumConfidenceData.length}
-          lowConfidenceCount={lowConfidenceData.length}
-          activeConfidences={activeConfidences}
-          onToggleConfidence={toggleConfidence}
-        />
         {!showProtectedArea && !showRealtime && !hideLegend && (
           <SectorLegend markers={regularMarkers} />
         )}
