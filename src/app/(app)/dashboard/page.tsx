@@ -42,6 +42,9 @@ function AdminDashboard() {
   const hotspotArea = useMemo(() => (rawHotspotArea === 'kaltim' ? 'kaltim' : 'kukar'), [rawHotspotArea]);
   const [showProtectedArea, setShowProtectedArea] = useCookieState<boolean>('app_show_protected_area', true);
   const [activeConfidenceFilter, setActiveConfidenceFilter] = useState<'all' | 'high' | 'medium' | 'low'>('all');
+  
+  const [listTypeFilter, setListTypeFilter] = useCookieState<string>('app_dashboard_list_filter', 'all');
+  const [listSortOrder, setListSortOrder] = useCookieState<string>('app_dashboard_list_sort', 'newest');
 
   const [serverStats, setServerStats] = useState({
     totalMinings: 0,
@@ -223,12 +226,28 @@ function AdminDashboard() {
   }, [minings, plantations, others, criminalCases, serverStats]);
 
   const combinedData = useMemo(() => {
-    const miningData = (minings || []).map(item => ({ ...item, itemType: 'Pertambangan' }));
-    const plantationData = (plantations || []).map(item => ({ ...item, itemType: 'Perkebunan' }));
-    const lainnyaData = (others || []).map(item => ({ ...item, itemType: 'Lainnya' }));
-    const caseData = (criminalCases || []).map(item => ({ ...item, itemType: 'Perkara', name: item.nomor_laporan }));
-    return [...miningData, ...plantationData, ...lainnyaData, ...caseData];
-  }, [minings, plantations, others, criminalCases]);
+    const miningData = (minings || []).map(m => ({ ...m, itemType: 'Pertambangan' }));
+    const plantationData = (plantations || []).map(p => ({ ...p, itemType: 'Perkebunan' }));
+    const lainnyaData = (others || []).map(l => ({ ...l, itemType: 'Lainnya' }));
+    const caseData = (criminalCases || []).map(c => ({ ...c, itemType: 'Perkara' }));
+    
+    // Apply confidence filter to hotspots to ensure list stays synced with map & chart
+    const hotspotData = (filteredHotspotsByTime || [])
+      .filter(h => {
+        const score = h.system_confidence_score || 0;
+        if (activeConfidenceFilter === 'high' && score < 80) return false;
+        if (activeConfidenceFilter === 'medium' && (score < 50 || score >= 80)) return false;
+        if (activeConfidenceFilter === 'low' && score >= 50) return false;
+        return true;
+      })
+      .map(h => ({ 
+          ...h, 
+          itemType: 'Hotspot NASA', 
+          date: h.createdAt ? { seconds: new Date(h.createdAt).getTime() / 1000 } : undefined 
+      }));
+
+    return [...miningData, ...plantationData, ...lainnyaData, ...caseData, ...hotspotData];
+  }, [minings, plantations, others, criminalCases, filteredHotspotsByTime, activeConfidenceFilter]);
 
   const mapMarkers = useMemo(() => {
     const filteredHotspots = filteredHotspotsByTime || [];
@@ -270,22 +289,31 @@ function AdminDashboard() {
 
   
   const recentActivityData = useMemo(() => {
-    return combinedData
+    let filtered = combinedData;
+    if (listTypeFilter !== 'all') {
+      filtered = filtered.filter(item => item.itemType === listTypeFilter);
+    }
+
+    return filtered
         .map(item => ({
             id: item.id,
             name: item.name,
             itemType: item.itemType,
             location: (item as any).location,
-            date: item.createdAt,
+            date: item.itemType === 'Hotspot NASA' ? item.date : (item.createdAt || item.date),
             status_perkara: (item as CriminalCase).status_perkara,
+            score: (item as any).system_confidence_score,
         }))
         .sort((a, b) => {
+            if (listSortOrder === 'confidence_desc' && a.itemType === 'Hotspot NASA' && b.itemType === 'Hotspot NASA') {
+               return (b.score || 0) - (a.score || 0);
+            }
             const timeA = typeof a.date?.toDate === 'function' ? a.date.toDate().getTime() : (a.date ? new Date((a.date as any).seconds ? (a.date as any).seconds * 1000 : a.date as any).getTime() : 0);
             const timeB = typeof b.date?.toDate === 'function' ? b.date.toDate().getTime() : (b.date ? new Date((b.date as any).seconds ? (b.date as any).seconds * 1000 : b.date as any).getTime() : 0);
-            return timeB - timeA;
+            return listSortOrder === 'oldest' ? timeA - timeB : timeB - timeA;
         })
-        .slice(0, 20); 
-  }, [combinedData]);
+        .slice(0, listTypeFilter === 'Hotspot NASA' ? 50 : 20); 
+  }, [combinedData, listTypeFilter, listSortOrder]);
 
   const [mobileTab, setMobileTab] = useCookieState<'map' | 'activity' | 'detail'>('app_dashboard_mobile_tab', 'map');
 
@@ -362,6 +390,49 @@ function AdminDashboard() {
         return <ObjectDetailLainnya object={selectedItem} data={others || []} hoveredObject={null} />;
       case 'Perkara':
         return <LaporanPolisiDetail caseData={selectedItem} data={criminalCases || []} />;
+      case 'Hotspot NASA':
+        return (
+          <div className="p-4 sm:p-6 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="p-2.5 bg-rose-100 dark:bg-rose-900/30 rounded-xl text-rose-600 dark:text-rose-400">
+                <Flame className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="font-bold text-lg text-foreground">{selectedItem.name}</h3>
+                <p className="text-sm text-muted-foreground mt-1">{selectedItem.location}</p>
+              </div>
+            </div>
+            
+            <div className="bg-muted/50 rounded-xl p-4 border space-y-3 mt-6">
+              <div className="grid grid-cols-2 gap-4 text-sm">
+                <div>
+                  <div className="font-medium text-muted-foreground mb-1">Confidence Score</div>
+                  <div className="font-semibold text-foreground flex items-center gap-1.5">
+                    {selectedItem.system_confidence_score} 
+                    <Badge variant="outline" className={cn(
+                      "text-[10px] ml-1",
+                      (selectedItem.system_confidence_score >= 80 || selectedItem.confidence === 'High') ? "border-rose-500 text-rose-600 bg-rose-50 dark:bg-rose-950/30" : 
+                      (selectedItem.system_confidence_score >= 50 || selectedItem.confidence === 'Medium') ? "border-amber-500 text-amber-600 bg-amber-50 dark:bg-amber-950/30" : 
+                      "border-emerald-500 text-emerald-600 bg-emerald-50 dark:bg-emerald-950/30"
+                    )}>
+                      {selectedItem.confidence || (selectedItem.system_confidence_score >= 80 ? 'High' : selectedItem.system_confidence_score >= 50 ? 'Medium' : 'Low')}
+                    </Badge>
+                  </div>
+                </div>
+                <div>
+                  <div className="font-medium text-muted-foreground mb-1">Total FRP</div>
+                  <div className="font-semibold text-foreground">{selectedItem.total_frp || selectedItem.frp || '-'} MW</div>
+                </div>
+              </div>
+              <div className="pt-2 mt-2 border-t border-border/50">
+                <div className="font-medium text-muted-foreground mb-1 text-xs">Informasi Tambahan</div>
+                <p className="text-xs text-muted-foreground italic">
+                  Klik titik ini pada Peta Digital untuk melihat informasi lebih detail, termasuk alamat administratif, instrumen satelit, serta rentang waktu deteksi.
+                </p>
+              </div>
+            </div>
+          </div>
+        );
       default:
         return null;
     }
@@ -597,10 +668,36 @@ function AdminDashboard() {
       <div className="hidden lg:grid lg:grid-cols-4 gap-4 flex-1 min-h-0 overflow-hidden lg:max-h-[calc(100vh-13rem)]">
         <Card className="lg:col-span-1 flex flex-col overflow-hidden h-full max-h-[calc(100vh-13rem)]">
           <CardHeader className="pb-2 flex-shrink-0">
-            <CardTitle className="text-base flex items-center gap-2">
-              <List className="h-4 w-4" />
-              Aktivitas Terbaru
-            </CardTitle>
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-base flex items-center gap-2">
+                <List className="h-4 w-4" />
+                Daftar Objek
+              </CardTitle>
+              <div className="flex items-center gap-1">
+                <Select value={listTypeFilter} onValueChange={setListTypeFilter}>
+                  <SelectTrigger className="w-[110px] h-7 text-[10px] bg-background">
+                    <SelectValue placeholder="Semua Objek" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all" className="text-xs">Semua Objek</SelectItem>
+                    <SelectItem value="Hotspot NASA" className="text-xs">Hotspot NASA</SelectItem>
+                    <SelectItem value="Pertambangan" className="text-xs">Pertambangan</SelectItem>
+                    <SelectItem value="Perkebunan" className="text-xs">Perkebunan</SelectItem>
+                    <SelectItem value="Perkara" className="text-xs">Perkara</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Select value={listSortOrder} onValueChange={setListSortOrder}>
+                  <SelectTrigger className="w-[100px] h-7 text-[10px] bg-background">
+                    <SelectValue placeholder="Terbaru" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="newest" className="text-xs">Terbaru</SelectItem>
+                    <SelectItem value="oldest" className="text-xs">Terlama</SelectItem>
+                    <SelectItem value="confidence_desc" className="text-xs">Prioritas (Hotspot)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
           </CardHeader>
           <CardContent className="p-0 flex-1 min-h-0 overflow-hidden">
              <ScrollArea className="h-full">
@@ -695,10 +792,36 @@ function AdminDashboard() {
         {mobileTab === 'activity' && (
           <Card className="flex-1 flex flex-col overflow-hidden h-[55vh]">
             <CardHeader className="pb-2 p-3">
-              <CardTitle className="text-sm flex items-center gap-2">
-                <List className="h-4 w-4" />
-                Aktivitas Terbaru
-              </CardTitle>
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-sm flex items-center gap-2">
+                  <List className="h-4 w-4" />
+                  Daftar Objek
+                </CardTitle>
+                <div className="flex items-center gap-1">
+                  <Select value={listTypeFilter} onValueChange={setListTypeFilter}>
+                    <SelectTrigger className="w-[100px] h-7 text-[10px] bg-background">
+                      <SelectValue placeholder="Semua" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all" className="text-xs">Semua</SelectItem>
+                      <SelectItem value="Hotspot NASA" className="text-xs">Hotspot</SelectItem>
+                      <SelectItem value="Pertambangan" className="text-xs">Tambang</SelectItem>
+                      <SelectItem value="Perkebunan" className="text-xs">Kebun</SelectItem>
+                      <SelectItem value="Perkara" className="text-xs">Perkara</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Select value={listSortOrder} onValueChange={setListSortOrder}>
+                    <SelectTrigger className="w-[85px] h-7 text-[10px] bg-background">
+                      <SelectValue placeholder="Terbaru" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="newest" className="text-xs">Terbaru</SelectItem>
+                      <SelectItem value="oldest" className="text-xs">Terlama</SelectItem>
+                      <SelectItem value="confidence_desc" className="text-xs">Prioritas</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
             </CardHeader>
             <CardContent className="p-0 flex-1 overflow-hidden">
                <ScrollArea className="h-full">
