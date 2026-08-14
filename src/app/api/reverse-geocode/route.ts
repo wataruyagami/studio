@@ -19,38 +19,62 @@ export async function GET(request: Request) {
     }
 
     try {
-        // Use Nominatim (OpenStreetMap) — has excellent Indonesian admin boundary data
-        // zoom=16 returns village-level detail
+        const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || process.env.GOOGLE_MAPS_API_KEY;
+        if (!apiKey) {
+            throw new Error('Google Maps API Key is missing');
+        }
+
         const res = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&format=json&zoom=16&addressdetails=1&accept-language=id`,
+            `https://maps.googleapis.com/maps/api/geocode/json?latlng=${encodeURIComponent(lat)},${encodeURIComponent(lng)}&key=${apiKey}&language=id`,
             {
-                headers: {
-                    'User-Agent': 'MasterReportReskukar/1.0 (hotspot-monitoring)',
-                    'Accept-Language': 'id',
-                },
                 // Don't cache at fetch level — we manage our own cache
                 cache: 'no-store',
             }
         );
 
         if (!res.ok) {
-            throw new Error(`Nominatim returned ${res.status}`);
+            throw new Error(`Google Maps API returned ${res.status}`);
         }
 
         const data = await res.json();
-        const address = data.address || {};
+        
+        if (data.status !== 'OK' && data.status !== 'ZERO_RESULTS') {
+            throw new Error(`Google Maps API returned status: ${data.status}`);
+        }
 
-        // Map Nominatim address fields to Indonesian administrative levels:
-        // Desa/Kelurahan = village, suburb, neighbourhood
-        // Kecamatan = municipality, city_district, district  
-        // Kabupaten/Kota = city, county, regency
-        // Provinsi = state
+        let desa = '-';
+        let kecamatan = '-';
+        let kabupaten = '-';
+        let provinsi = '-';
+        let displayName = '';
+
+        if (data.results && data.results.length > 0) {
+            const addressComponents = data.results[0].address_components;
+            displayName = data.results[0].formatted_address;
+
+            for (const component of addressComponents) {
+                const types = component.types;
+                if (types.includes('administrative_area_level_4') || types.includes('locality')) {
+                    desa = component.long_name;
+                }
+                if (types.includes('administrative_area_level_3')) {
+                    kecamatan = component.long_name;
+                }
+                if (types.includes('administrative_area_level_2')) {
+                    kabupaten = component.long_name;
+                }
+                if (types.includes('administrative_area_level_1')) {
+                    provinsi = component.long_name;
+                }
+            }
+        }
+
         const result = {
-            desa: address.village || address.suburb || address.neighbourhood || address.hamlet || '-',
-            kecamatan: address.municipality || address.city_district || address.district || '-',
-            kabupaten: address.city || address.county || address.regency || '-',
-            provinsi: address.state || '-',
-            displayName: data.display_name || '',
+            desa,
+            kecamatan,
+            kabupaten,
+            provinsi,
+            displayName,
         };
 
         // Store in cache (cap at 2000 entries to prevent memory bloat)
