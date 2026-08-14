@@ -230,24 +230,8 @@ function AdminDashboard() {
     const plantationData = (plantations || []).map(p => ({ ...p, itemType: 'Perkebunan' }));
     const lainnyaData = (others || []).map(l => ({ ...l, itemType: 'Lainnya' }));
     const caseData = (criminalCases || []).map(c => ({ ...c, itemType: 'Perkara' }));
-    
-    // Apply confidence filter to hotspots to ensure list stays synced with map & chart
-    const hotspotData = (filteredHotspotsByTime || [])
-      .filter(h => {
-        const score = h.system_confidence_score || 0;
-        if (activeConfidenceFilter === 'high' && score < 80) return false;
-        if (activeConfidenceFilter === 'medium' && (score < 50 || score >= 80)) return false;
-        if (activeConfidenceFilter === 'low' && score >= 50) return false;
-        return true;
-      })
-      .map(h => ({ 
-          ...h, 
-          itemType: 'Hotspot NASA', 
-          date: h.createdAt ? { seconds: new Date(h.createdAt).getTime() / 1000 } : undefined 
-      }));
-
-    return [...miningData, ...plantationData, ...lainnyaData, ...caseData, ...hotspotData];
-  }, [minings, plantations, others, criminalCases, filteredHotspotsByTime, activeConfidenceFilter]);
+    return [...miningData, ...plantationData, ...lainnyaData, ...caseData];
+  }, [minings, plantations, others, criminalCases]);
 
   const mapMarkers = useMemo(() => {
     const filteredHotspots = filteredHotspotsByTime || [];
@@ -305,14 +289,11 @@ function AdminDashboard() {
             score: (item as any).system_confidence_score,
         }))
         .sort((a, b) => {
-            if (listSortOrder === 'confidence_desc' && a.itemType === 'Hotspot NASA' && b.itemType === 'Hotspot NASA') {
-               return (b.score || 0) - (a.score || 0);
-            }
             const timeA = typeof a.date?.toDate === 'function' ? a.date.toDate().getTime() : (a.date ? new Date((a.date as any).seconds ? (a.date as any).seconds * 1000 : a.date as any).getTime() : 0);
             const timeB = typeof b.date?.toDate === 'function' ? b.date.toDate().getTime() : (b.date ? new Date((b.date as any).seconds ? (b.date as any).seconds * 1000 : b.date as any).getTime() : 0);
             return listSortOrder === 'oldest' ? timeA - timeB : timeB - timeA;
         })
-        .slice(0, listTypeFilter === 'Hotspot NASA' ? 50 : 20); 
+        .slice(0, 20); 
   }, [combinedData, listTypeFilter, listSortOrder]);
 
   const [mobileTab, setMobileTab] = useCookieState<'map' | 'activity' | 'detail'>('app_dashboard_mobile_tab', 'map');
@@ -680,7 +661,6 @@ function AdminDashboard() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all" className="text-xs">Semua Objek</SelectItem>
-                    <SelectItem value="Hotspot NASA" className="text-xs">Hotspot NASA</SelectItem>
                     <SelectItem value="Pertambangan" className="text-xs">Pertambangan</SelectItem>
                     <SelectItem value="Perkebunan" className="text-xs">Perkebunan</SelectItem>
                     <SelectItem value="Perkara" className="text-xs">Perkara</SelectItem>
@@ -693,7 +673,6 @@ function AdminDashboard() {
                   <SelectContent>
                     <SelectItem value="newest" className="text-xs">Terbaru</SelectItem>
                     <SelectItem value="oldest" className="text-xs">Terlama</SelectItem>
-                    <SelectItem value="confidence_desc" className="text-xs">Prioritas (Hotspot)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -708,7 +687,7 @@ function AdminDashboard() {
                 ) : (
                     <div className="space-y-1 p-2">
                         {recentActivityData.map(item => {
-                            const Icon = item.itemType === 'Pertambangan' ? Landmark : item.itemType === 'Perkebunan' ? GanttChartSquare : item.itemType === 'Lainnya' ? FolderGit2 : item.itemType === 'Hotspot NASA' ? Flame : ShieldHalf;
+                            const Icon = item.itemType === 'Pertambangan' ? Landmark : item.itemType === 'Perkebunan' ? GanttChartSquare : item.itemType === 'Lainnya' ? FolderGit2 : ShieldHalf;
                             const date = item.date ? (typeof (item.date as any).toDate === 'function' ? (item.date as any).toDate() : new Date((item.date as any).seconds ? (item.date as any).seconds * 1000 : item.date as any)) : undefined;
                             const isSelected = selectedItem?.id === item.id;
                             return (
@@ -725,7 +704,7 @@ function AdminDashboard() {
                                         }
                                     }}
                                 >
-                                    <Icon className={cn("h-5 w-5 mr-3 flex-shrink-0", item.itemType === 'Hotspot NASA' ? (item.score >= 80 ? "text-red-500 animate-pulse" : item.score >= 50 ? "text-orange-500" : "text-yellow-500") : "")} />
+                                    <Icon className={cn("h-5 w-5 mr-3 flex-shrink-0")} />
                                     <div className="flex-1 overflow-hidden">
                                         <p className="text-sm font-medium truncate">{item.name}</p>
                                         <p className={cn("text-xs", isSelected ? "text-accent-foreground/80" : "text-muted-foreground")}>
@@ -804,7 +783,6 @@ function AdminDashboard() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all" className="text-xs">Semua</SelectItem>
-                      <SelectItem value="Hotspot NASA" className="text-xs">Hotspot</SelectItem>
                       <SelectItem value="Pertambangan" className="text-xs">Tambang</SelectItem>
                       <SelectItem value="Perkebunan" className="text-xs">Kebun</SelectItem>
                       <SelectItem value="Perkara" className="text-xs">Perkara</SelectItem>
@@ -817,7 +795,6 @@ function AdminDashboard() {
                     <SelectContent>
                       <SelectItem value="newest" className="text-xs">Terbaru</SelectItem>
                       <SelectItem value="oldest" className="text-xs">Terlama</SelectItem>
-                      <SelectItem value="confidence_desc" className="text-xs">Prioritas</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
