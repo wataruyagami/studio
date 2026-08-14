@@ -7,7 +7,7 @@ const app =
   getApps().length > 0
     ? getApp()
     : initializeApp({
-        // projectId, etc. will be inferred from the environment
+        projectId: process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
       });
 
 export const auth = getAuth(app);

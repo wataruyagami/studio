@@ -1056,22 +1056,22 @@ export function MapComponent({
                       <Flame className="h-5 w-5 text-orange-400 flex-shrink-0" />
                       <span>Sistem Validasi Hotspot</span>
                     </div>
-                    <span className="text-xs font-normal text-slate-300 text-right">
-                      {formatTimeRange(
-                        (selectedHotspot as any).first_detected,
-                        (selectedHotspot as any).last_detected,
-                        selectedHotspot.acq_date,
-                        selectedHotspot.acq_time
-                      )}
-                    </span>
+                      <span className="text-xs font-normal text-slate-300 text-right">
+                        {selectedHotspot.acq_date ? formatToWITA(selectedHotspot.acq_date, selectedHotspot.acq_time) : formatTimeRange(
+                          (selectedHotspot as any).first_detected,
+                          (selectedHotspot as any).last_detected,
+                          selectedHotspot.acq_date,
+                          selectedHotspot.acq_time
+                        )}
+                      </span>
                   </div>
                   {selectedHotspot.system_confidence_score != null && (
                     <div className="flex items-center gap-2 mt-1">
                       <span className={cn(
                         "px-2 py-0.5 rounded text-xs font-bold",
                         selectedHotspot.system_confidence_score >= 90 ? "bg-red-500/20 text-red-400 border border-red-500/30" :
-                        selectedHotspot.system_confidence_score >= 70 ? "bg-yellow-500/20 text-yellow-400 border border-yellow-500/30" :
-                        "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
+                        selectedHotspot.system_confidence_score >= 70 ? "bg-orange-500/20 text-orange-400 border border-orange-500/30" :
+                        "bg-yellow-500/20 text-yellow-400 border border-yellow-500/30"
                       )}>
                         Score: {selectedHotspot.system_confidence_score}%
                       </span>
