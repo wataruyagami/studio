@@ -156,8 +156,10 @@ function AdminDashboard() {
     const validTimes = hotspotsWithTime.map(h => h.timeMs).filter((t): t is number => t !== null);
     
     // Instead of using the local machine's Date.now() which might show 0 hotspots due to satellite delay,
-    // we use the max timestamp available in the data. So "1 Jam" means the last 1 hour of the available data.
-    const maxTime = validTimes.length > 0 ? Math.max(...validTimes) : Date.now();
+    // we use the max timestamp available in the data, bounded by current time to avoid future outliers.
+    const now = Date.now();
+    const reasonableValidTimes = validTimes.filter(t => t <= now + 12 * 60 * 60 * 1000); // Allow max 12 hours into the future (due to timezone offsets/bad data)
+    const maxTime = reasonableValidTimes.length > 0 ? Math.max(...reasonableValidTimes) : now;
     const cutoffTime = maxTime - hotspotTimeRange * 60 * 60 * 1000;
 
     return hotspotsWithTime
