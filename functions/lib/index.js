@@ -463,7 +463,7 @@ function spatialClusterAndValidate(rawItems, radiusKm = 1.0) {
             createdAt: admin.firestore.FieldValue.serverTimestamp(),
             expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000)
         };
-    });
+    }).filter(hotspot => hotspot.analysis.system_confidence_score >= 35);
 }
 // ----------------------------------------------------------------------
 // Scheduled Engine
@@ -549,27 +549,9 @@ exports.processSpatialHotspots = functions.scheduler.onSchedule({ schedule: 'eve
             console.log('Tidak ada data hotspot untuk diproses.');
             return;
         }
-        // 2. Simpan raw data ke hotspots_nasa (Staging)
-        console.log(`Menyimpan ${allRecords.length} data mentah ke hotspots_nasa...`);
-        let rawBatch = db.batch();
-        let rawOpCount = 0;
-        const rawCollectionRef = db.collection('hotspots_nasa');
-        for (const item of allRecords) {
-            const docRef = rawCollectionRef.doc(item.id);
-            rawBatch.set(docRef, Object.assign(Object.assign({}, item), { ingestedAt: admin.firestore.FieldValue.serverTimestamp() }));
-            rawOpCount++;
-            if (rawOpCount >= 400) {
-                await rawBatch.commit();
-                rawBatch = db.batch();
-                rawOpCount = 0;
-            }
-        }
-        if (rawOpCount > 0) {
-            await rawBatch.commit();
-        }
-        // 3. Spatial Clustering & Validation (Turf.js)
-        // Set clustering distance to 0.03 km (30 meters)
-        const clusteredHotspots = spatialClusterAndValidate(allRecords, 0.03);
+        // 2. Spatial Clustering & Validation (Turf.js) In-Memory
+        // Set clustering distance to 1.0 km (1000 meters)
+        const clusteredHotspots = spatialClusterAndValidate(allRecords, 1.0);
         console.log(`Setelah spatial clustering & overlap validation: ${clusteredHotspots.length} titik hotspot.`);
         // 3.1. Irisan Spasial dengan Kawasan IUP (Point-in-Polygon Check)
         const wiupList = await loadWiupFeatures();
@@ -628,23 +610,6 @@ exports.processSpatialHotspots = functions.scheduler.onSchedule({ schedule: 'eve
         if (operationCounter > 0) {
             await batch.commit();
             console.log(`Final batch upload selesai.`);
-        }
-        // 5. Menghapus raw data dari hotspots_nasa setelah diolah
-        console.log(`Menghapus data mentah yang sudah diolah dari hotspots_nasa...`);
-        let delBatch = db.batch();
-        let delOpCount = 0;
-        for (const item of allRecords) {
-            const docRef = rawCollectionRef.doc(item.id);
-            delBatch.delete(docRef);
-            delOpCount++;
-            if (delOpCount >= 400) {
-                await delBatch.commit();
-                delBatch = db.batch();
-                delOpCount = 0;
-            }
-        }
-        if (delOpCount > 0) {
-            await delBatch.commit();
         }
         console.log('Selesai memproses dan menyimpan data hotspot tervalidasi.');
     }
