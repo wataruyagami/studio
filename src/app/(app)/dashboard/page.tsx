@@ -241,8 +241,8 @@ function AdminDashboard() {
       .concat(others || [])
       .concat(filteredHotspots)
       .map(d => ({
-        lat: d.latitude,
-        lng: d.longitude,
+        lat: d.latitude ?? null,
+        lng: d.longitude ?? null,
         id: d.id,
         name: d.name,
         subType: d.subType || ((d as any).confidence ? `Confidence: ${(d as any).confidence}` : ""),
@@ -281,10 +281,10 @@ function AdminDashboard() {
     return filtered
         .map(item => ({
             id: item.id,
-            name: item.name,
+            name: (item as any).name,
             itemType: item.itemType,
             location: (item as any).location,
-            date: item.itemType === 'Hotspot NASA' ? item.date : (item.createdAt || item.date),
+            date: item.itemType === 'Hotspot NASA' ? (item as any).date : (item.createdAt || (item as any).date),
             status_perkara: (item as CriminalCase).status_perkara,
             score: (item as any).system_confidence_score,
         }))

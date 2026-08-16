@@ -119,8 +119,8 @@ export default function PerkebunanPage() {
   }, [data]);
   
   const markers = data?.map(d => ({
-    lat: d.latitude,
-    lng: d.longitude,
+    lat: d.latitude ?? null,
+    lng: d.longitude ?? null,
     id: d.id,
     name: d.name,
     subType: d.subType,

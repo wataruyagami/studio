@@ -53,27 +53,54 @@ interface HotspotRawItem {
 // ----------------------------------------------------------------------
 // Geocoding Helper
 // ----------------------------------------------------------------------
-async function reverseGeocode(lat: number, lng: number): Promise<string> {
-    if (!GOOGLE_MAPS_API_KEY) return 'Lokasi tidak diketahui';
+interface LocationDetails {
+    formatted_address: string;
+    jalan: string;
+    desa: string;
+    kecamatan: string;
+    kabupaten: string;
+    provinsi: string;
+}
+
+async function reverseGeocode(lat: number, lng: number): Promise<LocationDetails> {
+    const defaultRes = {
+        formatted_address: `Lat: ${lat.toFixed(4)}, Lng: ${lng.toFixed(4)}`,
+        jalan: '-', desa: '-', kecamatan: '-', kabupaten: '-', provinsi: '-'
+    };
+    if (!GOOGLE_MAPS_API_KEY) return defaultRes;
+    
     try {
         const url = `https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${GOOGLE_MAPS_API_KEY}`;
         const res = await axios.get(url);
         if (res.data.status === 'OK' && res.data.results.length > 0) {
             const result = res.data.results[0];
+            let jalan = '';
+            let desa = '';
             let kecamatan = '';
             let kabupaten = '';
+            let provinsi = '';
+            
             for (const component of result.address_components) {
+                if (component.types.includes('route')) jalan = component.long_name;
+                if (component.types.includes('administrative_area_level_4') || component.types.includes('sublocality_level_1') || component.types.includes('sublocality')) desa = component.long_name;
                 if (component.types.includes('administrative_area_level_3')) kecamatan = component.long_name;
                 if (component.types.includes('administrative_area_level_2')) kabupaten = component.long_name;
+                if (component.types.includes('administrative_area_level_1')) provinsi = component.long_name;
             }
-            if (kecamatan && kabupaten) return `Kec. ${kecamatan}, ${kabupaten}`;
-            if (kabupaten) return kabupaten;
-            return result.formatted_address;
+            
+            return {
+                formatted_address: result.formatted_address,
+                jalan: jalan || '-',
+                desa: desa || '-',
+                kecamatan: kecamatan || '-',
+                kabupaten: kabupaten || '-',
+                provinsi: provinsi || '-'
+            };
         }
     } catch (e) {
         console.error('Geocoding error:', e);
     }
-    return `Lat: ${lat.toFixed(4)}, Lng: ${lng.toFixed(4)}`;
+    return defaultRes;
 }
 
 // ----------------------------------------------------------------------
@@ -625,9 +652,15 @@ export const processSpatialHotspots = functions.scheduler.onSchedule(
             const chunk = clusteredHotspots.slice(i, i + chunkSize);
             
             await Promise.all(chunk.map(async (hotspot: any) => {
-                // Check if we need reverse geocoding
+                // Always do reverse geocoding to get detailed address
                 if (!hotspot.location || hotspot.location.startsWith('Lat:')) {
-                    hotspot.location = await reverseGeocode(hotspot.centroid.latitude, hotspot.centroid.longitude);
+                    const locDetails = await reverseGeocode(hotspot.centroid.latitude, hotspot.centroid.longitude);
+                    hotspot.location = locDetails.formatted_address;
+                    hotspot.jalan = locDetails.jalan;
+                    hotspot.desa = locDetails.desa;
+                    hotspot.kecamatan = locDetails.kecamatan;
+                    hotspot.kabupaten = locDetails.kabupaten;
+                    hotspot.provinsi = locDetails.provinsi;
                 }
                 
                 const docRef = collectionRef.doc(hotspot.id);
