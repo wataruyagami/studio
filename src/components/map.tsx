@@ -49,6 +49,7 @@ import {
   Trees,
   Hand,
   Lock,
+  Share2,
 } from 'lucide-react';
 import {Button} from './ui/button';
 import {useToast} from '@/hooks/use-toast';
@@ -817,6 +818,60 @@ export function MapComponent({
     }
   }, [validMarkers, isHotspotMarker, onMarkerClick]);
 
+  const handleShare = async (data: any, type: 'hotspot' | 'regular') => {
+    let shareText = '';
+    
+    if (type === 'hotspot') {
+      shareText = `🚨 INFORMASI HOTSPOT (TITIK API) 🚨\n\n`;
+      shareText += `Status: ${data.validation_status || data.analysis?.status || 'Terdeteksi'}\n`;
+      shareText += `Confidence: ${data.system_confidence_score || data.analysis?.system_confidence_score || '-'}%\n`;
+      shareText += `Koordinat: ${data.lat?.toFixed(5)}, ${data.lng?.toFixed(5)}\n`;
+      shareText += `Radius Area: ± ${Math.round(data.centroid?.radius_meters || 1100)} meter\n`;
+      shareText += `Waktu: ${formatTimeRange(
+                          data.first_detected,
+                          data.last_detected,
+                          data.acq_date,
+                          data.acq_time
+                        )}\n`;
+      const desa = geoLocationData.desa !== '-' && !geoLocationData.isLoading ? geoLocationData.desa : (data.desa || '-');
+      const kecamatan = geoLocationData.kecamatan !== '-' && !geoLocationData.isLoading ? geoLocationData.kecamatan : (data.kecamatan || '-');
+      const kab = geoLocationData.kabupaten !== '-' && !geoLocationData.isLoading ? geoLocationData.kabupaten : (data.kabupaten || 'Kutai Kartanegara');
+      shareText += `Lokasi: Desa ${desa}, Kec. ${kecamatan}, ${kab}\n\n`;
+      if (data.source_detections && data.source_detections.length > 0) {
+        shareText += `Terdeteksi oleh ${data.source_detections.length} satelit.`;
+      } else {
+        shareText += `Sumber: ${data.satellite || 'Satelit NASA'} ${data.instrument ? `(${data.instrument})` : ''}`;
+      }
+    } else {
+      shareText = `📍 INFORMASI ${data.subType?.toUpperCase() || 'LOKASI'} 📍\n\n`;
+      shareText += `Nama: ${data.name}\n`;
+      shareText += `Kategori: ${data.subType}\n`;
+      shareText += `Koordinat: ${data.lat?.toFixed(5)}, ${data.lng?.toFixed(5)}\n`;
+      if (data.location) {
+        shareText += `Lokasi: ${data.location}\n`;
+      }
+    }
+    
+    shareText += `\n\nDibagikan dari Sistem Peta Karhutla Reskukar`;
+
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: type === 'hotspot' ? 'Info Hotspot' : 'Info Lokasi',
+          text: shareText,
+        });
+      } else {
+        await navigator.clipboard.writeText(shareText);
+        toast({
+          title: 'Tersalin',
+          description: 'Informasi berhasil disalin ke clipboard',
+        });
+      }
+    } catch (error) {
+      console.log('Error sharing:', error);
+    }
+  };
+
   const handleGetDirections = (lat: number, lng: number) => {
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
@@ -1041,15 +1096,26 @@ export function MapComponent({
                     </div>
                   )}
                 </div>
-                <Button 
-                    variant="outline" 
-                    size="sm" 
-                    className="w-full mt-3 h-8 border-slate-600 bg-slate-800 text-white hover:bg-slate-700 hover:text-white font-medium"
-                    onClick={() => handleGetDirections(selectedHotspot.lat!, selectedHotspot.lng!)}
-                >
-                    <Navigation className="mr-2 h-3.5 w-3.5 text-sky-400"/>
-                    Dapatkan Rute
-                </Button>
+                <div className="flex gap-2 mt-3">
+                  <Button 
+                      variant="outline" 
+                      size="sm" 
+                      className="flex-1 h-8 border-slate-600 bg-slate-800 text-white hover:bg-slate-700 hover:text-white font-medium"
+                      onClick={() => handleGetDirections(selectedHotspot.lat!, selectedHotspot.lng!)}
+                  >
+                      <Navigation className="mr-2 h-3.5 w-3.5 text-sky-400"/>
+                      Rute
+                  </Button>
+                  <Button 
+                      variant="outline" 
+                      size="sm" 
+                      className="flex-1 h-8 border-slate-600 bg-slate-800 text-white hover:bg-slate-700 hover:text-white font-medium"
+                      onClick={() => handleShare(selectedHotspot, 'hotspot')}
+                  >
+                      <Share2 className="mr-2 h-3.5 w-3.5 text-emerald-400"/>
+                      Bagikan
+                  </Button>
+                </div>
               </div>
             </InfoWindow>
           )}
@@ -1076,15 +1142,26 @@ export function MapComponent({
                   )}
                   <p><strong className="text-white font-semibold">Koordinat Lat/Lng:</strong> {selectedMarker.lat?.toFixed(5)}, {selectedMarker.lng?.toFixed(5)}</p>
                 </div>
-                <Button 
-                    variant="outline" 
-                    size="sm" 
-                    className="w-full mt-3 h-8 border-slate-600 bg-slate-800 text-white hover:bg-slate-700 hover:text-white font-medium"
-                    onClick={() => handleGetDirections(selectedMarker.lat!, selectedMarker.lng!)}
-                >
-                    <Navigation className="mr-2 h-3.5 w-3.5 text-sky-400"/>
-                    Dapatkan Rute
-                </Button>
+                <div className="flex gap-2 mt-3">
+                  <Button 
+                      variant="outline" 
+                      size="sm" 
+                      className="flex-1 h-8 border-slate-600 bg-slate-800 text-white hover:bg-slate-700 hover:text-white font-medium"
+                      onClick={() => handleGetDirections(selectedMarker.lat!, selectedMarker.lng!)}
+                  >
+                      <Navigation className="mr-2 h-3.5 w-3.5 text-sky-400"/>
+                      Rute
+                  </Button>
+                  <Button 
+                      variant="outline" 
+                      size="sm" 
+                      className="flex-1 h-8 border-slate-600 bg-slate-800 text-white hover:bg-slate-700 hover:text-white font-medium"
+                      onClick={() => handleShare(selectedMarker, 'regular')}
+                  >
+                      <Share2 className="mr-2 h-3.5 w-3.5 text-emerald-400"/>
+                      Bagikan
+                  </Button>
+                </div>
               </div>
             </InfoWindow>
           )}
