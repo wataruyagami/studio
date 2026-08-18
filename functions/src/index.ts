@@ -53,7 +53,7 @@ interface HotspotRawItem {
 // ----------------------------------------------------------------------
 // Geocoding Helper
 // ----------------------------------------------------------------------
-interface LocationDetails {
+export interface LocationDetails {
     formatted_address: string;
     jalan: string;
     desa: string;
@@ -70,37 +70,40 @@ async function reverseGeocode(lat: number, lng: number): Promise<LocationDetails
     if (!GOOGLE_MAPS_API_KEY) return defaultRes;
     
     try {
-        const url = `https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${GOOGLE_MAPS_API_KEY}`;
+        const url = `https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${GOOGLE_MAPS_API_KEY}&language=id`;
         const res = await axios.get(url);
         if (res.data.status === 'OK' && res.data.results.length > 0) {
             const result = res.data.results[0];
-            let jalan = '';
-            let desa = '';
-            let kecamatan = '';
-            let kabupaten = '';
-            let provinsi = '';
-            
+            let jalan = '-', desa = '-', kecamatan = '-', kabupaten = '-', provinsi = '-';
             for (const component of result.address_components) {
-                if (component.types.includes('route')) jalan = component.long_name;
-                if (component.types.includes('administrative_area_level_4') || component.types.includes('sublocality_level_1') || component.types.includes('sublocality')) desa = component.long_name;
-                if (component.types.includes('administrative_area_level_3')) kecamatan = component.long_name;
-                if (component.types.includes('administrative_area_level_2')) kabupaten = component.long_name;
-                if (component.types.includes('administrative_area_level_1')) provinsi = component.long_name;
+                const types = component.types;
+                if (types.includes('route')) jalan = component.long_name;
+                if (
+                    types.includes('administrative_area_level_4') ||
+                    types.includes('locality') ||
+                    types.includes('sublocality_level_1') ||
+                    types.includes('sublocality')
+                ) {
+                    desa = component.long_name;
+                }
+                if (types.includes('administrative_area_level_3')) kecamatan = component.long_name;
+                if (types.includes('administrative_area_level_2')) kabupaten = component.long_name;
+                if (types.includes('administrative_area_level_1')) provinsi = component.long_name;
             }
-            
             return {
                 formatted_address: result.formatted_address,
-                jalan: jalan || '-',
-                desa: desa || '-',
-                kecamatan: kecamatan || '-',
-                kabupaten: kabupaten || '-',
-                provinsi: provinsi || '-'
+                jalan,
+                desa,
+                kecamatan,
+                kabupaten,
+                provinsi
             };
         }
+        return defaultRes;
     } catch (e) {
         console.error('Geocoding error:', e);
+        return defaultRes;
     }
-    return defaultRes;
 }
 
 // ----------------------------------------------------------------------
@@ -630,19 +633,29 @@ export const processSpatialHotspots = functions.scheduler.onSchedule(
 
         // 4. Batch Write to Firestore (validated_hotspots)
         const collectionRef = db.collection('validated_hotspots');
+        const now = admin.firestore.Timestamp.now();
+        const twoDaysAgo = new Date(Date.now() - 48 * 60 * 60 * 1000);
         
         // 4.1. Clean up old records (older than 48h)
-        const oldDocsSnapshot = await collectionRef.where('expiresAt', '<=', new Date()).get();
-        if (!oldDocsSnapshot.empty) {
-            console.log(`Menghapus ${oldDocsSnapshot.size} dokumen kadaluarsa (> 48 jam) pada validated_hotspots...`);
+        const oldDocsSnapshot = await collectionRef.where('expiresAt', '<=', now.toDate()).get();
+        const stagnantDocsSnapshot = await collectionRef.where('analysis.last_updated_at', '<', twoDaysAgo.toISOString()).get();
+        
+        const docsToDelete = new Map<string, FirebaseFirestore.DocumentReference>();
+        oldDocsSnapshot.docs.forEach(doc => docsToDelete.set(doc.id, doc.ref));
+        stagnantDocsSnapshot.docs.forEach(doc => docsToDelete.set(doc.id, doc.ref));
+
+        if (docsToDelete.size > 0) {
+            console.log(`Menghapus ${docsToDelete.size} dokumen kadaluarsa atau stagnan pada validated_hotspots...`);
             const deleteBatch = db.batch();
-            oldDocsSnapshot.docs.forEach(doc => {
-                deleteBatch.delete(doc.ref);
-            });
+            docsToDelete.forEach(ref => deleteBatch.delete(ref));
             await deleteBatch.commit();
         }
 
-        // 4.2. Insert New / Overwrite Existing Validated Hotspots
+        // Fetch remaining active hotspots to match against
+        const activeHotspotsSnapshot = await collectionRef.get();
+        const activeHotspots = activeHotspotsSnapshot.docs.map(d => ({ id: d.id, data: d.data() }));
+
+        // 4.2. Insert New / Update Existing Validated Hotspots
         let batch = db.batch();
         let operationCounter = 0;
         let batchCount = 0;
@@ -663,8 +676,67 @@ export const processSpatialHotspots = functions.scheduler.onSchedule(
                     hotspot.provinsi = locDetails.provinsi;
                 }
                 
-                const docRef = collectionRef.doc(hotspot.id);
-                batch.set(docRef, hotspot, { merge: true });
+                // Spatial Matching (2km radius)
+                let matchedActiveDoc = null;
+                let minDistance = 2.0;
+
+                for (const ah of activeHotspots) {
+                    const ahLat = ah.data.centroid?.latitude ?? ah.data.latitude;
+                    const ahLng = ah.data.centroid?.longitude ?? ah.data.longitude;
+                    if (ahLat == null || ahLng == null) continue;
+                    
+                    const dist = turf.distance(
+                        turf.point([ahLng, ahLat]),
+                        turf.point([hotspot.centroid.longitude, hotspot.centroid.latitude]),
+                        { units: 'kilometers' }
+                    );
+
+                    if (dist < minDistance) {
+                        minDistance = dist;
+                        matchedActiveDoc = ah;
+                    }
+                }
+
+                if (matchedActiveDoc) {
+                    // Update existing document safely
+                    const docRef = collectionRef.doc(matchedActiveDoc.id);
+                    const existingAnalysis = matchedActiveDoc.data.analysis || {};
+                    
+                    let updatedStatus = existingAnalysis.status || hotspot.analysis.status;
+                    // Only overwrite if it was Unverified AND system score increased to high confidence
+                    if (existingAnalysis.status?.toLowerCase().includes('unverified') && hotspot.analysis.system_confidence_score >= 80) {
+                        updatedStatus = hotspot.analysis.status;
+                    }
+
+                    const updateData: any = {
+                        ...hotspot,
+                        id: matchedActiveDoc.id,
+                        createdAt: matchedActiveDoc.data.createdAt, // keep original
+                        analysis: {
+                            ...hotspot.analysis,
+                            status: updatedStatus,
+                            first_detected_at: existingAnalysis.first_detected_at || hotspot.analysis.first_detected_at
+                        }
+                    };
+
+                    // Keep existing IUP info if it was manually set or lost
+                    if (matchedActiveDoc.data.insideIup && !hotspot.insideIup) {
+                        updateData.insideIup = matchedActiveDoc.data.insideIup;
+                        updateData.iupName = matchedActiveDoc.data.iupName;
+                        updateData.iupKomoditas = matchedActiveDoc.data.iupKomoditas;
+                        updateData.iupTahapan = matchedActiveDoc.data.iupTahapan;
+                        updateData.name = matchedActiveDoc.data.name;
+                        updateData.subType = matchedActiveDoc.data.subType;
+                    }
+
+                    batch.update(docRef, updateData);
+                } else {
+                    // Create new document with auto ID to prevent collisions
+                    const docRef = collectionRef.doc();
+                    hotspot.id = docRef.id;
+                    batch.set(docRef, hotspot);
+                }
+
                 operationCounter++;
             }));
 
@@ -680,8 +752,6 @@ export const processSpatialHotspots = functions.scheduler.onSchedule(
             await batch.commit();
             console.log(`Final batch upload selesai.`);
         }
-
-
 
         console.log('Selesai memproses dan menyimpan data hotspot tervalidasi.');
     } catch (error) {

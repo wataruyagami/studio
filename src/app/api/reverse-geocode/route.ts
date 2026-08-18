@@ -54,7 +54,12 @@ export async function GET(request: Request) {
 
             for (const component of addressComponents) {
                 const types = component.types;
-                if (types.includes('administrative_area_level_4') || types.includes('locality')) {
+                if (
+                    types.includes('administrative_area_level_4') ||
+                    types.includes('locality') ||
+                    types.includes('sublocality_level_1') ||
+                    types.includes('sublocality')
+                ) {
                     desa = component.long_name;
                 }
                 if (types.includes('administrative_area_level_3')) {

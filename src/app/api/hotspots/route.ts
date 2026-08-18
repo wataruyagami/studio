@@ -30,27 +30,46 @@ export async function GET(request: Request) {
 
     try {
       const snapshot = await firestore.collection('validated_hotspots').get();
-      hotspots = snapshot.docs.map(doc => {
-        const data = doc.data();
-        if (data.createdAt && typeof data.createdAt.toDate === 'function') {
-          data.createdAt = data.createdAt.toDate().toISOString();
-        }
-        if (data.expiresAt && typeof data.expiresAt.toDate === 'function') {
-          data.expiresAt = data.expiresAt.toDate().toISOString();
-        }
-        const systemScore = data.analysis?.system_confidence_score ?? data.confidenceScore ?? 0;
-        const validationStatus = data.analysis?.status || data.statusLabel || '';
-        return {
-          ...data,
-          latitude: data.centroid ? data.centroid.latitude : data.latitude,
-          longitude: data.centroid ? data.centroid.longitude : data.longitude,
-          name: data.source_detections ? `Hotspot (${data.analysis?.total_satellites_detected || 1} Sensor)` : (data.name || 'Titik Panas'),
-          subType: `${validationStatus} - Skor: ${systemScore}%`,
-          system_confidence_score: systemScore,
-          validation_status: validationStatus,
-          isHotspot: true,
-        };
-      });
+      const now = new Date();
+      const twoDaysAgo = new Date(now.getTime() - 48 * 60 * 60 * 1000);
+      
+      hotspots = snapshot.docs
+        .map(doc => {
+          const data = doc.data();
+          if (data.createdAt && typeof data.createdAt.toDate === 'function') {
+            data.createdAt = data.createdAt.toDate().toISOString();
+          }
+          if (data.expiresAt && typeof data.expiresAt.toDate === 'function') {
+            data.expiresAt = data.expiresAt.toDate().toISOString();
+          }
+          const systemScore = data.analysis?.system_confidence_score ?? data.confidenceScore ?? 0;
+          const validationStatus = data.analysis?.status || data.statusLabel || '';
+          return {
+            ...data,
+            latitude: data.centroid ? data.centroid.latitude : data.latitude,
+            longitude: data.centroid ? data.centroid.longitude : data.longitude,
+            name: data.source_detections ? `Hotspot (${data.analysis?.total_satellites_detected || 1} Sensor)` : (data.name || 'Titik Panas'),
+            subType: `${validationStatus} - Skor: ${systemScore}%`,
+            system_confidence_score: systemScore,
+            validation_status: validationStatus,
+            isHotspot: true,
+          };
+        })
+        .filter((h: any) => {
+          // Filter out documents that should have been deleted by the background job
+          if (h.expiresAt) {
+            const exp = new Date(h.expiresAt);
+            if (exp <= now) return false;
+          }
+          if (h.analysis?.last_updated_at) {
+            const lastUpdated = new Date(h.analysis.last_updated_at);
+            if (lastUpdated < twoDaysAgo) return false;
+          } else if (h.createdAt) {
+            const created = new Date(h.createdAt);
+            if (created < twoDaysAgo) return false;
+          }
+          return true;
+        });
     } catch (dbErr) {
       console.warn("Firestore validated_hotspots fetch error:", dbErr);
     }

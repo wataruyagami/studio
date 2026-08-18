@@ -739,46 +739,22 @@ export function MapComponent({
     desa: '-', kecamatan: '-', kabupaten: '-', provinsi: '-', isLoading: false,
   });
   // Cache for reverse geocode results to avoid refetching
-  const geoCache = useRef<Record<string, Omit<GeoLocationData, 'isLoading'>>>({});
+  const geoCache = useRef<Record<string, Omit<GeoLocationData, 'isLoading' & { fullAddress?: string }>>>({});
 
-  // Fetch reverse geocoding data when a hotspot is selected
+  // Reset loading state when a new hotspot is selected
   useEffect(() => {
     if (!selectedHotspot || selectedHotspot.lat == null || selectedHotspot.lng == null) {
       return;
     }
-
     const cacheKey = `${selectedHotspot.lat.toFixed(4)}_${selectedHotspot.lng.toFixed(4)}`;
     const cached = geoCache.current[cacheKey];
     if (cached) {
       setGeoLocationData({ ...cached, isLoading: false });
-      return;
+    } else {
+      setGeoLocationData({ desa: '-', kecamatan: '-', kabupaten: '-', provinsi: '-', isLoading: true });
     }
-
-    // Show loading state immediately
-    setGeoLocationData({ desa: '-', kecamatan: '-', kabupaten: '-', provinsi: '-', isLoading: true });
-
-    const controller = new AbortController();
-    cachedFetch(`/api/reverse-geocode?lat=${selectedHotspot.lat}&lng=${selectedHotspot.lng}`, {
-      signal: controller.signal,
-    }, 24 * 60 * 60 * 1000)
-      .then(data => {
-        const result = {
-          desa: data.desa || '-',
-          kecamatan: data.kecamatan || '-',
-          kabupaten: data.kabupaten || '-',
-          provinsi: data.provinsi || '-',
-        };
-        geoCache.current[cacheKey] = result;
-        setGeoLocationData({ ...result, isLoading: false });
-      })
-      .catch(err => {
-        if (err.name !== 'AbortError') {
-          setGeoLocationData({ desa: '-', kecamatan: '-', kabupaten: '-', provinsi: '-', isLoading: false });
-        }
-      });
-
-    return () => controller.abort();
   }, [selectedHotspot]);
+
   const apiKey = GOOGLE_MAPS_API_KEY;
   const { toast } = useToast();
 
@@ -1019,6 +995,25 @@ export function MapComponent({
             onMarkerClick={handleMarkerClick}
           />
 
+          {/* Client-side Geocoding for selected hotspot */}
+          {selectedHotspot && !geoCache.current[`${selectedHotspot.lat?.toFixed(4)}_${selectedHotspot.lng?.toFixed(4)}`] && (
+            <HotspotGeocoder
+              lat={selectedHotspot.lat!}
+              lng={selectedHotspot.lng!}
+              onResult={(res) => {
+                const cacheKey = `${selectedHotspot.lat?.toFixed(4)}_${selectedHotspot.lng?.toFixed(4)}`;
+                if (res) {
+                  geoCache.current[cacheKey] = res;
+                  setGeoLocationData({ ...res, isLoading: false });
+                } else {
+                  const fallback = { desa: '-', kecamatan: '-', kabupaten: '-', provinsi: '-' };
+                  geoCache.current[cacheKey] = fallback;
+                  setGeoLocationData({ ...fallback, isLoading: false });
+                }
+              }}
+            />
+          )}
+
           {/* Hotspot InfoWindow popup (managed internally) */}
           {selectedHotspot && (
             <InfoWindow
@@ -1063,9 +1058,24 @@ export function MapComponent({
                   <p><strong className="text-white font-semibold">Koordinat:</strong> {selectedHotspot.lat?.toFixed(5) ?? '-'}, {selectedHotspot.lng?.toFixed(5) ?? '-'}</p>
                   <p><strong className="text-white font-semibold">Prakiraan Radius Area:</strong> ± {selectedHotspot.centroid?.radius_meters ? Math.round(selectedHotspot.centroid.radius_meters) : 1100} meter</p>
                   <p><strong className="text-white font-semibold">Lokasi:</strong> {geoLocationData.isLoading ? <span className="text-slate-300 italic">Memuat...</span> : (
-                    <>Desa {geoLocationData.desa !== '-' ? geoLocationData.desa : (selectedHotspot.desa || '-')}, Kec. {geoLocationData.kecamatan !== '-' ? geoLocationData.kecamatan : (selectedHotspot.kecamatan || '-')}</>
+                    (() => {
+                      const displayDesa = geoLocationData.desa !== '-' ? geoLocationData.desa : (selectedHotspot.desa || '-');
+                      const displayKec = geoLocationData.kecamatan !== '-' ? geoLocationData.kecamatan : (selectedHotspot.kecamatan || '-');
+                      const displayKab = geoLocationData.kabupaten !== '-' ? geoLocationData.kabupaten : (selectedHotspot.kabupaten || 'Kutai Kartanegara');
+                      
+                      // If both are '-', try to show the raw location string or fullAddress
+                      if (displayDesa === '-' && displayKec === '-') {
+                         const rawLoc = (geoLocationData as any).fullAddress || selectedHotspot.location;
+                         if (rawLoc && !rawLoc.startsWith('Lat:')) {
+                            return <>{rawLoc}</>;
+                         }
+                      }
+                      
+                      return (
+                        <>Desa {displayDesa}, Kec. {displayKec}<br />Kota/Kabupaten: {displayKab}</>
+                      );
+                    })()
                   )}</p>
-                  <p><strong className="text-white font-semibold">Kota/Kabupaten:</strong> {geoLocationData.isLoading ? <span className="text-slate-300 italic">Memuat...</span> : (geoLocationData.kabupaten !== '-' ? geoLocationData.kabupaten : (selectedHotspot.kabupaten || 'Kutai Kartanegara'))}</p>
                   
                   {selectedHotspot.source_detections && selectedHotspot.source_detections.length > 0 ? (
                     <div className="pt-2 mt-2 border-t border-slate-600">
@@ -1175,3 +1185,33 @@ export function MapComponent({
   );
 
 }
+
+const HotspotGeocoder = ({ lat, lng, onResult }: { lat: number, lng: number, onResult: (res: any) => void }) => {
+  const geocodingLibrary = useMapsLibrary('geocoding');
+  
+  useEffect(() => {
+    if (!geocodingLibrary || lat == null || lng == null) return;
+    
+    const geocoder = new geocodingLibrary.Geocoder();
+    geocoder.geocode({ location: { lat, lng }, language: 'id' }, (results, status) => {
+      if (status === 'OK' && results && results.length > 0) {
+        const result = results[0];
+        let desa = '-', kecamatan = '-', kabupaten = '-', provinsi = '-';
+        for (const component of result.address_components) {
+            const types = component.types;
+            if (types.includes('administrative_area_level_4') || types.includes('locality') || types.includes('sublocality_level_1') || types.includes('sublocality')) {
+                desa = component.long_name;
+            }
+            if (types.includes('administrative_area_level_3')) kecamatan = component.long_name;
+            if (types.includes('administrative_area_level_2')) kabupaten = component.long_name;
+            if (types.includes('administrative_area_level_1')) provinsi = component.long_name;
+        }
+        onResult({ desa, kecamatan, kabupaten, provinsi, fullAddress: result.formatted_address });
+      } else {
+        onResult(null);
+      }
+    });
+  }, [geocodingLibrary, lat, lng, onResult]);
+  
+  return null;
+};
