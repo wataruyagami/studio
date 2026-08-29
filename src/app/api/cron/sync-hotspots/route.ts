@@ -5,8 +5,8 @@ export const revalidate = 0;
 
 /**
  * Endpoint for cron jobs (e.g., Vercel Cron, GitHub Actions, or server cron).
- * Triggers full 12-hour spatial validation, batch write of fresh FIRMS hotspots,
- * and hard deletion of stale documents older than 12 hours.
+ * Triggers spatial validation, batch write of fresh FIRMS hotspots,
+ * and hard deletion of stale documents older than 2x24 hours (48 hours).
  */
 export async function GET(request: Request) {
   try {

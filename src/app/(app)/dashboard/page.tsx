@@ -34,7 +34,7 @@ import { HotspotKukarWidget } from "@/components/dashboard/hotspot-kukar-widget"
 
 import { cachedFetch } from '@/lib/data-cache';
 import { useCookieState } from '@/lib/cookie-utils';
-import { cleanupOldHotspotsDirectly } from '@/lib/firestore-hotspot-cleaner';
+import { cleanupOldHotspotsDirectly, autoCleanHotspotsBeyond48Hours } from '@/lib/firestore-hotspot-cleaner';
 
 function AdminDashboard() {
   const { firestore } = useFirebase();
@@ -167,22 +167,32 @@ function AdminDashboard() {
     return () => clearInterval(intervalId);
   }, [fetchLiveHotspots]);
 
-  // Directly clean up Firestore database documents dated before 27 August 2026
+  // Auto-clean Firestore database: Purge documents older than 2x24 hours (48h) & before 27 Aug 2026
   useEffect(() => {
     if (!firestore) return;
-    cleanupOldHotspotsDirectly(firestore, '2026-08-27')
-      .then((res) => {
-        if (res.deletedCount > 0) {
-          console.log(`[Database Cleanup] Berhasil menghapus ${res.deletedCount} dokumen lama (< 27 Agustus 2026) dari database Firestore.`);
+
+    const runAutoClean = async () => {
+      try {
+        // 1. Purge legacy data before 27 Aug 2026
+        await cleanupOldHotspotsDirectly(firestore, '2026-08-27');
+        // 2. Auto-clean rolling 2x24 hours (48 hours)
+        const autoCleanRes = await autoCleanHotspotsBeyond48Hours(firestore, 48);
+        if (autoCleanRes.deletedCount > 0) {
+          console.log(`[Auto-Clean 2x24h] Menghapus ${autoCleanRes.deletedCount} dokumen kadaluarsa (> 48 jam) dari Firestore.`);
           toast({
-            title: 'Pembersihan Database Selesai',
-            description: `${res.deletedCount} data hotspot di bawah 27 Agustus 2026 telah dihapus langsung dari database Firestore.`,
+            title: 'Auto-Cleaning Database 2x24 Jam',
+            description: `${autoCleanRes.deletedCount} data hotspot yang telah melewati 2x24 jam telah dibersihkan otomatis dari database.`,
           });
         }
-      })
-      .catch((err) => {
-        console.warn('[Database Cleanup] Error cleaning up Firestore database:', err);
-      });
+      } catch (err) {
+        console.warn('[Database Auto-Clean] Warning:', err);
+      }
+    };
+
+    runAutoClean();
+    // Run auto-clean periodically every 30 minutes
+    const cleanInterval = setInterval(runAutoClean, 30 * 60 * 1000);
+    return () => clearInterval(cleanInterval);
   }, [firestore, toast]);
   
   // Filter hotspots based on the selected time range and minimum date (>= 27 August 2026)

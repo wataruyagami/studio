@@ -3,7 +3,7 @@ import { firestore } from '@/firebase/server';
 
 // Configurations
 const NASA_FIRMS_API_KEY = '26222161c7f9afa5917b34f92e2ffd4f';
-const DAYS = 1; // 24 hours
+const DAYS = 2; // 2x24 jam (48 jam)
 const SATELLITE_SOURCES = [
   'VIIRS_SNPP_NRT',
   'VIIRS_NOAA20_NRT',
@@ -21,8 +21,8 @@ const GOOGLE_MAPS_API_KEY =
 const BOUNDS = { minLng: 113.8, minLat: -2.5, maxLng: 119.5, maxLat: 2.5 };
 const BBOX_STRING = `${BOUNDS.minLng},${BOUNDS.minLat},${BOUNDS.maxLng},${BOUNDS.maxLat}`;
 
-// Maximum age for hotspot documents before being deleted (12 hours)
-export const MAX_HOTSPOT_AGE_HOURS = 12;
+// Maximum age for hotspot documents before being deleted (2x24 jam = 48 hours)
+export const MAX_HOTSPOT_AGE_HOURS = 48;
 const MAX_HOTSPOT_AGE_MS = MAX_HOTSPOT_AGE_HOURS * 60 * 60 * 1000;
 
 export interface HotspotRawItem {
@@ -858,7 +858,7 @@ export async function syncValidatedHotspots(force = false): Promise<{
 }> {
   const collectionRef = firestore.collection('validated_hotspots');
   const now = new Date();
-  const twelveHoursAgo = new Date(now.getTime() - MAX_HOTSPOT_AGE_MS);
+  const maxAgeDate = new Date(now.getTime() - MAX_HOTSPOT_AGE_MS);
 
   // 1. Check if an update is needed
   if (!force) {
@@ -868,14 +868,14 @@ export async function syncValidatedHotspots(force = false): Promise<{
         const meta = metaDoc.data();
         if (meta?.lastSyncAt) {
           const lastSyncDate = new Date(meta.lastSyncAt);
-          if (now.getTime() - lastSyncDate.getTime() < MAX_HOTSPOT_AGE_MS) {
+          if (now.getTime() - lastSyncDate.getTime() < 30 * 60 * 1000) {
             const snapshot = await collectionRef.get();
             if (!snapshot.empty) {
               const currentDocs = snapshot.docs
                 .map((d) => d.data() as ValidatedHotspotDoc)
                 .filter((d) => {
                   const created = d.createdAt ? new Date(d.createdAt) : null;
-                  return created ? created >= twelveHoursAgo : true;
+                  return created ? created >= maxAgeDate : true;
                 });
 
               if (currentDocs.length > 0) {
@@ -896,7 +896,7 @@ export async function syncValidatedHotspots(force = false): Promise<{
     }
   }
 
-  console.log('🔄 Memulai 12-Hour Hotspot Sync Pipeline...');
+  console.log('🔄 Memulai Hotspot Sync Pipeline (Auto-Clean 2x24 Jam)...');
 
   // 2. Fetch fresh satellite records from NASA FIRMS
   const rawRecords = await fetchNasaFirmsRecords();
@@ -977,7 +977,7 @@ export async function syncValidatedHotspots(force = false): Promise<{
     }
     if (!isStale && data.createdAt) {
       const docDate = typeof data.createdAt.toDate === 'function' ? data.createdAt.toDate() : new Date(data.createdAt);
-      if (docDate < twelveHoursAgo || docDate < minAllowedDate) isStale = true;
+      if (docDate < maxAgeDate || docDate < minAllowedDate) isStale = true;
     } else if (!isStale && data.expiresAt) {
       const expDate = typeof data.expiresAt.toDate === 'function' ? data.expiresAt.toDate() : new Date(data.expiresAt);
       if (expDate <= now) isStale = true;
