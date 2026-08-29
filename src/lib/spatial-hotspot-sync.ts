@@ -830,13 +830,16 @@ export async function syncValidatedHotspots(force = false): Promise<{
 
   for (const h of topHotspots) {
     const docRef = collectionRef.doc(h.id);
+    const score = h.analysis?.system_confidence_score ?? h.confidenceScore ?? 0;
     const docPayload: ValidatedHotspotDoc = {
       ...h,
       id: h.id,
+      system_confidence_score: score,
+      confidenceScore: score,
       createdAt: createdAtIso,
       expiresAt: expiresAtIso,
       syncedAt: createdAtIso,
-    } as ValidatedHotspotDoc;
+    } as unknown as ValidatedHotspotDoc;
 
     batch.set(docRef, docPayload, { merge: true });
     finalHotspotDocs.push(docPayload);
