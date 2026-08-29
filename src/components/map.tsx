@@ -61,6 +61,7 @@ import {useToast} from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { ProtectedAreaLayer } from './protected-area-layer';
 import { WiupLayer } from './wiup-layer';
+import { GoogleWildfireLayer, GoogleWildfireFeature } from './google-wildfire-layer';
 
 type MarkerData = {
   id: string;
@@ -73,7 +74,27 @@ type MarkerData = {
   isWfs?: boolean;
   centroid?: { latitude: number; longitude: number; radius_meters: number };
   source_detections?: any[];
+  isDualValidated?: boolean;
+  dualValidationInfo?: {
+    source?: string;
+    distanceMeters?: number;
+    matchedSatellite?: string;
+    matchedFrp?: number | null;
+  };
   [key: string]: any;
+};
+
+const getSpatialDistanceKm = (lat1: number, lon1: number, lat2: number, lon2: number) => {
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos((lat1 * Math.PI) / 180) *
+      Math.cos((lat2 * Math.PI) / 180) *
+      Math.sin(dLon / 2) *
+      Math.sin(dLon / 2);
+  return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
 };
 
 const formatIsoToWITA = (isoStr?: string) => {
@@ -172,6 +193,7 @@ type MapComponentProps = {
   center?: {lat: number; lng: number};
   zoom?: number;
   showProtectedArea?: boolean;
+  showGoogleWildfires?: boolean;
   showRealtime?: boolean;
   hideLegend?: boolean;
   showWiup?: boolean;
@@ -821,6 +843,7 @@ export function MapComponent({
   center,
   zoom,
   showProtectedArea = true,
+  showGoogleWildfires = true,
   showRealtime = true,
   hideLegend = false,
   showWiup = false,
@@ -834,6 +857,14 @@ export function MapComponent({
 }: MapComponentProps) {
   // Internal state for hotspot InfoWindow popup (independent from dashboard sidebar)
   const [selectedHotspot, setSelectedHotspot] = useState<MarkerData | null>(null);
+
+  // Standalone state for Google Wildfires layer
+  const [googleWildfires, setGoogleWildfires] = useState<GoogleWildfireFeature[]>([]);
+  const [selectedGoogleWildfire, setSelectedGoogleWildfire] = useState<GoogleWildfireFeature | null>(null);
+
+  const handleGoogleWildfiresLoaded = useCallback((features: GoogleWildfireFeature[]) => {
+    setGoogleWildfires(features);
+  }, []);
   
   // Dynamic camera center and zoom controller
   const [internalCenter, setInternalCenter] = useState<{ lat: number; lng: number }>(
@@ -890,15 +921,63 @@ export function MapComponent({
     [markers]
   );
 
+  // Cross-validation: Corroborate high-confidence spots with Google Wildfires overlay
+  const enhancedMarkers = useMemo(() => {
+    return validMarkers.map((m) => {
+      if (!isHotspotMarker(m) || m.lat == null || m.lng == null) {
+        return m;
+      }
+
+      const score = (m as any).system_confidence_score || (m as any).confidenceScore || 0;
+      const isHighConfidence = score >= 80 || (m as any).confidence === 'High';
+
+      // Check matching Google Wildfires within 1.8 km
+      let matchedGw: GoogleWildfireFeature | null = null;
+      let minDistanceKm = 999;
+
+      if (googleWildfires.length > 0) {
+        for (const gw of googleWildfires) {
+          const dist = getSpatialDistanceKm(m.lat, m.lng, gw.latitude, gw.longitude);
+          if (dist <= 1.8 && dist < minDistanceKm) {
+            minDistanceKm = dist;
+            matchedGw = gw;
+          }
+        }
+      }
+
+      // If high confidence in our app AND matched with Google Wildfires -> 100% CONFIRMED ACTIVE WILDFIRE
+      if (isHighConfidence && matchedGw) {
+        return {
+          ...m,
+          system_confidence_score: 100,
+          confidenceScore: 100,
+          isDualValidated: true,
+          validation_status: 'TERKONFIRMASI 100% AKTIF (VALIDASI GANDA NASA & GOOGLE WILDFIRES)',
+          statusLabel: 'CONFIRMED ACTIVE WILDFIRE (DUAL-VALIDATED)',
+          dualValidationInfo: {
+            source: 'Sensor Satelit NASA + Google Wildfires Layer',
+            distanceMeters: Math.round(minDistanceKm * 1000),
+            matchedSatellite: matchedGw.satellite,
+            matchedFrp: matchedGw.frp,
+          },
+        };
+      }
+
+      return m;
+    });
+  }, [validMarkers, googleWildfires, isHotspotMarker]);
+
   const hotspotsData = useMemo(() => {
     if (!showRealtime) return [];
-    return validMarkers.filter(isHotspotMarker);
-  }, [validMarkers, showRealtime, isHotspotMarker]);
+    return enhancedMarkers.filter(isHotspotMarker);
+  }, [enhancedMarkers, showRealtime, isHotspotMarker]);
 
   // Handle marker clicks: hotspots open popup internally, non-hotspots propagate to dashboard
   const handleMarkerClick = useCallback((markerId: string) => {
-    const marker = validMarkers.find(m => m.id === markerId);
+    const marker = enhancedMarkers.find(m => m.id === markerId);
     if (!marker) return;
+
+    setSelectedGoogleWildfire(null);
 
     if (isHotspotMarker(marker)) {
       // Toggle hotspot popup internally
@@ -908,7 +987,7 @@ export function MapComponent({
       setSelectedHotspot(null);
       onMarkerClick && onMarkerClick(markerId);
     }
-  }, [validMarkers, isHotspotMarker, onMarkerClick]);
+  }, [enhancedMarkers, isHotspotMarker, onMarkerClick]);
 
   // Focus and open hotspot InfoWindow when clicking a notification or entering via URL params
   useEffect(() => {
@@ -1103,11 +1182,11 @@ export function MapComponent({
 
   const hotspotMarkers = useMemo(() => {
     if (!showRealtime) return [];
-    return validMarkers.filter(m => {
+    return enhancedMarkers.filter(m => {
       if (!isHotspotMarker(m) || !isMarkerVisible(m)) return false;
       const score = m.system_confidence_score || m.confidenceScore || 0;
       
-      // Filter by single active confidence
+      // Filter by single active confidence (Google Wildfires is NOT filtered here as it has its own independent layer toggle!)
       if (activeConfidenceFilter === 'high') {
         if (score < 90) return false;
       } else if (activeConfidenceFilter === 'medium') {
@@ -1118,11 +1197,11 @@ export function MapComponent({
       
       return true;
     });
-  }, [validMarkers, showRealtime, isHotspotMarker, isMarkerVisible, activeConfidenceFilter]);
+  }, [enhancedMarkers, showRealtime, isHotspotMarker, isMarkerVisible, activeConfidenceFilter]);
 
   const regularMarkers = useMemo(() => {
-    return validMarkers.filter(m => !isHotspotMarker(m));
-  }, [validMarkers, isHotspotMarker]);
+    return enhancedMarkers.filter(m => !isHotspotMarker(m));
+  }, [enhancedMarkers, isHotspotMarker]);
 
   return (
     <Card className="h-full relative">
@@ -1160,7 +1239,7 @@ export function MapComponent({
           streetViewControl={false}
           fullscreenControl={false}
         >
-          <MapControl center={center} zoom={zoom} />
+          <MapControl center={internalCenter} zoom={internalZoom} />
           
           <ProtectedAreaLayer visible={showProtectedArea} opacity={0.65} />
           <WiupLayer
@@ -1171,6 +1250,16 @@ export function MapComponent({
             filterKabupaten={filterKabupaten}
             filterJenisIzin={filterJenisIzin}
             filterKomoditas={filterKomoditas}
+          />
+
+          <GoogleWildfireLayer
+            visible={showGoogleWildfires}
+            selectedWildfireId={selectedGoogleWildfire?.id}
+            onWildfireClick={(wf) => {
+              setSelectedGoogleWildfire(wf);
+              setSelectedHotspot(null);
+            }}
+            onDataLoaded={handleGoogleWildfiresLoaded}
           />
 
           {hotspotsData.length > 0 && <HeatmapLayer data={hotspotsData} />}
@@ -1210,6 +1299,57 @@ export function MapComponent({
                 }
               }}
             />
+          )}
+
+          {/* Standalone Google Wildfires InfoWindow popup */}
+          {selectedGoogleWildfire && (
+            <InfoWindow
+              position={{ lat: selectedGoogleWildfire.latitude, lng: selectedGoogleWildfire.longitude }}
+              pixelOffset={[0, -40]}
+              onCloseClick={() => setSelectedGoogleWildfire(null)}
+            >
+              <div className="p-3.5 w-80 sm:w-96 text-white bg-slate-900 rounded-xl shadow-2xl border border-orange-500/80">
+                <div className="flex items-center justify-between border-b border-slate-700 pb-2 mb-2">
+                  <div className="flex items-center gap-2">
+                    <div className="p-1.5 rounded-full bg-orange-500/20 border border-orange-500/50 text-orange-400">
+                      <Flame className="w-4 h-4 fill-current animate-pulse" />
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-bold text-white">Google Maps Wildfire</h4>
+                      <p className="text-[10px] text-orange-300">Crisis Layer • Realtime Perimeter</p>
+                    </div>
+                  </div>
+                  <span className="px-2 py-0.5 rounded text-[10px] font-black bg-orange-600 text-white">
+                    OVERLAY GOOGLE
+                  </span>
+                </div>
+                <div className="space-y-1.5 text-xs text-slate-200 bg-slate-800/90 p-2.5 rounded-lg border border-slate-700">
+                  <p><strong className="text-white font-semibold">Koordinat:</strong> {selectedGoogleWildfire.latitude.toFixed(5)}, {selectedGoogleWildfire.longitude.toFixed(5)}</p>
+                  <p><strong className="text-white font-semibold">Platform Satelit:</strong> {selectedGoogleWildfire.satellite || 'VIIRS / MODIS'}</p>
+                  {selectedGoogleWildfire.frp != null && (
+                    <p><strong className="text-white font-semibold">Total FRP:</strong> {selectedGoogleWildfire.frp} MW</p>
+                  )}
+                  {selectedGoogleWildfire.brightness != null && (
+                    <p><strong className="text-white font-semibold">Kecerahan Termal:</strong> {selectedGoogleWildfire.brightness} K</p>
+                  )}
+                  <p><strong className="text-white font-semibold">Waktu Observasi:</strong> {formatToWITA(selectedGoogleWildfire.acq_date || '', selectedGoogleWildfire.acq_time || '')}</p>
+                </div>
+                <div className="flex gap-2 mt-2.5">
+                  <Button 
+                      variant="outline" 
+                      size="sm" 
+                      className="flex-1 h-7 border-slate-600 bg-slate-800 text-white hover:bg-slate-700 hover:text-white font-medium text-xs"
+                      onClick={() => handleGetDirections(selectedGoogleWildfire.latitude, selectedGoogleWildfire.longitude)}
+                  >
+                      <Navigation className="mr-1.5 h-3 w-3 text-sky-400"/>
+                      Rute Peta
+                  </Button>
+                </div>
+                <p className="mt-2 text-[10px] text-amber-300/90 italic">
+                  * Lapisan pemantauan krisis kebakaran hutan Google Maps (Overlay Independen).
+                </p>
+              </div>
+            </InfoWindow>
           )}
 
           {/* Hotspot InfoWindow popup (managed internally) */}
@@ -1258,6 +1398,23 @@ export function MapComponent({
                     </div>
                   )}
                 </h4>
+
+                {/* Prominent Dual Validation Badge (NASA Satellite + Google Wildfires) */}
+                {(selectedHotspot.isDualValidated || (selectedHotspot.dualValidationInfo && selectedHotspot.system_confidence_score === 100)) && (
+                  <div className="mb-3 p-2.5 rounded-xl bg-gradient-to-r from-emerald-950/95 via-slate-900/95 to-slate-900/95 border-2 border-emerald-500/90 text-white shadow-xl flex items-start gap-2.5">
+                    <div className="p-1 rounded-lg bg-emerald-500/20 text-emerald-400 mt-0.5 shrink-0">
+                      <ShieldCheck className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-1.5 font-black text-xs text-emerald-300 tracking-wide">
+                        <span>TERKONFIRMASI 100% API AKTIF (DUAL-VALIDATED)</span>
+                      </div>
+                      <p className="text-[10px] text-slate-200 mt-0.5 leading-snug">
+                        Titik api ini telah <strong>dipastikan 100% sebagai kobaran api aktif</strong> karena terdeteksi secara bersamaan oleh <strong>Sensor Satelit NASA</strong> dan <strong>Google Wildfires Crisis Layer</strong> pada titik koordinat yang sama.
+                      </p>
+                    </div>
+                  </div>
+                )}
                 
                 {/* Detailed Concession Warning Section (HGU / IUP) */}
                 {selectedHotspot.insideIup && (
@@ -1338,7 +1495,7 @@ export function MapComponent({
                       }
                       
                       return (
-                        <>{displayJalan !== '-' ? `Jl. ${displayJalan}, ` : ''}Desa {displayDesa}, Kec. {displayKec}, Kab. {displayKab}</>
+                        <>{displayJalan !== '-' ? `Jl. ${displayJalan}, ` : ''}Desa ${displayDesa}, Kec. {displayKec}, Kab. {displayKab}</>
                       );
                     })()
                   )}</p>

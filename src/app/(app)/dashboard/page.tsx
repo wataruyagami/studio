@@ -44,6 +44,7 @@ function AdminDashboard() {
   const [rawHotspotArea, setHotspotArea] = useCookieState<string>('app_hotspot_area', 'kukar');
   const hotspotArea = useMemo(() => (rawHotspotArea === 'kaltim' ? 'kaltim' : 'kukar'), [rawHotspotArea]);
   const [showProtectedArea, setShowProtectedArea] = useCookieState<boolean>('app_show_protected_area', true);
+  const [showGoogleWildfires, setShowGoogleWildfires] = useCookieState<boolean>('app_show_google_wildfires', true);
   const [activeConfidenceFilter, setActiveConfidenceFilter] = useState<'all' | 'high' | 'medium' | 'low'>('all');
   const [isMapFullscreen, setIsMapFullscreen] = useState(false);
   
@@ -566,6 +567,12 @@ function AdminDashboard() {
         </Label>
         <Switch checked={showProtectedArea} onCheckedChange={setShowProtectedArea} id="protected-area-toggle" className="scale-75 data-[state=checked]:bg-emerald-600" />
       </div>
+      <div className="bg-background/65 backdrop-blur-md hover:bg-background/85 transition-all duration-300 rounded-md shadow-md border border-border/50 px-2 flex items-center gap-2 h-9">
+        <Label htmlFor="google-wildfires-toggle" className="text-[11px] cursor-pointer text-muted-foreground font-semibold uppercase tracking-wider flex items-center gap-1">
+          <Flame className="w-3.5 h-3.5 text-orange-500" /> Google Wildfires
+        </Label>
+        <Switch checked={showGoogleWildfires} onCheckedChange={setShowGoogleWildfires} id="google-wildfires-toggle" className="scale-75 data-[state=checked]:bg-orange-600" />
+      </div>
       <div className="bg-background/65 backdrop-blur-md hover:bg-background/85 transition-all duration-300 rounded-md shadow-md border border-border/50">
         <Select value={hotspotArea} onValueChange={(v) => setHotspotArea(v)}>
           <SelectTrigger className="w-[130px] h-9 text-xs bg-transparent border-0">
@@ -863,6 +870,7 @@ function AdminDashboard() {
               selectedMarkerId={selectedItem?.id}
               onMarkerClick={handleItemClick}
               showProtectedArea={showProtectedArea}
+              showGoogleWildfires={showGoogleWildfires}
               showRealtime={true}
               center={selectedItem?.latitude && selectedItem?.longitude ? { lat: selectedItem.latitude, lng: selectedItem.longitude } : undefined}
               zoom={selectedItem ? 14 : undefined}
@@ -891,6 +899,7 @@ function AdminDashboard() {
               selectedMarkerId={selectedItem?.id}
               onMarkerClick={handleItemClick}
               showProtectedArea={showProtectedArea}
+              showGoogleWildfires={showGoogleWildfires}
               showRealtime={true}
               center={selectedItem?.latitude && selectedItem?.longitude ? { lat: selectedItem.latitude, lng: selectedItem.longitude } : undefined}
               zoom={selectedItem ? 14 : undefined}
