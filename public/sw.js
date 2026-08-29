@@ -115,7 +115,7 @@ self.addEventListener('push', (event) => {
   event.waitUntil(self.registration.showNotification(title, options));
 });
 
-// Notification Click Handler - Focuses or opens the dashboard
+// Notification Click Handler - Focuses and navigates directly to the hotspot location on the dashboard
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const targetUrl = event.notification.data?.url || '/dashboard';
@@ -123,7 +123,8 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {
-        if (client.url.includes('/dashboard') && 'focus' in client) {
+        if ('navigate' in client && 'focus' in client) {
+          client.navigate(targetUrl);
           return client.focus();
         }
       }

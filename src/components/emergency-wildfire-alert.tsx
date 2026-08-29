@@ -170,7 +170,7 @@ export function EmergencyWildfireAlert() {
                         icon: '/logo.png',
                         badge: '/logo.png',
                         vibrate: [300, 100, 300, 100, 600],
-                        data: { url: `/dashboard?lat=${data.latitude}&lng=${data.longitude}` },
+                        data: { url: `/dashboard?lat=${data.latitude}&lng=${data.longitude}&hotspotId=${spotId}` },
                         tag: `emergency-wildfire-${spotId}`,
                       } as any);
                     });
@@ -179,7 +179,8 @@ export function EmergencyWildfireAlert() {
                       body,
                       icon: '/logo.png',
                       tag: `emergency-wildfire-${spotId}`,
-                    });
+                      data: { url: `/dashboard?lat=${data.latitude}&lng=${data.longitude}&hotspotId=${spotId}` }
+                    } as any);
                   }
                 } catch (err) {
                   console.warn('[EmergencyAlert] Native notification error:', err);
@@ -221,15 +222,23 @@ export function EmergencyWildfireAlert() {
   if (!activeAlert) return null;
 
   const handleGoToMap = () => {
+    const spot = activeAlert;
     setActiveAlert(null);
+    const targetUrl = `/dashboard?lat=${spot.latitude}&lng=${spot.longitude}&hotspotId=${spot.id}`;
     if (pathname === '/dashboard') {
-      // Trigger map center update via URL params or window event
-      window.history.pushState({}, '', `/dashboard?lat=${activeAlert.latitude}&lng=${activeAlert.longitude}`);
-      window.dispatchEvent(new CustomEvent('sentinel:focus-hotspot', {
-        detail: { lat: activeAlert.latitude, lng: activeAlert.longitude, id: activeAlert.id }
-      }));
+      window.history.pushState({}, '', targetUrl);
+      window.dispatchEvent(
+        new CustomEvent('sentinel:focus-hotspot', {
+          detail: {
+            ...spot,
+            lat: spot.latitude,
+            lng: spot.longitude,
+            id: spot.id,
+          },
+        })
+      );
     } else {
-      router.push(`/dashboard?lat=${activeAlert.latitude}&lng=${activeAlert.longitude}`);
+      router.push(targetUrl);
     }
   };
 

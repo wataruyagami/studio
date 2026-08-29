@@ -834,6 +834,22 @@ export function MapComponent({
 }: MapComponentProps) {
   // Internal state for hotspot InfoWindow popup (independent from dashboard sidebar)
   const [selectedHotspot, setSelectedHotspot] = useState<MarkerData | null>(null);
+  
+  // Dynamic camera center and zoom controller
+  const [internalCenter, setInternalCenter] = useState<{ lat: number; lng: number }>(
+    center || { lat: -0.4439, lng: 116.9856 }
+  );
+  const [internalZoom, setInternalZoom] = useState<number>(zoom || 9);
+
+  // Sync external center and zoom props
+  useEffect(() => {
+    if (center) setInternalCenter(center);
+  }, [center]);
+
+  useEffect(() => {
+    if (zoom !== undefined) setInternalZoom(zoom);
+  }, [zoom]);
+
   // Reverse geocoding data for selected hotspot
   const [geoLocationData, setGeoLocationData] = useState<GeoLocationData>({
     jalan: '-', desa: '-', kecamatan: '-', kabupaten: '-', provinsi: '-', isLoading: false,
@@ -893,6 +909,81 @@ export function MapComponent({
       onMarkerClick && onMarkerClick(markerId);
     }
   }, [validMarkers, isHotspotMarker, onMarkerClick]);
+
+  // Focus and open hotspot InfoWindow when clicking a notification or entering via URL params
+  useEffect(() => {
+    const handleFocusHotspotEvent = (e: any) => {
+      const detail = e.detail || e;
+      if (!detail) return;
+      const lat = typeof detail.lat === 'number' ? detail.lat : parseFloat(detail.lat);
+      const lng = typeof detail.lng === 'number' ? detail.lng : parseFloat(detail.lng);
+      if (isNaN(lat) || isNaN(lng)) return;
+
+      // Pan & Zoom directly to the hotspot location with smooth camera move
+      setInternalCenter({ lat, lng });
+      setInternalZoom(15);
+
+      // Find the matching marker in validMarkers or synthesize one
+      const matchingMarker = validMarkers.find(
+        (m) =>
+          (detail.id && m.id === detail.id) ||
+          (Math.abs((m.lat ?? 0) - lat) < 0.001 && Math.abs((m.lng ?? 0) - lng) < 0.001)
+      );
+
+      if (matchingMarker) {
+        setSelectedHotspot(matchingMarker);
+      } else {
+        setSelectedHotspot({
+          id: detail.id || `spot_${lat.toFixed(4)}_${lng.toFixed(4)}`,
+          name: detail.name || 'Titik Api Terverifikasi',
+          lat,
+          lng,
+          isHotspot: true,
+          system_confidence_score: detail.system_confidence_score || detail.confidenceScore || 100,
+          confidenceScore: detail.confidenceScore || 100,
+          statusLabel: detail.statusLabel || 'HIGH / VERIFIED HOTSPOT',
+          insideIup: detail.insideIup ?? false,
+          concessionType: detail.concessionType,
+          iupName: detail.iupName,
+          iupKomoditas: detail.iupKomoditas,
+          iupTahapan: detail.iupTahapan,
+          total_frp_mw: detail.total_frp_mw || detail.frp,
+          max_brightness_kelvin: detail.max_brightness_kelvin || detail.brightness,
+          time_span_hours: detail.time_span_hours,
+          desa: detail.desa || '-',
+          kecamatan: detail.kecamatan || '-',
+          kabupaten: detail.kabupaten || 'Kutai Kartanegara',
+          provinsi: detail.provinsi || 'Kalimantan Timur',
+          source_detections: detail.source_detections || [],
+          first_detected: detail.first_detected,
+          last_detected: detail.last_detected,
+          acq_date: detail.acq_date,
+          acq_time: detail.acq_time,
+          createdAt: detail.createdAt,
+          location: detail.location || `Lat: ${lat.toFixed(4)}, Lng: ${lng.toFixed(4)}`,
+        });
+      }
+    };
+
+    window.addEventListener('sentinel:focus-hotspot', handleFocusHotspotEvent);
+
+    // Also check URL parameters on mount / refresh
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const urlLat = parseFloat(params.get('lat') || params.get('focusLat') || '');
+      const urlLng = parseFloat(params.get('lng') || params.get('focusLng') || '');
+      const urlId = params.get('hotspotId') || params.get('focusId') || '';
+      if (!isNaN(urlLat) && !isNaN(urlLng)) {
+        setTimeout(() => {
+          handleFocusHotspotEvent({ lat: urlLat, lng: urlLng, id: urlId });
+        }, 400);
+      }
+    }
+
+    return () => {
+      window.removeEventListener('sentinel:focus-hotspot', handleFocusHotspotEvent);
+    };
+  }, [validMarkers]);
 
   const handleShare = async (data: any, type: 'hotspot' | 'regular') => {
     let shareText = '';
@@ -1107,7 +1198,13 @@ export function MapComponent({
                   geoCache.current[cacheKey] = res;
                   setGeoLocationData({ ...res, isLoading: false });
                 } else {
-                  const fallback = { jalan: '-', desa: '-', kecamatan: '-', kabupaten: '-', provinsi: '-' };
+                  const fallback = {
+                    jalan: selectedHotspot.jalan || '-',
+                    desa: selectedHotspot.desa || '-',
+                    kecamatan: selectedHotspot.kecamatan || '-',
+                    kabupaten: selectedHotspot.kabupaten || 'Kutai Kartanegara',
+                    provinsi: selectedHotspot.provinsi || 'Kalimantan Timur',
+                  };
                   geoCache.current[cacheKey] = fallback;
                   setGeoLocationData({ ...fallback, isLoading: false });
                 }
@@ -1122,16 +1219,18 @@ export function MapComponent({
               pixelOffset={[0, -50]}
               onCloseClick={() => setSelectedHotspot(null)}
             >
-              <div className="p-4 w-80 sm:w-96 text-white bg-slate-900 rounded-xl">
-                <h4 className="font-bold text-base text-white flex flex-col gap-1 border-b border-slate-700 pb-2 mb-3">
+              <div className="p-4 w-84 sm:w-[420px] text-white bg-slate-900 rounded-xl shadow-2xl border border-slate-700">
+                <h4 className="font-bold text-base text-white flex flex-col gap-1.5 border-b border-slate-700 pb-2.5 mb-3">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <div className="p-1.5 rounded-full bg-red-500/20 border border-red-500/40 text-red-400">
                         <Flame className="h-4 w-4 fill-current animate-pulse text-amber-400" />
                       </div>
                       <div className="flex flex-col">
-                        <span className="text-sm font-bold text-white tracking-wide">Peringatan Karhutla</span>
-                        <span className="text-[10px] font-medium text-amber-400/90">Google Maps • Realtime Wildfire</span>
+                        <span className="text-sm font-bold text-white tracking-wide">
+                          {selectedHotspot.insideIup ? 'Peringatan Karhutla Konsesi' : 'Peringatan Karhutla'}
+                        </span>
+                        <span className="text-[10px] font-medium text-amber-400/90">Google Maps • Multi-Sensor Realtime</span>
                       </div>
                     </div>
                     <span className="text-xs font-normal text-slate-300 text-right">
@@ -1144,50 +1243,93 @@ export function MapComponent({
                     </span>
                   </div>
                   {selectedHotspot.system_confidence_score != null && (
-                    <div className="flex items-center gap-2 mt-1.5">
+                    <div className="flex items-center gap-2 mt-1">
                       <span className={cn(
-                        "px-2 py-0.5 rounded text-xs font-bold shadow-sm",
-                        selectedHotspot.system_confidence_score >= 90 ? "bg-red-600 text-white border border-red-400/60" :
-                        selectedHotspot.system_confidence_score >= 50 ? "bg-orange-600 text-white border border-orange-400/60" :
-                        "bg-yellow-600 text-white border border-yellow-400/60"
+                        "px-2 py-0.5 rounded text-xs font-black shadow-sm",
+                        selectedHotspot.system_confidence_score >= 90 ? "bg-red-600 text-white border border-red-400/80" :
+                        selectedHotspot.system_confidence_score >= 50 ? "bg-orange-600 text-white border border-orange-400/80" :
+                        "bg-yellow-600 text-white border border-yellow-400/80"
                       )}>
-                        Skor Validitas: {selectedHotspot.system_confidence_score}%
+                        Validitas: {selectedHotspot.system_confidence_score}%
                       </span>
-                      <span className="text-xs font-medium text-slate-200 truncate">
+                      <span className="text-xs font-semibold text-slate-200 truncate">
                         {selectedHotspot.statusLabel || selectedHotspot.validation_status || (selectedHotspot.system_confidence_score >= 90 ? 'HIGH / VERIFIED HOTSPOT' : 'MODERATE CONFIDENCE')}
                       </span>
                     </div>
                   )}
                 </h4>
                 
+                {/* Detailed Concession Warning Section (HGU / IUP) */}
                 {selectedHotspot.insideIup && (
-                  <div className="mb-2.5 p-2.5 rounded-lg bg-red-950/90 border border-red-500/80 text-white shadow-md">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-red-300">
-                      <AlertTriangle className="w-4 h-4 text-red-400 animate-pulse shrink-0" />
-                      <span>TERDETEKSI DI KAWASAN KONSESI BERIZIN</span>
+                  <div className="mb-3 p-3 rounded-xl bg-gradient-to-br from-red-950/95 to-slate-900/95 border-2 border-red-500/80 text-white shadow-xl">
+                    <div className="flex items-center justify-between gap-1.5 border-b border-red-800/70 pb-2 mb-2">
+                      <div className="flex items-center gap-1.5 text-xs font-extrabold text-red-300 tracking-wide uppercase">
+                        <AlertTriangle className="w-4 h-4 text-red-400 animate-pulse shrink-0" />
+                        <span>Kawasan Konsesi Berizin</span>
+                      </div>
+                      <span className="px-2 py-0.5 rounded text-[10px] font-black bg-red-600/90 text-white border border-red-400">
+                        {selectedHotspot.concessionType === 'HGU' ? 'HGU PERKEBUNAN' : 'IUP PERTAMBANGAN'}
+                      </span>
                     </div>
-                    <div className="mt-1.5 text-[11px] space-y-0.5 text-slate-200">
-                      <p><strong className="text-red-200 font-semibold">Nama Konsesi / Perusahaan:</strong> {selectedHotspot.iupName || '-'}</p>
-                      {selectedHotspot.iupKomoditas && <p><strong className="text-slate-300">Komoditas:</strong> {selectedHotspot.iupKomoditas}</p>}
-                      {selectedHotspot.iupTahapan && <p><strong className="text-slate-300">Status Legalitas:</strong> {selectedHotspot.iupTahapan}</p>}
+
+                    <div className="space-y-1.5 text-xs">
+                      <div className="flex justify-between items-start gap-2">
+                        <span className="text-slate-400 text-[11px]">Nama Perusahaan:</span>
+                        <span className="font-bold text-amber-300 text-right text-xs">
+                          {selectedHotspot.iupName || 'Konsesi Berizin'}
+                        </span>
+                      </div>
+                      <div className="flex justify-between items-center gap-2">
+                        <span className="text-slate-400 text-[11px]">Komoditas Izin:</span>
+                        <span className="font-semibold text-slate-200 text-right text-[11px]">
+                          {selectedHotspot.iupKomoditas || '-'}
+                        </span>
+                      </div>
+                      <div className="flex justify-between items-center gap-2">
+                        <span className="text-slate-400 text-[11px]">Status Legalitas:</span>
+                        <span className="font-semibold text-slate-200 text-right text-[11px]">
+                          {selectedHotspot.iupTahapan || 'Aktif Berizin'}
+                        </span>
+                      </div>
+                      <div className="pt-2 border-t border-red-900/60 mt-1.5 text-[10px] text-amber-200/90 leading-relaxed bg-red-950/40 p-2 rounded-lg border border-red-800/40">
+                        <p className="font-semibold text-red-300 mb-0.5">⚠️ Catatan Penyelidikan Unit Tipidter Sat Reskrim:</p>
+                        <p>Pemegang izin memiliki tanggung jawab hukum mutlak atas karhutla di areal konsesi (UU No. 39/2014 & UU Kehutanan). Wajib menyiagakan regu damkar (KTPA), menara pantau, & embung air.</p>
+                      </div>
                     </div>
-                    <p className="mt-1.5 text-[10px] text-amber-300/90 font-medium italic border-t border-red-900/60 pt-1">
-                      * Bahan penyelidikan & klarifikasi kewajiban sarpras karhutla Unit Tipidter Sat Reskrim.
-                    </p>
                   </div>
                 )}
 
-                <div className="mt-2 text-xs space-y-2 bg-slate-800/90 p-3 rounded-lg border border-slate-700 text-white max-h-[40vh] overflow-y-auto">
-                  <p><strong className="text-white font-semibold">Koordinat:</strong> {selectedHotspot.lat?.toFixed(5) ?? '-'}, {selectedHotspot.lng?.toFixed(5) ?? '-'}</p>
-                  <p><strong className="text-white font-semibold">Prakiraan Radius Area:</strong> ± {selectedHotspot.centroid?.radius_meters ? Math.round(selectedHotspot.centroid.radius_meters) : 1100} meter</p>
-                  <p><strong className="text-white font-semibold">Lokasi:</strong> {geoLocationData.isLoading ? <span className="text-slate-300 italic">Memuat...</span> : (
+                {/* Hotspot Full Telemetry Section */}
+                <div className="text-xs space-y-2 bg-slate-800/90 p-3 rounded-lg border border-slate-700 text-white max-h-[42vh] overflow-y-auto">
+                  <div className="grid grid-cols-2 gap-2 text-[11px] bg-slate-900/60 p-2 rounded-lg border border-slate-700/60">
+                    <div>
+                      <span className="text-slate-400 block">Koordinat Geodesi:</span>
+                      <strong className="text-slate-100">{selectedHotspot.lat?.toFixed(5) ?? '-'}, {selectedHotspot.lng?.toFixed(5) ?? '-'}</strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block">Radius Sebaran Api:</span>
+                      <strong className="text-amber-300">± {selectedHotspot.centroid?.radius_meters ? Math.round(selectedHotspot.centroid.radius_meters) : 1100} meter</strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block">Energi Termal (FRP):</span>
+                      <strong className="text-orange-400">{selectedHotspot.total_frp_mw || (selectedHotspot as any).frp || '-'} MW</strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block">Temperatur Maksimal:</span>
+                      <strong className="text-red-400">
+                        {selectedHotspot.max_brightness_kelvin || (selectedHotspot as any).brightness || '-'} K
+                        {selectedHotspot.max_brightness_kelvin || (selectedHotspot as any).brightness ? ` (${Math.round((Number(selectedHotspot.max_brightness_kelvin || (selectedHotspot as any).brightness) - 273.15))}°C)` : ''}
+                      </strong>
+                    </div>
+                  </div>
+
+                  <p className="text-[11px] leading-relaxed"><strong className="text-white font-semibold">Alamat Wilayah:</strong> {geoLocationData.isLoading ? <span className="text-slate-300 italic">Memuat...</span> : (
                     (() => {
                       const displayJalan = geoLocationData.jalan !== '-' ? geoLocationData.jalan : (selectedHotspot.jalan || '-');
                       const displayDesa = geoLocationData.desa !== '-' ? geoLocationData.desa : (selectedHotspot.desa || '-');
                       const displayKec = geoLocationData.kecamatan !== '-' ? geoLocationData.kecamatan : (selectedHotspot.kecamatan || '-');
                       const displayKab = geoLocationData.kabupaten !== '-' ? geoLocationData.kabupaten : (selectedHotspot.kabupaten || 'Kutai Kartanegara');
                       
-                      // If both are '-', try to show the raw location string or fullAddress
                       if (displayDesa === '-' && displayKec === '-') {
                          const rawLoc = (geoLocationData as any).fullAddress || selectedHotspot.location;
                          if (rawLoc && !rawLoc.startsWith('Lat:')) {
@@ -1196,7 +1338,7 @@ export function MapComponent({
                       }
                       
                       return (
-                        <>{displayJalan !== '-' ? `Jl. ${displayJalan}, ` : ''}Desa {displayDesa}, Kec. {displayKec}<br />Kota/Kabupaten: {displayKab}</>
+                        <>{displayJalan !== '-' ? `Jl. ${displayJalan}, ` : ''}Desa {displayDesa}, Kec. {displayKec}, Kab. {displayKab}</>
                       );
                     })()
                   )}</p>
@@ -1204,13 +1346,13 @@ export function MapComponent({
                   {selectedHotspot.source_detections && selectedHotspot.source_detections.length > 0 && (
                     <div className="pt-2 mt-2 border-t border-slate-700">
                       <strong className="text-white font-semibold block mb-1.5 text-[11px]">
-                        Sensor Satelit Terverifikasi ({selectedHotspot.source_detections.length} sumber):
+                        Sensor Satelit Pengonfirmasi ({selectedHotspot.source_detections.length} pass):
                       </strong>
                       <div className="space-y-1.5 max-h-28 overflow-y-auto pr-1">
                         {selectedHotspot.source_detections.map((sat: any, idx: number) => (
-                          <div key={idx} className="bg-slate-900/70 p-2 rounded border border-slate-700/60 text-[11px]">
+                          <div key={idx} className="bg-slate-900/80 p-2 rounded border border-slate-700/70 text-[11px]">
                             <div className="flex justify-between items-center">
-                              <span className="text-orange-300 font-bold">{sat.satellite} ({sat.resolution})</span>
+                              <span className="text-orange-300 font-bold">{sat.platform || sat.satellite} ({sat.resolution || '375m'})</span>
                               <span className="text-slate-300 text-[10px]">{formatToWITA(sat.acq_time.split(' ')[0], sat.acq_time.split(' ')[1])}</span>
                             </div>
                             <div className="flex gap-2.5 mt-1 text-[10px] text-slate-400">
@@ -1225,11 +1367,11 @@ export function MapComponent({
                   )}
 
                   {/* Detail Waktu Observasi & Pengolahan Sistem */}
-                  <div className="pt-2.5 mt-2 border-t border-slate-700 bg-slate-900/90 p-2.5 rounded-lg border border-slate-700/70 space-y-1.5 text-[11px]">
+                  <div className="pt-2 mt-2 border-t border-slate-700 bg-slate-900/90 p-2.5 rounded-lg border border-slate-700/70 space-y-1 text-[11px]">
                     <div className="flex items-start justify-between gap-2">
-                      <span className="flex items-center gap-1.5 text-slate-400 font-medium">
+                      <span className="flex items-center gap-1 text-slate-400 font-medium">
                         <Satellite className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-                        <span>Deteksi Satelit (NASA):</span>
+                        <span>Observasi Satelit:</span>
                       </span>
                       <span className="font-semibold text-slate-200 text-right">
                         {selectedHotspot.acq_date
@@ -1244,9 +1386,9 @@ export function MapComponent({
                     </div>
 
                     <div className="flex items-start justify-between gap-2">
-                      <span className="flex items-center gap-1.5 text-amber-400 font-medium">
+                      <span className="flex items-center gap-1 text-amber-400 font-medium">
                         <Cpu className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                        <span>Diterima & Diolah Sistem:</span>
+                        <span>Diolah Sistem (WITA):</span>
                       </span>
                       <span className="font-bold text-amber-300 text-right">
                         {formatIsoToWITA(
@@ -1260,24 +1402,25 @@ export function MapComponent({
                     </div>
                   </div>
                 </div>
+
                 <div className="flex gap-2 mt-3">
                   <Button 
                       variant="outline" 
                       size="sm" 
-                      className="flex-1 h-8 border-slate-600 bg-slate-800 text-white hover:bg-slate-700 hover:text-white font-medium"
+                      className="flex-1 h-8 border-slate-600 bg-slate-800 text-white hover:bg-slate-700 hover:text-white font-medium text-xs"
                       onClick={() => handleGetDirections(selectedHotspot.lat!, selectedHotspot.lng!)}
                   >
-                      <Navigation className="mr-2 h-3.5 w-3.5 text-sky-400"/>
-                      Rute
+                      <Navigation className="mr-1.5 h-3.5 w-3.5 text-sky-400"/>
+                      Rute Peta
                   </Button>
                   <Button 
                       variant="outline" 
                       size="sm" 
-                      className="flex-1 h-8 border-slate-600 bg-slate-800 text-white hover:bg-slate-700 hover:text-white font-medium"
+                      className="flex-1 h-8 border-slate-600 bg-slate-800 text-white hover:bg-slate-700 hover:text-white font-medium text-xs"
                       onClick={() => handleShare(selectedHotspot, 'hotspot')}
                   >
-                      <Share2 className="mr-2 h-3.5 w-3.5 text-emerald-400"/>
-                      Bagikan
+                      <Share2 className="mr-1.5 h-3.5 w-3.5 text-emerald-400"/>
+                      Bagikan Info
                   </Button>
                 </div>
               </div>

@@ -554,7 +554,29 @@ export function Header() {
               {notifications.length > 0 ? (
                 <>
                   {notifications.map(notif => (
-                    <DropdownMenuItem key={notif.id} onSelect={() => router.push(notif.targetUrl || '/laporan-polisi')}>
+                    <DropdownMenuItem
+                      key={notif.id}
+                      onSelect={() => {
+                        if (notif.targetUrl) {
+                          if (notif.targetUrl.startsWith('/dashboard')) {
+                            const urlParams = new URLSearchParams(notif.targetUrl.split('?')[1] || '');
+                            const lat = parseFloat(urlParams.get('lat') || '');
+                            const lng = parseFloat(urlParams.get('lng') || '');
+                            const hotspotId = urlParams.get('hotspotId') || '';
+                            if (!isNaN(lat) && !isNaN(lng)) {
+                              window.dispatchEvent(
+                                new CustomEvent('sentinel:focus-hotspot', {
+                                  detail: { lat, lng, id: hotspotId },
+                                })
+                              );
+                            }
+                          }
+                          router.push(notif.targetUrl);
+                        } else {
+                          router.push('/laporan-polisi');
+                        }
+                      }}
+                    >
                       <div className="flex items-start gap-3">
                         {notif.type === 'attention' ? (
                           <AlertTriangle className="h-4 w-4 text-destructive mt-1 flex-shrink-0" />
