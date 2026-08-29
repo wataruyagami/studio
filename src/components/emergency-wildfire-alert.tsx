@@ -318,7 +318,7 @@ export function EmergencyWildfireAlert() {
           </p>
           {activeAlert.insideIup && (
             <p className="text-amber-300 font-semibold pl-5 truncate">
-              ⚠️ Terdeteksi di Kawasan IUP: {activeAlert.iupName || 'Konsesi Tambang/Kebun'}
+              ⚠️ Terdeteksi di Konsesi (HGU/IUP): {activeAlert.iupName || 'Konsesi Tambang/Perkebunan'}
             </p>
           )}
         </div>

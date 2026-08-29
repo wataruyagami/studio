@@ -227,96 +227,150 @@ let cachedWiupFeatures: Array<{
   tahapan: string;
 }> | null = null;
 
-async function loadWiupFeatures() {
-  if (cachedWiupFeatures && cachedWiupFeatures.length > 0) {
-    return cachedWiupFeatures;
+let cachedConcessionFeatures: Array<any> | null = null;
+let lastConcessionFetch = 0;
+
+async function loadConcessionFeatures() {
+  const now = Date.now();
+  if (cachedConcessionFeatures && cachedConcessionFeatures.length > 0 && now - lastConcessionFetch < 60 * 60 * 1000) {
+    return cachedConcessionFeatures;
   }
 
+  const concessions: Array<any> = [];
+
+  // 1. Load WIUP GeoJSON (Mining Concessions)
   try {
     const res = await fetch(WIUP_STORAGE_URL, {
       headers: { 'Cache-Control': 'max-age=86400' },
       next: { revalidate: 86400 },
     });
-    if (!res.ok) throw new Error(`WIUP fetch failed: ${res.status}`);
-    const geojson = await res.json();
-    const features = geojson?.features || [];
+    if (res.ok) {
+      const geojson = await res.json();
+      const features = geojson?.features || [];
+      for (const f of features) {
+        let minLng = Infinity,
+          minLat = Infinity,
+          maxLng = -Infinity,
+          maxLat = -Infinity;
 
-    cachedWiupFeatures = [];
-    for (const f of features) {
-      let minLng = Infinity,
-        minLat = Infinity,
-        maxLng = -Infinity,
-        maxLat = -Infinity;
+        const processCoords = (coords: any) => {
+          if (!coords || !Array.isArray(coords)) return;
+          if (typeof coords[0] === 'number' && typeof coords[1] === 'number') {
+            const lng = coords[0],
+              lat = coords[1];
+            if (lng < minLng) minLng = lng;
+            if (lng > maxLng) maxLng = lng;
+            if (lat < minLat) minLat = lat;
+            if (lat > maxLat) maxLat = lat;
+          } else {
+            for (const c of coords) processCoords(c);
+          }
+        };
 
-      const processCoords = (coords: any) => {
-        if (!coords || !Array.isArray(coords)) return;
-        if (typeof coords[0] === 'number' && typeof coords[1] === 'number') {
-          const lng = coords[0],
-            lat = coords[1];
-          if (lng < minLng) minLng = lng;
-          if (lng > maxLng) maxLng = lng;
-          if (lat < minLat) minLat = lat;
-          if (lat > maxLat) maxLat = lat;
-        } else {
-          for (const c of coords) processCoords(c);
-        }
-      };
+        if (f?.geometry?.coordinates) processCoords(f.geometry.coordinates);
 
-      if (f?.geometry?.coordinates) processCoords(f.geometry.coordinates);
+        const props = f?.properties || {};
+        const name =
+          props.NAMA_PERUSAHAAN ||
+          props.nama_perusahaan ||
+          props.KOMODITAS ||
+          props.nama_iup ||
+          props.NAMA_IUP ||
+          'Kawasan IUP Pertambangan';
+        const komoditas = props.KOMODITAS || props.komoditas || 'Mineral & Batubara';
+        const tahapan = props.TAHAPAN || props.tahapan || 'IUP Aktif';
 
-      const props = f?.properties || {};
-      const name =
-        props.NAMA_PERUSAHAAN ||
-        props.nama_perusahaan ||
-        props.KOMODITAS ||
-        props.nama_iup ||
-        props.NAMA_IUP ||
-        'Kawasan IUP';
-      const komoditas = props.KOMODITAS || props.komoditas || '-';
-      const tahapan = props.TAHAPAN || props.tahapan || '-';
-
-      cachedWiupFeatures.push({
-        geometry: f.geometry,
-        bbox: { minLng, minLat, maxLng, maxLat },
-        name,
-        komoditas,
-        tahapan,
-      });
+        concessions.push({
+          type: 'IUP',
+          geometry: f.geometry,
+          bbox: { minLng, minLat, maxLng, maxLat },
+          name,
+          komoditas,
+          tahapan,
+        });
+      }
     }
   } catch (err: any) {
     console.warn('Could not load WIUP GeoJSON for spatial intersection:', err.message);
-    cachedWiupFeatures = [];
   }
-  return cachedWiupFeatures || [];
+
+  // 2. Load Plantations (HGU) from Firestore
+  try {
+    const plantSnap = await firestore.collection('plantations').get();
+    for (const doc of plantSnap.docs) {
+      const p = doc.data();
+      const lat = p.latitude ?? p.lat;
+      const lng = p.longitude ?? p.lng;
+      if (lat != null && lng != null && !isNaN(lat) && !isNaN(lng)) {
+        const radiusKm = (p.radius || 2500) / 1000;
+        concessions.push({
+          type: 'HGU',
+          isPointRadius: true,
+          latitude: lat,
+          longitude: lng,
+          radiusKm,
+          name: p.title || p.name || 'Perkebunan HGU',
+          komoditas: p.commodity || p.komoditas || 'Kelapa Sawit',
+          tahapan: p.status || 'HGU Perkebunan Aktif',
+          bbox: {
+            minLng: lng - 0.03,
+            maxLng: lng + 0.03,
+            minLat: lat - 0.03,
+            maxLat: lat + 0.03,
+          },
+        });
+      }
+    }
+  } catch (err: any) {
+    console.warn('Could not load plantations for concession check:', err.message);
+  }
+
+  cachedConcessionFeatures = concessions;
+  lastConcessionFetch = now;
+  return concessions;
 }
 
-function checkIupIntersection(lat: number, lng: number, wiupList: Array<any>): {
+function checkConcessionIntersection(lat: number, lng: number, concessionList: Array<any>): {
   insideIup: boolean;
+  concessionType?: 'HGU' | 'IUP';
   iupName?: string;
   iupKomoditas?: string;
   iupTahapan?: string;
 } {
-  if (!wiupList || wiupList.length === 0) return { insideIup: false };
+  if (!concessionList || concessionList.length === 0) return { insideIup: false };
   const pt: [number, number] = [lng, lat];
 
-  for (const item of wiupList) {
+  for (const item of concessionList) {
     const b = item.bbox;
-    // Bounding Box Pre-filter
-    if (lng < b.minLng || lng > b.maxLng || lat < b.minLat || lat > b.maxLat) {
+    if (b && (lng < b.minLng || lng > b.maxLng || lat < b.minLat || lat > b.maxLat)) {
       continue;
     }
 
-    try {
-      if (isPointInGeoJsonGeometry(pt, item.geometry)) {
+    if (item.isPointRadius) {
+      const dist = getHaversineDistanceKm(lat, lng, item.latitude, item.longitude);
+      if (dist <= (item.radiusKm || 2.5)) {
         return {
           insideIup: true,
+          concessionType: 'HGU',
           iupName: item.name,
           iupKomoditas: item.komoditas,
           iupTahapan: item.tahapan,
         };
       }
-    } catch {
-      // Ignore malformed polygon errors
+    } else if (item.geometry) {
+      try {
+        if (isPointInGeoJsonGeometry(pt, item.geometry)) {
+          return {
+            insideIup: true,
+            concessionType: item.type || 'IUP',
+            iupName: item.name,
+            iupKomoditas: item.komoditas,
+            iupTahapan: item.tahapan,
+          };
+        }
+      } catch {
+        // Ignore malformed polygon errors
+      }
     }
   }
 
@@ -909,21 +963,23 @@ export async function syncValidatedHotspots(force = false): Promise<{
   );
   const topHotspots = validatedHotspots.slice(0, 60);
 
-  // 4. Point-in-Polygon Check against WIUP concessions
-  const wiupList = await loadWiupFeatures();
+  // 4. Point-in-Polygon & Spatial Concession Check (HGU Perkebunan & IUP Pertambangan)
+  const concessionList = await loadConcessionFeatures();
   for (const hotspot of topHotspots) {
-    const iupResult = checkIupIntersection(
+    const concessionResult = checkConcessionIntersection(
       hotspot.centroid.latitude,
       hotspot.centroid.longitude,
-      wiupList
+      concessionList
     );
-    if (iupResult.insideIup) {
+    if (concessionResult.insideIup) {
+      const concType = concessionResult.concessionType === 'HGU' ? 'HGU PERKEBUNAN' : 'IUP PERTAMBANGAN';
       (hotspot as any).insideIup = true;
-      (hotspot as any).iupName = iupResult.iupName;
-      (hotspot as any).iupKomoditas = iupResult.iupKomoditas;
-      (hotspot as any).iupTahapan = iupResult.iupTahapan;
-      (hotspot as any).name = `🔥 PERINGATAN IUP: ${iupResult.iupName}`;
-      (hotspot as any).subType = `PERINGATAN: TERDETEKSI DI KAWASAN IUP (${iupResult.iupName}) - ${hotspot.analysis.status}`;
+      (hotspot as any).concessionType = concessionResult.concessionType;
+      (hotspot as any).iupName = concessionResult.iupName;
+      (hotspot as any).iupKomoditas = concessionResult.iupKomoditas;
+      (hotspot as any).iupTahapan = concessionResult.iupTahapan;
+      (hotspot as any).name = `🔥 PERINGATAN KONSESI: ${concessionResult.iupName}`;
+      (hotspot as any).subType = `PERINGATAN: TERDETEKSI DI KAWASAN ${concType} (${concessionResult.iupName}) - ${hotspot.analysis.status}`;
     } else {
       (hotspot as any).insideIup = false;
     }

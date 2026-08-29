@@ -54,6 +54,7 @@ import {
   Clock,
   Cpu,
   Satellite,
+  AlertTriangle,
 } from 'lucide-react';
 import {Button} from './ui/button';
 import {useToast} from '@/hooks/use-toast';
@@ -1159,6 +1160,23 @@ export function MapComponent({
                   )}
                 </h4>
                 
+                {selectedHotspot.insideIup && (
+                  <div className="mb-2.5 p-2.5 rounded-lg bg-red-950/90 border border-red-500/80 text-white shadow-md">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-red-300">
+                      <AlertTriangle className="w-4 h-4 text-red-400 animate-pulse shrink-0" />
+                      <span>TERDETEKSI DI KAWASAN KONSESI BERIZIN</span>
+                    </div>
+                    <div className="mt-1.5 text-[11px] space-y-0.5 text-slate-200">
+                      <p><strong className="text-red-200 font-semibold">Nama Konsesi / Perusahaan:</strong> {selectedHotspot.iupName || '-'}</p>
+                      {selectedHotspot.iupKomoditas && <p><strong className="text-slate-300">Komoditas:</strong> {selectedHotspot.iupKomoditas}</p>}
+                      {selectedHotspot.iupTahapan && <p><strong className="text-slate-300">Status Legalitas:</strong> {selectedHotspot.iupTahapan}</p>}
+                    </div>
+                    <p className="mt-1.5 text-[10px] text-amber-300/90 font-medium italic border-t border-red-900/60 pt-1">
+                      * Bahan penyelidikan & klarifikasi kewajiban sarpras karhutla Unit Tipidter Sat Reskrim.
+                    </p>
+                  </div>
+                )}
+
                 <div className="mt-2 text-xs space-y-2 bg-slate-800/90 p-3 rounded-lg border border-slate-700 text-white max-h-[40vh] overflow-y-auto">
                   <p><strong className="text-white font-semibold">Koordinat:</strong> {selectedHotspot.lat?.toFixed(5) ?? '-'}, {selectedHotspot.lng?.toFixed(5) ?? '-'}</p>
                   <p><strong className="text-white font-semibold">Prakiraan Radius Area:</strong> ± {selectedHotspot.centroid?.radius_meters ? Math.round(selectedHotspot.centroid.radius_meters) : 1100} meter</p>
