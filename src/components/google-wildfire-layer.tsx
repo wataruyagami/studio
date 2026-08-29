@@ -90,35 +90,28 @@ export function GoogleWildfireLayer({
             onClick={() => onWildfireClick && onWildfireClick(wf)}
             zIndex={isSelected ? 999 : 850}
           >
-            <div className="relative group cursor-pointer flex items-center justify-center">
-              {/* Outer pulsing glow */}
-              <span
-                className={cn(
-                  'absolute -inset-2 rounded-full animate-ping opacity-60 pointer-events-none',
-                  isHigh ? 'bg-orange-600' : 'bg-amber-500'
-                )}
-                style={{ animationDuration: '3s' }}
-              />
-
-              {/* Distinct Google Wildfire Crisis Pin */}
+            <div
+              className={cn(
+                "cursor-pointer flex items-center justify-center transition-transform duration-150 transform-gpu",
+                isSelected ? "scale-125 z-50" : "hover:scale-110"
+              )}
+              title={`🔥 Google Maps Wildfire • ${wf.satellite || 'Satelit'} (FRP: ${wf.frp || '-'} MW)`}
+            >
+              {/* Distinct Lightweight Google Wildfire Crisis Pin */}
               <div
                 className={cn(
-                  'relative flex items-center justify-center rounded-full shadow-2xl transition-all duration-200 border-2',
+                  'relative flex items-center justify-center rounded-full shadow-md border-2 border-white',
                   isHigh
-                    ? 'w-8 h-8 bg-gradient-to-tr from-red-600 via-orange-600 to-amber-500 border-white text-white'
-                    : 'w-7 h-7 bg-gradient-to-tr from-orange-600 to-amber-500 border-amber-200 text-white',
-                  isSelected && 'ring-4 ring-orange-400 scale-125 z-50'
+                    ? 'w-7 h-7 bg-red-600 text-white shadow-red-950/50'
+                    : 'w-6 h-6 bg-orange-500 text-white shadow-orange-950/40',
+                  isSelected && 'ring-3 ring-orange-400 shadow-xl'
                 )}
-                title={`🔥 Google Maps Wildfire • ${wf.satellite || 'Satelit'} (FRP: ${wf.frp || '-'} MW)`}
               >
-                <Flame className="w-4 h-4 fill-current drop-shadow text-amber-100 animate-pulse" />
+                <Flame className="w-3.5 h-3.5 fill-current text-white" />
 
-                {/* Google Wildfires Badge Icon */}
-                <span className="absolute -top-1 -right-1 flex h-3 w-3">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-3 w-3 bg-red-600 border border-white items-center justify-center">
-                    <span className="text-[7px] font-black text-white">G</span>
-                  </span>
+                {/* Google Wildfires Small Badge Icon */}
+                <span className="absolute -top-1 -right-1 flex h-3 w-3 rounded-full bg-red-700 border border-white items-center justify-center">
+                  <span className="text-[7px] font-black text-white leading-none">G</span>
                 </span>
               </div>
             </div>

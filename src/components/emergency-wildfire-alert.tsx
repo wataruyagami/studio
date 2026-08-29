@@ -211,16 +211,12 @@ export function EmergencyWildfireAlert() {
     <div 
       role="alert"
       aria-live="assertive"
-      className="fixed top-3 left-1/2 -translate-x-1/2 z-[9999] w-[95%] max-w-2xl bg-red-950/95 border-2 border-red-500 text-white rounded-2xl shadow-2xl backdrop-blur-xl p-4 sm:p-5 transition-all duration-300 animate-in fade-in slide-in-from-top-4 ring-4 ring-red-500/30"
+      className="fixed top-3 left-1/2 -translate-x-1/2 z-[9999] w-[95%] max-w-2xl bg-red-950/95 border border-red-500 text-white rounded-2xl shadow-2xl backdrop-blur-md p-4 sm:p-5 transition-all duration-200 animate-in fade-in slide-in-from-top-4"
     >
-      {/* Background Pulse Glow */}
-      <div className="absolute -inset-0.5 bg-gradient-to-r from-red-600 to-amber-600 rounded-2xl opacity-40 blur-md -z-10 animate-pulse pointer-events-none" />
-
       <div className="flex items-start justify-between gap-3 border-b border-red-800/80 pb-3 mb-3">
         <div className="flex items-center gap-2.5 sm:gap-3">
-          <div className="relative flex items-center justify-center w-10 h-10 rounded-full bg-red-600 text-white shadow-lg shadow-red-900/80 flex-shrink-0">
-            <Flame className="w-6 h-6 animate-pulse text-yellow-200 fill-current" />
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" />
+          <div className="flex items-center justify-center w-9 h-9 rounded-full bg-red-600 text-white shadow-md flex-shrink-0">
+            <Flame className="w-5 h-5 text-yellow-200 fill-current" />
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">

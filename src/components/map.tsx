@@ -473,9 +473,9 @@ const HotspotCircles = ({ markers }: { markers: MarkerData[] }) => {
 };
 
 /**
- * Google Maps Realtime Wildfire Pin Icon
- * Styled in the official Google Maps Crisis Response / Wildfire Layer aesthetic
- * with pulsating radar ripples, high-contrast white border, and thermal fire gradient.
+ * Lightweight Google Maps Hotspot Pin
+ * Optimized for high performance, zero continuous CSS animations,
+ * clear severity distinction, and fast GPU/CPU rendering.
  */
 const GoogleMapsWildfireMarker = ({
   score = 0,
@@ -496,44 +496,29 @@ const GoogleMapsWildfireMarker = ({
   return (
     <div
       className={cn(
-        "relative flex items-center justify-center cursor-pointer transition-all duration-300 transform",
-        isSelected ? "scale-125 z-50" : "hover:scale-115"
+        "cursor-pointer transition-transform duration-150 transform-gpu flex items-center justify-center",
+        isSelected ? "scale-125 z-50" : "hover:scale-110"
       )}
-      title={`🔥 Google Maps Wildfire • ${statusLabel || (isHigh ? 'High Severity' : isMedium ? 'Medium' : 'Low')} (${score > 0 ? `Skor: ${score}%` : 'Terdeteksi'})`}
+      title={`🔥 Hotspot • ${statusLabel || (isHigh ? 'Tinggi' : isMedium ? 'Sedang' : 'Rendah')} (${score > 0 ? `Skor: ${score}%` : 'Terdeteksi'}${insideIup ? ' • Kawasan IUP' : ''})`}
     >
-      {/* Outer pulsating radar beacon for active wildfires */}
-      {isHigh && (
-        <span className="absolute -inset-2 rounded-full bg-red-500/40 animate-ping pointer-events-none" />
-      )}
-      {insideIup && (
-        <span className="absolute -inset-3 rounded-full border-2 border-amber-400/90 animate-pulse pointer-events-none" />
-      )}
-
-      {/* Google Maps Style Wildfire Pin Badge */}
       <div
         className={cn(
-          "relative flex items-center justify-center rounded-full border-2 border-white shadow-xl transition-all",
+          "flex items-center justify-center rounded-full border border-white/90 shadow-md",
           isHigh
-            ? "w-8 h-8 sm:w-9 sm:h-9 bg-gradient-to-tr from-red-700 via-rose-600 to-amber-500 text-white shadow-red-950/70 ring-2 ring-red-500/80"
+            ? "w-7 h-7 bg-red-600 text-white shadow-red-950/50"
             : isMedium
-            ? "w-7 h-7 sm:w-8 sm:h-8 bg-gradient-to-tr from-orange-600 via-amber-500 to-yellow-400 text-white shadow-orange-950/60 ring-1.5 ring-orange-400/80"
-            : "w-6 h-6 sm:w-7 sm:h-7 bg-gradient-to-tr from-amber-600 to-yellow-500 text-white shadow-yellow-950/50 ring-1 ring-yellow-400/60",
-          isSelected && "ring-4 ring-white ring-offset-2 ring-offset-slate-950 shadow-2xl scale-110"
+            ? "w-6 h-6 bg-amber-500 text-white shadow-amber-950/40"
+            : "w-5 h-5 bg-yellow-500 text-slate-950 shadow-yellow-950/30",
+          insideIup && "ring-2 ring-amber-300",
+          isSelected && "ring-3 ring-white ring-offset-1 ring-offset-slate-900 shadow-xl"
         )}
       >
         <Flame
           className={cn(
-            "fill-current drop-shadow",
-            isHigh ? "w-4 h-4 sm:w-5 sm:h-5 text-yellow-100 animate-pulse" : isMedium ? "w-3.5 h-3.5 sm:w-4 sm:h-4 text-yellow-50" : "w-3 h-3 text-white"
+            "fill-current",
+            isHigh ? "w-4 h-4 text-white" : isMedium ? "w-3.5 h-3.5 text-white" : "w-3 h-3 text-slate-900"
           )}
         />
-        {/* Live indicator dot on top right for high-priority fires */}
-        {isHigh && (
-          <span className="absolute -top-0.5 -right-0.5 flex h-2.5 w-2.5">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-yellow-300 opacity-80" />
-            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-yellow-400 border border-white" />
-          </span>
-        )}
       </div>
     </div>
   );
@@ -622,7 +607,7 @@ const getCategoryStyle = (subType: string, isSelected: boolean, isHotspot?: bool
 
     if (isHigh) {
       return {
-        icon: <Flame className="h-3.5 w-3.5 text-red-500 animate-pulse" />,
+        icon: <Flame className="h-3.5 w-3.5 text-red-500" />,
         className: isSelected 
           ? 'w-8 h-8 bg-red-100/90 text-red-600 border-red-500 shadow-lg z-50 ring-2 ring-red-400 opacity-90' 
           : 'w-6 h-6 bg-red-50/70 border-red-300/80 shadow-md hover:scale-110 opacity-70'
