@@ -499,10 +499,21 @@ function isWithinTimeWindow(p1: HotspotRawItem, p2: HotspotRawItem, maxHours = 1
 }
 
 function processAndValidateHotspots(rawItems: HotspotRawItem[], radiusKm = 1.2) {
-  // 1. Filter Noise: Brightness < 310 K diabaikan (pantulan panas tanah/aspal)
+  // 1. Strict Curation Pre-Filter:
+  // - Mengeliminasi pantulan panas matahari / aspal / noise atmosfer (Brightness < 315.0 K)
+  // - Mengeliminasi anomali berkeyakinan rendah (Low Confidence) tanpa intensitas FRP memadai (< 2.0 MW)
   const validRawItems = rawItems.filter((item) => {
     if (item.brightness != null && !isNaN(item.brightness)) {
-      return item.brightness >= 310.0;
+      if (item.brightness < 315.0) return false;
+    }
+    const conf = String(item.confidence || '').toLowerCase();
+    const isLowConf =
+      conf === 'l' ||
+      conf === 'low' ||
+      (parseInt(conf, 10) < 40 && !isNaN(parseInt(conf, 10)));
+    const hasLowFrp = item.frp != null && item.frp < 2.0;
+    if (isLowConf && hasLowFrp) {
+      return false; // Gugurkan noise / pantulan semu
     }
     return true;
   });
@@ -831,7 +842,8 @@ function processAndValidateHotspots(rawItems: HotspotRawItem[], radiusKm = 1.2) 
         isHotspot: true,
       };
     })
-    .filter((h) => h.confidenceScore >= 35);
+    // 4. Strict Post-Scoring Curation: Hanya data terkurasi & lolos perhitungan teliti (Score >= 50%)
+    .filter((h) => h.confidenceScore >= 50);
 }
 
 // ----------------------------------------------------------------------

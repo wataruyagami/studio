@@ -10,9 +10,9 @@ export async function GET(request: Request) {
 
     const syncResult = await syncValidatedHotspots(force);
 
-    // Filter to ensure only high-quality data (score >= 35) is returned
+    // Filter to ensure only rigorously curated and calculated data (score >= 50) is returned
     const filteredHotspots = syncResult.hotspots.filter(
-      (h) => (h.confidenceScore ?? h.analysis?.system_confidence_score ?? 0) >= 35
+      (h) => (h.confidenceScore ?? h.analysis?.system_confidence_score ?? 0) >= 50
     );
 
     const responsePayload = JSON.stringify({
