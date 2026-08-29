@@ -52,7 +52,7 @@ if (!admin.apps.length) {
 const db = admin.firestore();
 // Configurations
 const NASA_FIRMS_API_KEY = '26222161c7f9afa5917b34f92e2ffd4f';
-const DAYS = 2; // Grab last 48 hours
+const DAYS = 1; // Grab last 24 hours
 const SATELLITE_SOURCES = [
     'VIIRS_SNPP_NRT',
     'VIIRS_NOAA20_NRT',
@@ -267,7 +267,12 @@ function isWithinTimeWindow(p1, p2, maxHours = 3.0) {
         const parseDate = (dStr, tStr) => {
             if (!dStr)
                 return 0;
-            const cleanD = dStr.trim().replace(/\//g, '-');
+            let cleanD = dStr.trim().replace(/\//g, '-');
+            // Handle DD-MM-YYYY format
+            const parts = cleanD.split('-');
+            if (parts.length === 3 && parts[2].length === 4) {
+                cleanD = `${parts[2]}-${parts[1]}-${parts[0]}`;
+            }
             let t = (tStr || '00:00').trim();
             if (/^\d{4}$/.test(t)) {
                 t = `${t.substring(0, 2)}:${t.substring(2, 4)}`;
@@ -476,7 +481,7 @@ function spatialClusterAndValidate(rawItems, radiusKm = 1.0) {
             isHotspot: true,
             category: 'Hotspot',
             createdAt: admin.firestore.FieldValue.serverTimestamp(),
-            expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000)
+            expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000)
         };
     }).filter(hotspot => hotspot.analysis.system_confidence_score >= 35);
 }
@@ -484,6 +489,7 @@ function spatialClusterAndValidate(rawItems, radiusKm = 1.0) {
 // Scheduled Engine
 // ----------------------------------------------------------------------
 exports.processSpatialHotspots = functions.scheduler.onSchedule({ schedule: 'every 60 minutes', timeoutSeconds: 540, memory: '1GiB' }, async (event) => {
+    var _a, _b, _c, _d, _e;
     try {
         console.log('Mulai Spatial Engine: Menarik data satelit, clustering, & validasi...');
         let allRecords = [];
@@ -587,35 +593,31 @@ exports.processSpatialHotspots = functions.scheduler.onSchedule({ schedule: 'eve
             }
         }
         console.log(`Terdeteksi ${iupHotspotCount} titik hotspot berada di dalam Kawasan IUP.`);
-        // 4. Batch Write to Firestore (validated_hotspots)
+        // 4. Filter top 60 hotspots per 24 hours based on system confidence score
+        clusteredHotspots.sort((a, b) => b.analysis.system_confidence_score - a.analysis.system_confidence_score);
+        const topHotspots = clusteredHotspots.slice(0, 60);
+        console.log(`Mengambil top ${topHotspots.length} titik paling valid berdasarkan skor algoritma matematis.`);
+        // 5. Batch Write to Firestore (validated_hotspots)
         const collectionRef = db.collection('validated_hotspots');
-        const now = admin.firestore.Timestamp.now();
-        const twoDaysAgo = new Date(Date.now() - 48 * 60 * 60 * 1000);
-        // 4.1. Clean up old records (older than 48h)
-        const oldDocsSnapshot = await collectionRef.where('expiresAt', '<=', now.toDate()).get();
-        const stagnantDocsSnapshot = await collectionRef.where('analysis.last_updated_at', '<', twoDaysAgo.toISOString()).get();
-        const docsToDelete = new Map();
-        oldDocsSnapshot.docs.forEach(doc => docsToDelete.set(doc.id, doc.ref));
-        stagnantDocsSnapshot.docs.forEach(doc => docsToDelete.set(doc.id, doc.ref));
-        if (docsToDelete.size > 0) {
-            console.log(`Menghapus ${docsToDelete.size} dokumen kadaluarsa atau stagnan pada validated_hotspots...`);
-            const deleteBatch = db.batch();
-            docsToDelete.forEach(ref => deleteBatch.delete(ref));
-            await deleteBatch.commit();
-        }
-        // Fetch remaining active hotspots to match against
+        // Fetch all current active hotspots to match against and clear out the rest
         const activeHotspotsSnapshot = await collectionRef.get();
-        const activeHotspots = activeHotspotsSnapshot.docs.map(d => ({ id: d.id, data: d.data() }));
-        // 4.2. Insert New / Update Existing Validated Hotspots
+        const activeHotspots = activeHotspotsSnapshot.docs.map(d => ({ id: d.id, data: d.data(), ref: d.ref, matched: false }));
         let batch = db.batch();
         let operationCounter = 0;
         let batchCount = 0;
+        const checkBatch = async () => {
+            if (operationCounter >= 400) {
+                await batch.commit();
+                console.log(`Batch upload ke-${++batchCount} selesai.`);
+                batch = db.batch();
+                operationCounter = 0;
+            }
+        };
+        // 5.1. Reverse Geocoding in parallel chunks
         const chunkSize = 10;
-        for (let i = 0; i < clusteredHotspots.length; i += chunkSize) {
-            const chunk = clusteredHotspots.slice(i, i + chunkSize);
+        for (let i = 0; i < topHotspots.length; i += chunkSize) {
+            const chunk = topHotspots.slice(i, i + chunkSize);
             await Promise.all(chunk.map(async (hotspot) => {
-                var _a, _b, _c, _d, _e;
-                // Always do reverse geocoding to get detailed address
                 if (!hotspot.location || hotspot.location.startsWith('Lat:')) {
                     const locDetails = await reverseGeocode(hotspot.centroid.latitude, hotspot.centroid.longitude);
                     hotspot.location = locDetails.formatted_address;
@@ -625,54 +627,62 @@ exports.processSpatialHotspots = functions.scheduler.onSchedule({ schedule: 'eve
                     hotspot.kabupaten = locDetails.kabupaten;
                     hotspot.provinsi = locDetails.provinsi;
                 }
-                // Spatial Matching (2km radius)
-                let matchedActiveDoc = null;
-                let minDistance = 2.0;
-                for (const ah of activeHotspots) {
-                    const ahLat = (_b = (_a = ah.data.centroid) === null || _a === void 0 ? void 0 : _a.latitude) !== null && _b !== void 0 ? _b : ah.data.latitude;
-                    const ahLng = (_d = (_c = ah.data.centroid) === null || _c === void 0 ? void 0 : _c.longitude) !== null && _d !== void 0 ? _d : ah.data.longitude;
-                    if (ahLat == null || ahLng == null)
-                        continue;
-                    const dist = turf.distance(turf.point([ahLng, ahLat]), turf.point([hotspot.centroid.longitude, hotspot.centroid.latitude]), { units: 'kilometers' });
-                    if (dist < minDistance) {
-                        minDistance = dist;
-                        matchedActiveDoc = ah;
-                    }
-                }
-                if (matchedActiveDoc) {
-                    // Update existing document safely
-                    const docRef = collectionRef.doc(matchedActiveDoc.id);
-                    const existingAnalysis = matchedActiveDoc.data.analysis || {};
-                    let updatedStatus = existingAnalysis.status || hotspot.analysis.status;
-                    // Only overwrite if it was Unverified AND system score increased to high confidence
-                    if (((_e = existingAnalysis.status) === null || _e === void 0 ? void 0 : _e.toLowerCase().includes('unverified')) && hotspot.analysis.system_confidence_score >= 80) {
-                        updatedStatus = hotspot.analysis.status;
-                    }
-                    const updateData = Object.assign(Object.assign({}, hotspot), { id: matchedActiveDoc.id, createdAt: matchedActiveDoc.data.createdAt, analysis: Object.assign(Object.assign({}, hotspot.analysis), { status: updatedStatus, first_detected_at: existingAnalysis.first_detected_at || hotspot.analysis.first_detected_at }) });
-                    // Keep existing IUP info if it was manually set or lost
-                    if (matchedActiveDoc.data.insideIup && !hotspot.insideIup) {
-                        updateData.insideIup = matchedActiveDoc.data.insideIup;
-                        updateData.iupName = matchedActiveDoc.data.iupName;
-                        updateData.iupKomoditas = matchedActiveDoc.data.iupKomoditas;
-                        updateData.iupTahapan = matchedActiveDoc.data.iupTahapan;
-                        updateData.name = matchedActiveDoc.data.name;
-                        updateData.subType = matchedActiveDoc.data.subType;
-                    }
-                    batch.update(docRef, updateData);
-                }
-                else {
-                    // Create new document with auto ID to prevent collisions
-                    const docRef = collectionRef.doc();
-                    hotspot.id = docRef.id;
-                    batch.set(docRef, hotspot);
-                }
-                operationCounter++;
             }));
-            if (operationCounter >= 400) {
-                await batch.commit();
-                console.log(`Batch upload ke-${++batchCount} selesai.`);
-                batch = db.batch();
-                operationCounter = 0;
+        }
+        // 5.2. Spatial Matching and Batch Write (Sequential)
+        for (const hotspot of topHotspots) {
+            let matchedActiveDoc = null;
+            let minDistance = 2.0;
+            for (const ah of activeHotspots) {
+                if (ah.matched)
+                    continue;
+                const ahLat = (_b = (_a = ah.data.centroid) === null || _a === void 0 ? void 0 : _a.latitude) !== null && _b !== void 0 ? _b : ah.data.latitude;
+                const ahLng = (_d = (_c = ah.data.centroid) === null || _c === void 0 ? void 0 : _c.longitude) !== null && _d !== void 0 ? _d : ah.data.longitude;
+                if (ahLat == null || ahLng == null)
+                    continue;
+                const dist = turf.distance(turf.point([ahLng, ahLat]), turf.point([hotspot.centroid.longitude, hotspot.centroid.latitude]), { units: 'kilometers' });
+                if (dist < minDistance) {
+                    minDistance = dist;
+                    matchedActiveDoc = ah;
+                }
+            }
+            if (matchedActiveDoc) {
+                matchedActiveDoc.matched = true;
+                // Update existing document safely
+                const docRef = matchedActiveDoc.ref;
+                const existingAnalysis = matchedActiveDoc.data.analysis || {};
+                let updatedStatus = existingAnalysis.status || hotspot.analysis.status;
+                // Only overwrite if it was Unverified AND system score increased to high confidence
+                if (((_e = existingAnalysis.status) === null || _e === void 0 ? void 0 : _e.toLowerCase().includes('unverified')) && hotspot.analysis.system_confidence_score >= 80) {
+                    updatedStatus = hotspot.analysis.status;
+                }
+                const updateData = Object.assign(Object.assign({}, hotspot), { id: matchedActiveDoc.id, createdAt: matchedActiveDoc.data.createdAt, analysis: Object.assign(Object.assign({}, hotspot.analysis), { status: updatedStatus, first_detected_at: existingAnalysis.first_detected_at || hotspot.analysis.first_detected_at }) });
+                // Keep existing IUP info if it was manually set or lost
+                if (matchedActiveDoc.data.insideIup && !hotspot.insideIup) {
+                    updateData.insideIup = matchedActiveDoc.data.insideIup;
+                    updateData.iupName = matchedActiveDoc.data.iupName;
+                    updateData.iupKomoditas = matchedActiveDoc.data.iupKomoditas;
+                    updateData.iupTahapan = matchedActiveDoc.data.iupTahapan;
+                    updateData.name = matchedActiveDoc.data.name;
+                    updateData.subType = matchedActiveDoc.data.subType;
+                }
+                batch.update(docRef, updateData);
+            }
+            else {
+                // Create new document with auto ID to prevent collisions
+                const docRef = collectionRef.doc();
+                hotspot.id = docRef.id;
+                batch.set(docRef, hotspot);
+            }
+            operationCounter++;
+            await checkBatch();
+        }
+        // Delete unmatched active hotspots
+        for (const ah of activeHotspots) {
+            if (!ah.matched) {
+                batch.delete(ah.ref);
+                operationCounter++;
+                await checkBatch();
             }
         }
         if (operationCounter > 0) {

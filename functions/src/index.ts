@@ -276,7 +276,14 @@ function isWithinTimeWindow(p1: HotspotRawItem, p2: HotspotRawItem, maxHours = 3
     try {
         const parseDate = (dStr?: string, tStr?: string): number => {
             if (!dStr) return 0;
-            const cleanD = dStr.trim().replace(/\//g, '-');
+            let cleanD = dStr.trim().replace(/\//g, '-');
+            
+            // Handle DD-MM-YYYY format
+            const parts = cleanD.split('-');
+            if (parts.length === 3 && parts[2].length === 4) {
+                cleanD = `${parts[2]}-${parts[1]}-${parts[0]}`;
+            }
+
             let t = (tStr || '00:00').trim();
             if (/^\d{4}$/.test(t)) {
                 t = `${t.substring(0, 2)}:${t.substring(2, 4)}`;
@@ -721,7 +728,7 @@ export const processSpatialHotspots = functions.scheduler.onSchedule(
                 };
 
                 // Keep existing IUP info if it was manually set or lost
-                if (matchedActiveDoc.data.insideIup && !hotspot.insideIup) {
+                if (matchedActiveDoc.data.insideIup && !(hotspot as any).insideIup) {
                     updateData.insideIup = matchedActiveDoc.data.insideIup;
                     updateData.iupName = matchedActiveDoc.data.iupName;
                     updateData.iupKomoditas = matchedActiveDoc.data.iupKomoditas;

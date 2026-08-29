@@ -200,6 +200,19 @@ export function Header() {
 
   const { data: iupHotspots } = useCollection<any>(iupHotspotsQuery);
 
+  // --- Listener for CRITICAL 100% CONFIDENCE HOTSPOTS IN KUKAR ---
+  const critical100HotspotsQuery = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return query(
+      collection(firestore, 'validated_hotspots'),
+      where('system_confidence_score', '>=', 100),
+      orderBy('system_confidence_score', 'desc'),
+      limit(5)
+    );
+  }, [firestore, user]);
+
+  const { data: critical100Hotspots } = useCollection<any>(critical100HotspotsQuery);
+
 
   // Effect for Attention Notifications (Laporan Polisi)
   useEffect(() => {
@@ -333,6 +346,36 @@ export function Header() {
       });
     }
   }, [iupHotspots]);
+
+  // Effect for Critical 100% Confidence Hotspot Notifications in Kukar
+  useEffect(() => {
+    if (isInitialLoad.current) return;
+    if (critical100Hotspots && critical100Hotspots.length > 0) {
+      const kukar100 = critical100Hotspots.filter(c => {
+        const kab = (c.kabupaten || 'Kutai Kartanegara').toLowerCase();
+        return kab.includes('kutai kartanegara') || kab.includes('kukar');
+      });
+
+      if (kukar100.length > 0) {
+        const newNotifs: Notification[] = kukar100.map(c => ({
+          id: `${c.id}-hotspot-100`,
+          title: `🚨 DARURAT (100%): Titik Api di Kukar!`,
+          subtitle: `Lokasi: ${c.desa && c.desa !== '-' ? `Desa ${c.desa}, ` : ''}${c.kecamatan && c.kecamatan !== '-' ? `Kec. ${c.kecamatan}` : c.location || 'Kukar'} - Sensor: ${c.source_detections?.length || 2} Satelit (NASA FIRMS)`,
+          timestamp: c.createdAt || new Date().toISOString(),
+          type: 'attention',
+          targetUrl: `/dashboard?lat=${c.latitude}&lng=${c.longitude}`,
+        }));
+
+        setNotifications(prev => {
+          const existingIds = new Set(prev.map(n => n.id));
+          const filteredNew = newNotifs.filter(n => !existingIds.has(n.id));
+          if (filteredNew.length === 0) return prev;
+          setNotificationCount(cnt => cnt + filteredNew.length);
+          return [...filteredNew, ...prev].slice(0, 15);
+        });
+      }
+    }
+  }, [critical100Hotspots]);
 
   // Handle initial load
   useEffect(() => {

@@ -85,7 +85,7 @@ export function HotspotKukarWidget({ highCount, mediumCount, lowCount, activeFil
             <Flame className="w-3.5 h-3.5 text-red-500 animate-pulse" />
           </div>
           <p className="text-[10px] sm:text-[11px] leading-tight text-muted-foreground select-none">
-            <strong className="text-foreground">High Confidence:</strong> {highCount} titik. Sensor Landsat (30m) / Multi-Sensor.
+            <strong className="text-foreground">High Confidence (≥ 90%):</strong> {highCount} titik. Multi-Sensor / Radiasi Tinggi.
           </p>
         </div>
 
@@ -97,7 +97,7 @@ export function HotspotKukarWidget({ highCount, mediumCount, lowCount, activeFil
             <Flame className="w-3.5 h-3.5 text-orange-500" />
           </div>
           <p className="text-[10px] sm:text-[11px] leading-tight text-muted-foreground select-none">
-            <strong className="text-foreground">Moderate Confidence:</strong> {mediumCount} titik. Sensor VIIRS (375m).
+            <strong className="text-foreground">Moderate Confidence (50–89%):</strong> {mediumCount} titik. Sensor VIIRS (375m).
           </p>
         </div>
 
@@ -109,7 +109,7 @@ export function HotspotKukarWidget({ highCount, mediumCount, lowCount, activeFil
             <Flame className="w-3.5 h-3.5 text-yellow-500" />
           </div>
           <p className="text-[10px] sm:text-[11px] leading-tight text-muted-foreground select-none">
-            <strong className="text-foreground">Low Confidence:</strong> {lowCount} titik. Sensor MODIS (1km).
+            <strong className="text-foreground">Low Confidence (&lt; 50%):</strong> {lowCount} titik. Sensor MODIS / Anomali Rendah.
           </p>
         </div>
       </div>

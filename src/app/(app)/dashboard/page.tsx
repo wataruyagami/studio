@@ -2,11 +2,13 @@
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Landmark, GanttChartSquare, FolderGit2, CheckCircle, List, FileText, ShieldHalf, AlertTriangle, Flame, Trees, ShieldCheck } from "lucide-react";
+import { Landmark, GanttChartSquare, FolderGit2, CheckCircle, List, FileText, ShieldHalf, AlertTriangle, Flame, Trees, ShieldCheck, RefreshCw, Loader2, Maximize2, Minimize2 } from "lucide-react";
 import { MapComponent } from "@/components/map";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
 import { useCollection, useMemoFirebase } from "@/firebase";
 import { collection, query, orderBy, limit, getCountFromServer, where } from "firebase/firestore";
 import type { SectorObject, CriminalCase } from "@/lib/types";
@@ -42,9 +44,21 @@ function AdminDashboard() {
   const hotspotArea = useMemo(() => (rawHotspotArea === 'kaltim' ? 'kaltim' : 'kukar'), [rawHotspotArea]);
   const [showProtectedArea, setShowProtectedArea] = useCookieState<boolean>('app_show_protected_area', true);
   const [activeConfidenceFilter, setActiveConfidenceFilter] = useState<'all' | 'high' | 'medium' | 'low'>('all');
+  const [isMapFullscreen, setIsMapFullscreen] = useState(false);
   
   const [listTypeFilter, setListTypeFilter] = useCookieState<string>('app_dashboard_list_filter', 'all');
   const [listSortOrder, setListSortOrder] = useCookieState<string>('app_dashboard_list_sort', 'newest');
+
+  // Listen to Escape key to exit fullscreen map
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isMapFullscreen) {
+        setIsMapFullscreen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isMapFullscreen]);
 
   const [serverStats, setServerStats] = useState({
     totalMinings: 0,
@@ -100,39 +114,57 @@ function AdminDashboard() {
     return query(collection(firestore, 'criminal_cases'), orderBy('createdAt', 'desc'), limit(100));
   }, [firestore]);
 
+  const { toast } = useToast();
   const [hotspots, setHotspots] = useState<any[]>([]);
   const [isLoadingHotspots, setIsLoadingHotspots] = useState(true);
+  const [isSyncingHotspots, setIsSyncingHotspots] = useState(false);
+  const [lastSyncTime, setLastSyncTime] = useState<string | null>(null);
 
-  // Fetch hotspots directly from NRT API and auto-refresh every 60 minutes
-  useEffect(() => {
-    let isMounted = true;
-    async function fetchLiveHotspots() {
-      setIsLoadingHotspots(true);
-      try {
-        // Fetch hotspots using SWR + ETag cachedFetch (3 mins TTL)
-        const data = await cachedFetch(`/api/hotspots?days=2&area=${encodeURIComponent(hotspotArea)}`, {}, 3 * 60 * 1000);
-        if (isMounted && data && Array.isArray(data.hotspots)) {
+  // Fetch hotspots directly from API and auto-refresh every 60 minutes
+  const fetchLiveHotspots = useCallback(async (force = false) => {
+    if (force) setIsSyncingHotspots(true);
+    else setIsLoadingHotspots(true);
+
+    try {
+      const url = force
+        ? `/api/hotspots?force=true&area=${encodeURIComponent(hotspotArea)}`
+        : `/api/hotspots?days=2&area=${encodeURIComponent(hotspotArea)}`;
+
+      const res = await fetch(url, { method: force ? 'POST' : 'GET', cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && Array.isArray(data.hotspots)) {
           setHotspots(data.hotspots);
-        }
-      } catch (err) {
-        console.error("Failed to fetch live hotspots:", err);
-      } finally {
-        if (isMounted) {
-          setIsLoadingHotspots(false);
+          if (data.lastSync) setLastSyncTime(data.lastSync);
+          if (force) {
+            toast({
+              title: 'Sinkronisasi Satelit Selesai',
+              description: `Berhasil memproses ${data.count || data.hotspots.length} titik panas tervalidasi. (${data.deletedCount || 0} data lama dibersihkan)`,
+            });
+          }
         }
       }
+    } catch (err: any) {
+      console.error("Failed to fetch/sync live hotspots:", err);
+      if (force) {
+        toast({
+          variant: 'destructive',
+          title: 'Gagal Sinkronisasi Satelit',
+          description: err.message || 'Terjadi kesalahan saat memproses data NASA FIRMS.',
+        });
+      }
+    } finally {
+      setIsLoadingHotspots(false);
+      setIsSyncingHotspots(false);
     }
+  }, [hotspotArea, toast]);
 
-    fetchLiveHotspots();
-
+  useEffect(() => {
+    fetchLiveHotspots(false);
     // Auto-refresh hotspot data every 60 minutes
-    const intervalId = setInterval(fetchLiveHotspots, 60 * 60 * 1000);
-
-    return () => {
-      isMounted = false;
-      clearInterval(intervalId);
-    };
-  }, [hotspotArea]);
+    const intervalId = setInterval(() => fetchLiveHotspots(false), 60 * 60 * 1000);
+    return () => clearInterval(intervalId);
+  }, [fetchLiveHotspots]);
  // Run once on mount. A refresh button could re-trigger this.
   
   // Filter hotspots based on the selected time range
@@ -178,8 +210,8 @@ function AdminDashboard() {
 
     let high = 0, medium = 0, low = 0;
     kukarHotspots.forEach(h => {
-      const score = h.system_confidence_score || 0;
-      if (score >= 80) high++;
+      const score = h.system_confidence_score || h.confidenceScore || 0;
+      if (score >= 90) high++;
       else if (score >= 50) medium++;
       else low++;
     });
@@ -392,11 +424,11 @@ function AdminDashboard() {
                     {selectedItem.system_confidence_score} 
                     <Badge variant="outline" className={cn(
                       "text-[10px] ml-1",
-                      (selectedItem.system_confidence_score >= 80 || selectedItem.confidence === 'High') ? "border-rose-500 text-rose-600 bg-rose-50 dark:bg-rose-950/30" : 
+                      (selectedItem.system_confidence_score >= 90 || selectedItem.confidence === 'High') ? "border-rose-500 text-rose-600 bg-rose-50 dark:bg-rose-950/30" : 
                       (selectedItem.system_confidence_score >= 50 || selectedItem.confidence === 'Medium') ? "border-amber-500 text-amber-600 bg-amber-50 dark:bg-amber-950/30" : 
                       "border-yellow-500 text-yellow-600 bg-yellow-50 dark:bg-yellow-950/30"
                     )}>
-                      {selectedItem.confidence || (selectedItem.system_confidence_score >= 80 ? 'High' : selectedItem.system_confidence_score >= 50 ? 'Medium' : 'Low')}
+                      {selectedItem.confidence || (selectedItem.system_confidence_score >= 90 ? 'High' : selectedItem.system_confidence_score >= 50 ? 'Medium' : 'Low')}
                     </Badge>
                   </div>
                 </div>
@@ -438,6 +470,51 @@ function AdminDashboard() {
 
   const MapControls = () => (
     <div className="absolute top-2 right-14 z-10 flex flex-wrap justify-end gap-2 pointer-events-auto">
+      {/* Tombol Fullscreen Maps */}
+      <div className="bg-background/65 backdrop-blur-md hover:bg-background/85 transition-all duration-300 rounded-md shadow-md border border-border/50 flex items-center h-9">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setIsMapFullscreen(!isMapFullscreen)}
+          className="h-9 px-2.5 text-xs gap-1.5 hover:text-primary font-medium"
+          title={isMapFullscreen ? "Keluar Fullscreen (Esc)" : "Fullscreen Peta"}
+        >
+          {isMapFullscreen ? (
+            <>
+              <Minimize2 className="w-3.5 h-3.5 text-rose-500" />
+              <span className="hidden xs:inline">Keluar</span>
+            </>
+          ) : (
+            <>
+              <Maximize2 className="w-3.5 h-3.5 text-primary" />
+              <span className="hidden xs:inline">Fullscreen</span>
+            </>
+          )}
+        </Button>
+      </div>
+      {/* Tombol Sinkronisasi Satelit Manual */}
+      <div className="bg-background/65 backdrop-blur-md hover:bg-background/85 transition-all duration-300 rounded-md shadow-md border border-border/50 flex items-center h-9">
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={isSyncingHotspots}
+          onClick={() => fetchLiveHotspots(true)}
+          className="h-9 px-2.5 text-xs gap-1.5 hover:text-amber-500 font-medium"
+          title={
+            lastSyncTime
+              ? `Terakhir disinkronkan: ${formatDistanceToNow(new Date(lastSyncTime), { addSuffix: true, locale: id })}`
+              : "Sinkronkan & olah data satelit NASA FIRMS terbaru"
+          }
+        >
+          <RefreshCw className={cn("w-3.5 h-3.5 text-amber-500", isSyncingHotspots && "animate-spin")} />
+          <span className="hidden xs:inline">{isSyncingHotspots ? "Menyinkronkan..." : "Sync Satelit"}</span>
+          {lastSyncTime && !isSyncingHotspots && (
+            <span className="hidden lg:inline text-[10px] text-muted-foreground ml-1">
+              ({formatDistanceToNow(new Date(lastSyncTime), { addSuffix: true, locale: id })})
+            </span>
+          )}
+        </Button>
+      </div>
       <div className="bg-background/65 backdrop-blur-md hover:bg-background/85 transition-all duration-300 rounded-md shadow-md border border-border/50 px-2 flex items-center gap-2 h-9">
         <Label htmlFor="protected-area-toggle" className="text-[11px] cursor-pointer text-muted-foreground font-semibold uppercase tracking-wider flex items-center gap-1">
           <Trees className="w-3.5 h-3.5 text-emerald-500" /> Kawasan Lindung
@@ -729,7 +806,12 @@ function AdminDashboard() {
             </ScrollArea>
           </CardContent>
         </Card>
-        <div className="lg:col-span-2 relative h-full min-h-[380px] max-h-[calc(100vh-13rem)] rounded-lg overflow-hidden border">
+        <div className={cn(
+          "relative overflow-hidden transition-all duration-300",
+          isMapFullscreen
+            ? "fixed inset-0 z-[100] w-screen h-screen bg-background rounded-none border-0 m-0 p-0"
+            : "lg:col-span-2 h-full min-h-[380px] max-h-[calc(100vh-13rem)] rounded-lg border"
+        )}>
             <MapControls />
             <MapComponent 
               markers={mapMarkers}
@@ -752,7 +834,12 @@ function AdminDashboard() {
       {/* Mobile Active Tab View (Hidden on Desktop) */}
       <div className="lg:hidden flex-1 flex flex-col min-h-[50vh] overflow-hidden">
         {mobileTab === 'map' && (
-          <div className="h-[55vh] rounded-lg overflow-hidden border relative">
+          <div className={cn(
+            "relative overflow-hidden transition-all duration-300",
+            isMapFullscreen
+              ? "fixed inset-0 z-[100] w-screen h-screen bg-background rounded-none border-0 m-0 p-0"
+              : "h-[55vh] rounded-lg border"
+          )}>
             <MapControls />
             <MapComponent 
               markers={mapMarkers}
