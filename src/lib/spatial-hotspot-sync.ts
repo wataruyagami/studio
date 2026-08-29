@@ -792,20 +792,30 @@ export async function syncValidatedHotspots(force = false): Promise<{
     }
   };
 
-  // 6.1. HARD DELETE: Remove any document that is older than 12 hours
+  // 6.1. HARD DELETE: Remove any document that is older than 12 hours OR before 27 August 2026
+  const minAllowedDate = new Date('2026-08-27T00:00:00.000Z');
+
   for (const doc of existingDocs) {
     const data = doc.data();
     let isStale = false;
 
-    if (data.createdAt) {
+    // Check acq_date first (e.g. historical data from previous runs)
+    if (data.acq_date) {
+      const acqDate = new Date(`${data.acq_date}T00:00:00.000Z`);
+      if (!isNaN(acqDate.getTime()) && acqDate < minAllowedDate) {
+        isStale = true;
+      }
+    }
+
+    if (!isStale && data.createdAt) {
       const docDate =
         typeof data.createdAt.toDate === 'function'
           ? data.createdAt.toDate()
           : new Date(data.createdAt);
-      if (docDate < twelveHoursAgo) {
+      if (docDate < twelveHoursAgo || docDate < minAllowedDate) {
         isStale = true;
       }
-    } else if (data.expiresAt) {
+    } else if (!isStale && data.expiresAt) {
       const expDate =
         typeof data.expiresAt.toDate === 'function'
           ? data.expiresAt.toDate()

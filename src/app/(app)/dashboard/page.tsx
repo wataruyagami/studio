@@ -167,13 +167,28 @@ function AdminDashboard() {
   }, [fetchLiveHotspots]);
  // Run once on mount. A refresh button could re-trigger this.
   
-  // Filter hotspots based on the selected time range
+  // Filter hotspots based on the selected time range and minimum date (>= 27 August 2026)
   const filteredHotspotsByTime = useMemo(() => {
     if (!hotspots || hotspots.length === 0) return [];
-    if (!hotspotTimeRange || hotspotTimeRange === 0) return hotspots; // All time (max 2 days for API)
+
+    // Filter strictly to exclude any historical data before 27 August 2026
+    const minCutoffMs = new Date('2026-08-27T00:00:00.000Z').getTime();
+    const validDateHotspots = hotspots.filter(h => {
+      if (h.acq_date) {
+        const d = new Date(`${h.acq_date}T00:00:00.000Z`).getTime();
+        if (!isNaN(d) && d < minCutoffMs) return false;
+      }
+      if (h.createdAt) {
+        const d = new Date(h.createdAt).getTime();
+        if (!isNaN(d) && d < minCutoffMs) return false;
+      }
+      return true;
+    });
+
+    if (!hotspotTimeRange || hotspotTimeRange === 0) return validDateHotspots;
     
     // Parse timestamps for all hotspots
-    const hotspotsWithTime = hotspots.map(h => {
+    const hotspotsWithTime = validDateHotspots.map(h => {
       let timeMs: number | null = null;
       if (h.createdAt) {
         const t = new Date(h.createdAt).getTime();
@@ -189,9 +204,6 @@ function AdminDashboard() {
     });
 
     const validTimes = hotspotsWithTime.map(h => h.timeMs).filter((t): t is number => t !== null);
-    
-    // Instead of using the local machine's Date.now() which might show 0 hotspots due to satellite delay,
-    // we use the max timestamp available in the data, bounded by current time to avoid future outliers.
     const now = Date.now();
     const reasonableValidTimes = validTimes.filter(t => t <= now + 12 * 60 * 60 * 1000); // Allow max 12 hours into the future (due to timezone offsets/bad data)
     const maxTime = reasonableValidTimes.length > 0 ? Math.max(...reasonableValidTimes) : now;

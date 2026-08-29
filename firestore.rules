@@ -113,12 +113,12 @@ service cloud.firestore {
     // --- ATURAN KOLEKSI: DATA HOTSPOT ---
     match /hotspots_nasa/{document=**} {
       allow read: if isAuthenticated();
-      allow write: if false; // Tulis hanya boleh via Admin SDK backend (Cron Job)
+      allow write: if isAdmin();
     }
     
     match /validated_hotspots/{document=**} {
       allow read: if isAuthenticated();
-      allow write: if false; // Tulis hanya boleh via Admin SDK backend
+      allow write: if isAdmin();
     }
 
 
