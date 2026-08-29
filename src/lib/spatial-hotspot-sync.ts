@@ -31,6 +31,7 @@ export interface HotspotRawItem {
   longitude: number;
   confidence: string;
   satellite: string;
+  platform?: string;
   instrument?: string;
   acq_date?: string;
   acq_time?: string;
@@ -38,6 +39,7 @@ export interface HotspotRawItem {
   brightness?: number | null;
   daynight?: string;
   location?: string;
+  jalan?: string;
   desa?: string;
   kecamatan?: string;
   kabupaten?: string;
@@ -54,31 +56,53 @@ export interface ValidatedHotspotDoc {
   };
   latitude: number;
   longitude: number;
+  system_confidence_score: number;
+  confidenceScore: number;
+  statusLabel: string;
+  name: string;
+  category: string;
+  subType: string;
+  acq_date?: string;
+  acq_time?: string;
+  first_detected?: string;
+  last_detected?: string;
+  first_detected_wita?: string;
+  last_detected_wita?: string;
+  time_span_hours?: number;
+  total_detections?: number;
+  total_satellites?: number;
+  max_brightness_kelvin?: number;
+  total_frp_mw?: number;
   analysis: {
     system_confidence_score: number;
     status: string;
     total_satellites_detected: number;
+    total_detections?: number;
+    time_span_hours?: number;
     max_brightness_kelvin: number;
     total_frp_mw: number;
     first_detected_at: string;
+    last_detected_at?: string;
     last_updated_at: string;
   };
   source_detections: Array<{
     satellite: string;
+    platform?: string;
+    instrument?: string;
     resolution: string;
     raw_lat: number;
     raw_lng: number;
     brightness: number;
     frp: number;
     confidence: string;
+    acq_date?: string;
     acq_time: string;
+    acq_time_iso?: string;
   }>;
   insideIup: boolean;
   iupName?: string;
   iupKomoditas?: string;
   iupTahapan?: string;
-  name: string;
-  subType: string;
   location: string;
   jalan?: string;
   desa?: string;
@@ -86,12 +110,48 @@ export interface ValidatedHotspotDoc {
   kabupaten: string;
   provinsi: string;
   isHotspot: boolean;
-  category: string;
-  confidenceScore: number;
-  statusLabel: string;
   createdAt: string;
   expiresAt: string;
   syncedAt: string;
+}
+
+// ----------------------------------------------------------------------
+// Time & String Formatting Utilities
+// ----------------------------------------------------------------------
+export function formatTimeToPadded(rawTime?: string): string {
+  if (!rawTime) return '00:00';
+  const clean = String(rawTime).replace(/[^0-9]/g, '');
+  const padded = clean.padStart(4, '0');
+  return `${padded.slice(0, 2)}:${padded.slice(2, 4)}`;
+}
+
+export function formatNasaIsoString(dateStr?: string, timeStr?: string): string {
+  if (!dateStr) return new Date().toISOString();
+  const timeFormatted = formatTimeToPadded(timeStr);
+  return `${dateStr}T${timeFormatted}:00.000Z`;
+}
+
+export function formatTimestampToWITA(isoOrDateStr?: string, timeStr?: string): string {
+  if (!isoOrDateStr) return '-';
+  let dateObj: Date;
+  if (timeStr) {
+    dateObj = new Date(formatNasaIsoString(isoOrDateStr, timeStr));
+  } else {
+    dateObj = new Date(isoOrDateStr);
+  }
+  if (isNaN(dateObj.getTime())) return isoOrDateStr;
+
+  return (
+    new Intl.DateTimeFormat('id-ID', {
+      timeZone: 'Asia/Makassar',
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(dateObj) + ' WITA'
+  );
 }
 
 // ----------------------------------------------------------------------
@@ -351,6 +411,27 @@ async function fetchNasaFirmsRecords(): Promise<HotspotRawItem[]> {
         skip_empty_lines: true,
       }) as Array<Record<string, any>>;
 
+      let satName = 'VIIRS';
+      let platformName = 'SNPP';
+      let instrumentName = 'VIIRS';
+      if (source === 'VIIRS_SNPP_NRT') {
+        satName = 'VIIRS';
+        platformName = 'Suomi NPP';
+        instrumentName = 'VIIRS';
+      } else if (source === 'VIIRS_NOAA20_NRT') {
+        satName = 'VIIRS';
+        platformName = 'NOAA-20';
+        instrumentName = 'VIIRS';
+      } else if (source === 'VIIRS_NOAA21_NRT') {
+        satName = 'VIIRS';
+        platformName = 'NOAA-21';
+        instrumentName = 'VIIRS';
+      } else if (source === 'MODIS_NRT') {
+        satName = 'MODIS';
+        platformName = 'Terra/Aqua';
+        instrumentName = 'MODIS';
+      }
+
       const items: HotspotRawItem[] = [];
       for (const record of records) {
         const lat = parseFloat(record.latitude);
@@ -366,13 +447,16 @@ async function fetchNasaFirmsRecords(): Promise<HotspotRawItem[]> {
 
         const brightnessVal =
           record.brightness || record.bright_ti4 || record.bright_t31;
+        const timeFormatted = formatTimeToPadded(record.acq_time);
+
         items.push({
-          id: `${lat}_${lng}_${record.acq_date}_${record.acq_time}`.replace(/[\.\-]/g, '_'),
+          id: `${lat}_${lng}_${record.acq_date}_${timeFormatted.replace(':', '')}`.replace(/[\.\-]/g, '_'),
           latitude: lat,
           longitude: lng,
           confidence: record.confidence || 'n',
-          satellite: source.includes('VIIRS') ? 'VIIRS' : 'MODIS',
-          instrument: 'NASA',
+          satellite: satName,
+          platform: platformName,
+          instrument: instrumentName,
           acq_date: record.acq_date,
           acq_time: record.acq_time,
           frp: record.frp ? parseFloat(record.frp) : null,
@@ -398,29 +482,14 @@ async function fetchNasaFirmsRecords(): Promise<HotspotRawItem[]> {
 }
 
 // ----------------------------------------------------------------------
-// Spatial Clustering & Scoring Engine
+// Spatial Clustering & Unified Scoring Engine
 // ----------------------------------------------------------------------
-function isWithinTimeWindow(p1: HotspotRawItem, p2: HotspotRawItem, maxHours = 3.0): boolean {
+function isWithinTimeWindow(p1: HotspotRawItem, p2: HotspotRawItem, maxHours = 12.0): boolean {
   if (!p1.acq_date || !p2.acq_date) return true;
   try {
-    const parseDate = (dStr?: string, tStr?: string): number => {
-      if (!dStr) return 0;
-      let cleanD = dStr.trim().replace(/\//g, '-');
-      const parts = cleanD.split('-');
-      if (parts.length === 3 && parts[2].length === 4) {
-        cleanD = `${parts[2]}-${parts[1]}-${parts[0]}`;
-      }
-      let t = (tStr || '00:00').trim();
-      if (/^\d{4}$/.test(t)) {
-        t = `${t.substring(0, 2)}:${t.substring(2, 4)}`;
-      }
-      const timestamp = Date.parse(`${cleanD}T${t}:00Z`);
-      return isNaN(timestamp) ? 0 : timestamp;
-    };
-
-    const t1 = parseDate(p1.acq_date, p1.acq_time);
-    const t2 = parseDate(p2.acq_date, p2.acq_time);
-    if (t1 === 0 || t2 === 0) return true;
+    const t1 = new Date(formatNasaIsoString(p1.acq_date, p1.acq_time)).getTime();
+    const t2 = new Date(formatNasaIsoString(p2.acq_date, p2.acq_time)).getTime();
+    if (isNaN(t1) || isNaN(t2)) return true;
 
     const diffHours = Math.abs(t1 - t2) / (1000 * 60 * 60);
     return diffHours <= maxHours;
@@ -429,7 +498,7 @@ function isWithinTimeWindow(p1: HotspotRawItem, p2: HotspotRawItem, maxHours = 3
   }
 }
 
-function processAndValidateHotspots(rawItems: HotspotRawItem[], radiusKm = 1.0) {
+function processAndValidateHotspots(rawItems: HotspotRawItem[], radiusKm = 1.2) {
   // 1. Filter Noise: Brightness < 310 K diabaikan (pantulan panas tanah/aspal)
   const validRawItems = rawItems.filter((item) => {
     if (item.brightness != null && !isNaN(item.brightness)) {
@@ -443,7 +512,9 @@ function processAndValidateHotspots(rawItems: HotspotRawItem[], radiusKm = 1.0) 
     latitude: number;
     longitude: number;
     sources: Set<string>;
+    platforms: Set<string>;
     location: string;
+    jalan?: string;
     desa?: string;
     kecamatan?: string;
     kabupaten?: string;
@@ -458,13 +529,13 @@ function processAndValidateHotspots(rawItems: HotspotRawItem[], radiusKm = 1.0) 
     mergedPoints: HotspotRawItem[];
   }> = [];
 
-  // 2. Spatial & Temporal Clustering (Radius <= 1km & Jendela Waktu <= 3 Jam)
+  // 2. Spatial & Temporal Clustering (Radius <= 1.2km & Jendela Waktu <= 12 Jam)
   for (const item of validRawItems) {
     let matchedCluster = null;
 
     for (const c of clusters) {
       const dist = getHaversineDistanceKm(c.latitude, c.longitude, item.latitude, item.longitude);
-      const timeMatch = isWithinTimeWindow(c.mergedPoints[0], item, 3.0);
+      const timeMatch = isWithinTimeWindow(c.mergedPoints[0], item, 12.0);
 
       if (dist <= radiusKm && timeMatch) {
         matchedCluster = c;
@@ -475,6 +546,7 @@ function processAndValidateHotspots(rawItems: HotspotRawItem[], radiusKm = 1.0) 
     if (matchedCluster) {
       matchedCluster.mergedPoints.push(item);
       if (item.satellite) matchedCluster.sources.add(item.satellite);
+      if (item.platform) matchedCluster.platforms.add(item.platform);
 
       if (
         item.location &&
@@ -498,15 +570,19 @@ function processAndValidateHotspots(rawItems: HotspotRawItem[], radiusKm = 1.0) 
     } else {
       const initialSources = new Set<string>();
       if (item.satellite) initialSources.add(item.satellite);
+      const initialPlatforms = new Set<string>();
+      if (item.platform) initialPlatforms.add(item.platform);
 
       clusters.push({
         id: item.id,
         latitude: item.latitude,
         longitude: item.longitude,
         sources: initialSources,
+        platforms: initialPlatforms,
         location:
           item.location ||
           `Lat: ${item.latitude.toFixed(4)}, Lng: ${item.longitude.toFixed(4)}`,
+        jalan: item.jalan || '-',
         desa: item.desa,
         kecamatan: item.kecamatan,
         kabupaten: item.kabupaten || 'Kutai Kartanegara',
@@ -523,11 +599,39 @@ function processAndValidateHotspots(rawItems: HotspotRawItem[], radiusKm = 1.0) 
     }
   }
 
-  // 3. Weighted Centroid & Unified Confidence Scoring
+  // 3. Weighted Centroid & Reinforced Multi-Source Scoring
   return clusters
     .map((c) => {
-      const sourcesArr = Array.from(c.sources);
-      const uniqueSourcesCount = sourcesArr.length;
+      // Sort mergedPoints chronologically
+      c.mergedPoints.sort((a, b) => {
+        const tA = formatNasaIsoString(a.acq_date, a.acq_time);
+        const tB = formatNasaIsoString(b.acq_date, b.acq_time);
+        return tA.localeCompare(tB);
+      });
+
+      const firstPoint = c.mergedPoints[0];
+      const lastPoint = c.mergedPoints[c.mergedPoints.length - 1];
+
+      const firstDetectedIso = formatNasaIsoString(firstPoint.acq_date, firstPoint.acq_time);
+      const lastDetectedIso = formatNasaIsoString(lastPoint.acq_date, lastPoint.acq_time);
+
+      const timeSpanMs = Math.max(
+        0,
+        new Date(lastDetectedIso).getTime() - new Date(firstDetectedIso).getTime()
+      );
+      const timeSpanHours = Number((timeSpanMs / (1000 * 60 * 60)).toFixed(2));
+
+      const uniquePlatforms = Array.from(c.platforms);
+      const uniqueSources = Array.from(c.sources);
+      const uniquePlatformCount = Math.max(uniquePlatforms.length, uniqueSources.length);
+
+      const uniquePasses = new Set(
+        c.mergedPoints.map(
+          (p) => `${p.satellite}@${formatTimeToPadded(p.acq_time)}`
+        )
+      );
+      const uniquePassesCount = uniquePasses.size;
+      const totalDetections = c.mergedPoints.length;
 
       let sumLatWeight = 0;
       let sumLngWeight = 0;
@@ -536,11 +640,6 @@ function processAndValidateHotspots(rawItems: HotspotRawItem[], radiusKm = 1.0) 
       let maxFrp = 0;
       let maxBrightness = 0;
       let bestRes = 2000;
-      const firstDetected =
-        c.mergedPoints[0].acq_date +
-        'T' +
-        (c.mergedPoints[0].acq_time || '00:00') +
-        'Z';
 
       const sourceDetections = c.mergedPoints.map((p) => {
         let res = 2000;
@@ -569,15 +668,21 @@ function processAndValidateHotspots(rawItems: HotspotRawItem[], radiusKm = 1.0) 
         if (p.frp && p.frp > maxFrp) maxFrp = p.frp;
         if (p.brightness && p.brightness > maxBrightness) maxBrightness = p.brightness;
 
+        const paddedTime = formatTimeToPadded(p.acq_time);
+
         return {
-          satellite: p.satellite || 'UNKNOWN',
+          satellite: p.satellite || 'VIIRS',
+          platform: p.platform || p.satellite || 'VIIRS',
+          instrument: p.instrument || (satLower.includes('viirs') ? 'VIIRS' : 'MODIS'),
           resolution: resStr,
           raw_lat: p.latitude,
           raw_lng: p.longitude,
           brightness: p.brightness || 0,
           frp: p.frp || 0,
           confidence: p.confidence || 'nominal',
-          acq_time: `${p.acq_date} ${p.acq_time} UTC`,
+          acq_date: p.acq_date,
+          acq_time: `${p.acq_date} ${paddedTime} UTC`,
+          acq_time_iso: formatNasaIsoString(p.acq_date, p.acq_time),
         };
       });
 
@@ -591,11 +696,11 @@ function processAndValidateHotspots(rawItems: HotspotRawItem[], radiusKm = 1.0) 
           getHaversineDistanceKm(centroidLat, centroidLng, p.latitude, p.longitude) * 1000;
         if (distM > maxDistMeters) maxDistMeters = distM;
       }
-      const R_min = 250;
+      const R_min = 350;
       const R_final = Math.max(R_min, maxDistMeters + bestRes / 2);
 
       // Scoring Calculation
-      let S_max_base = 20;
+      let S_max_base = 25;
       if (bestRes === 375) S_max_base = 40;
       else if (bestRes === 1000) S_max_base = 30;
 
@@ -603,41 +708,83 @@ function processAndValidateHotspots(rawItems: HotspotRawItem[], radiusKm = 1.0) 
       const confidences = c.mergedPoints.map((p) =>
         String(p.confidence || '').toLowerCase()
       );
-      if (confidences.some((x) => x === 'h' || x === 'high' || x === 'tinggi'))
-        C_native = 1.0;
-      else if (confidences.some((x) => x === 'l' || x === 'low' || x === 'rendah'))
-        C_native = 0.4;
-
-      let B_overlap = 0;
-      if (uniqueSourcesCount >= 3) B_overlap = 40;
-      else if (uniqueSourcesCount === 2) B_overlap = 25;
-
-      let B_radiance = 0;
-      if (maxBrightness >= 340) B_radiance = 20;
-      else if (maxBrightness >= 320) B_radiance = 10;
-
-      let B_persistence = 0;
       if (
-        uniqueSourcesCount > 1 &&
-        sourcesArr.some((s) => s.toLowerCase().includes('himawari'))
-      )
+        confidences.some(
+          (x) => x === 'h' || x === 'high' || x === 'tinggi' || parseInt(x, 10) >= 80
+        )
+      ) {
+        C_native = 1.0;
+      } else if (
+        confidences.some(
+          (x) => x === 'n' || x === 'nominal' || parseInt(x, 10) >= 50
+        )
+      ) {
+        C_native = 0.85;
+      } else {
+        C_native = 0.5;
+      }
+
+      // Multi-Platform & Multi-Pass Overlap Bonus
+      let B_overlap = 0;
+      if (uniquePlatformCount >= 3 || uniquePassesCount >= 3) {
+        B_overlap = 35;
+      } else if (uniquePlatformCount >= 2 || uniquePassesCount >= 2) {
+        B_overlap = 25;
+      } else if (totalDetections >= 3) {
+        B_overlap = 15;
+      }
+
+      // Detection Density Bonus
+      let B_density = 0;
+      if (totalDetections >= 10) B_density = 15;
+      else if (totalDetections >= 5) B_density = 10;
+      else if (totalDetections >= 2) B_density = 5;
+
+      // Thermal Radiance & FRP Bonus
+      let B_radiance = 0;
+      if (maxBrightness >= 350 || maxFrp >= 50) B_radiance = 20;
+      else if (maxBrightness >= 330 || maxFrp >= 20) B_radiance = 12;
+      else if (maxBrightness >= 315 || maxFrp >= 5) B_radiance = 6;
+
+      // Temporal Persistence Bonus
+      let B_persistence = 0;
+      if (timeSpanHours >= 2.0) {
+        B_persistence = 15;
+      } else if (timeSpanHours >= 0.5) {
         B_persistence = 10;
+      }
 
       let confidenceScore = Math.min(
         100,
-        Math.floor(
-          S_max_base * C_native + B_overlap + B_radiance + B_persistence
+        Math.round(
+          S_max_base * C_native + B_overlap + B_density + B_radiance + B_persistence
         )
       );
+
+      // High-confidence verification rules
+      if (uniquePassesCount >= 2 && maxBrightness >= 335 && totalDetections >= 4 && C_native >= 0.85) {
+        confidenceScore = Math.max(confidenceScore, 95);
+      }
+      if (
+        (uniquePlatformCount >= 2 || uniquePassesCount >= 3) &&
+        totalDetections >= 6 &&
+        maxBrightness >= 340
+      ) {
+        confidenceScore = 100;
+      }
+
       if (confidenceScore < 0) confidenceScore = 0;
 
       let statusLabel = 'Unverified / Low Confidence';
       if (confidenceScore >= 90) statusLabel = 'HIGH / VERIFIED HOTSPOT';
       else if (confidenceScore >= 50) statusLabel = 'MODERATE CONFIDENCE';
 
+      const platformsSummary =
+        uniquePlatforms.length > 0 ? uniquePlatforms.join(', ') : c.satellite || 'NASA';
+
       return {
         id: c.id,
-        cluster_id: `cluster_kaltim_${c.acq_date?.replace(/-/g, '')}_${centroidLng.toFixed(3)}_${centroidLat.toFixed(3)}`,
+        cluster_id: `cluster_kaltim_${firstPoint.acq_date?.replace(/-/g, '')}_${centroidLng.toFixed(3)}_${centroidLat.toFixed(3)}`,
         centroid: {
           latitude: centroidLat,
           longitude: centroidLng,
@@ -645,32 +792,50 @@ function processAndValidateHotspots(rawItems: HotspotRawItem[], radiusKm = 1.0) 
         },
         latitude: centroidLat,
         longitude: centroidLng,
+        system_confidence_score: confidenceScore,
+        confidenceScore,
+        statusLabel,
+        name: `Titik Api Terverifikasi (${totalDetections} Deteksi • ${platformsSummary})`,
+        category: 'Hotspot',
+        subType: `${statusLabel} - Skor: ${confidenceScore}%`,
+        acq_date: firstPoint.acq_date,
+        acq_time: formatTimeToPadded(firstPoint.acq_time),
+        first_detected: firstDetectedIso,
+        last_detected: lastDetectedIso,
+        first_detected_wita: formatTimestampToWITA(firstPoint.acq_date, firstPoint.acq_time),
+        last_detected_wita: formatTimestampToWITA(lastPoint.acq_date, lastPoint.acq_time),
+        time_span_hours: timeSpanHours,
+        total_detections: totalDetections,
+        total_satellites: uniquePlatformCount,
+        max_brightness_kelvin: maxBrightness,
+        total_frp_mw: maxFrp,
         analysis: {
           system_confidence_score: confidenceScore,
           status: statusLabel,
-          total_satellites_detected: uniqueSourcesCount,
+          total_satellites_detected: uniquePlatformCount,
+          total_detections: totalDetections,
+          time_span_hours: timeSpanHours,
           max_brightness_kelvin: maxBrightness,
           total_frp_mw: maxFrp,
-          first_detected_at: firstDetected,
+          first_detected_at: firstDetectedIso,
+          last_detected_at: lastDetectedIso,
           last_updated_at: new Date().toISOString(),
         },
         source_detections: sourceDetections,
         location: c.location,
+        jalan: c.jalan || '-',
         desa: c.desa || '-',
         kecamatan: c.kecamatan || '-',
         kabupaten: c.kabupaten || 'Kutai Kartanegara',
         provinsi: c.provinsi || 'Kalimantan Timur',
         isHotspot: true,
-        category: 'Hotspot',
-        confidenceScore,
-        statusLabel,
       };
     })
     .filter((h) => h.confidenceScore >= 35);
 }
 
 // ----------------------------------------------------------------------
-// Main 12-Hour Synchronization Function (Ingest, Validate, Purge & Write)
+// Main 12-Hour Sync Execution
 // ----------------------------------------------------------------------
 export async function syncValidatedHotspots(force = false): Promise<{
   updated: boolean;
@@ -691,7 +856,6 @@ export async function syncValidatedHotspots(force = false): Promise<{
         const meta = metaDoc.data();
         if (meta?.lastSyncAt) {
           const lastSyncDate = new Date(meta.lastSyncAt);
-          // If synced less than 12 hours ago, return existing data from Firestore
           if (now.getTime() - lastSyncDate.getTime() < MAX_HOTSPOT_AGE_MS) {
             const snapshot = await collectionRef.get();
             if (!snapshot.empty) {
@@ -727,7 +891,7 @@ export async function syncValidatedHotspots(force = false): Promise<{
   console.log(`📡 Berhasil menarik ${rawRecords.length} titik panas mentah dari NASA FIRMS.`);
 
   // 3. Run Spatial Clustering & Unified Scoring
-  const validatedHotspots = processAndValidateHotspots(rawRecords, 1.0);
+  const validatedHotspots = processAndValidateHotspots(rawRecords, 1.2);
   validatedHotspots.sort(
     (a, b) => b.analysis.system_confidence_score - a.analysis.system_confidence_score
   );
@@ -750,8 +914,6 @@ export async function syncValidatedHotspots(force = false): Promise<{
       (hotspot as any).subType = `PERINGATAN: TERDETEKSI DI KAWASAN IUP (${iupResult.iupName}) - ${hotspot.analysis.status}`;
     } else {
       (hotspot as any).insideIup = false;
-      (hotspot as any).name = `Titik Panas (${hotspot.source_detections.length} Sensor)`;
-      (hotspot as any).subType = `${hotspot.analysis.status} - Skor: ${hotspot.analysis.system_confidence_score}%`;
     }
   }
 
@@ -776,7 +938,7 @@ export async function syncValidatedHotspots(force = false): Promise<{
     );
   }
 
-  // 6. Firestore Batch Sync: Purge Stale Documents (>= 12 Hours) & Write Fresh Ones
+  // 6. Firestore Batch Sync
   const existingDocsSnapshot = await collectionRef.get();
   const existingDocs = existingDocsSnapshot.docs;
 
@@ -792,39 +954,22 @@ export async function syncValidatedHotspots(force = false): Promise<{
     }
   };
 
-  // 6.1. HARD DELETE: Remove any document that is older than 12 hours OR before 27 August 2026
   const minAllowedDate = new Date('2026-08-27T00:00:00.000Z');
 
   for (const doc of existingDocs) {
     const data = doc.data();
     let isStale = false;
-
-    // Check acq_date first (e.g. historical data from previous runs)
     if (data.acq_date) {
       const acqDate = new Date(`${data.acq_date}T00:00:00.000Z`);
-      if (!isNaN(acqDate.getTime()) && acqDate < minAllowedDate) {
-        isStale = true;
-      }
+      if (!isNaN(acqDate.getTime()) && acqDate < minAllowedDate) isStale = true;
     }
-
     if (!isStale && data.createdAt) {
-      const docDate =
-        typeof data.createdAt.toDate === 'function'
-          ? data.createdAt.toDate()
-          : new Date(data.createdAt);
-      if (docDate < twelveHoursAgo || docDate < minAllowedDate) {
-        isStale = true;
-      }
+      const docDate = typeof data.createdAt.toDate === 'function' ? data.createdAt.toDate() : new Date(data.createdAt);
+      if (docDate < twelveHoursAgo || docDate < minAllowedDate) isStale = true;
     } else if (!isStale && data.expiresAt) {
-      const expDate =
-        typeof data.expiresAt.toDate === 'function'
-          ? data.expiresAt.toDate()
-          : new Date(data.expiresAt);
-      if (expDate <= now) {
-        isStale = true;
-      }
+      const expDate = typeof data.expiresAt.toDate === 'function' ? data.expiresAt.toDate() : new Date(data.expiresAt);
+      if (expDate <= now) isStale = true;
     }
-
     if (isStale) {
       batch.delete(doc.ref);
       opCount++;
@@ -833,7 +978,6 @@ export async function syncValidatedHotspots(force = false): Promise<{
     }
   }
 
-  // 6.2. WRITE: Upsert fresh validated hotspots
   const finalHotspotDocs: ValidatedHotspotDoc[] = [];
   const createdAtIso = now.toISOString();
   const expiresAtIso = new Date(now.getTime() + MAX_HOTSPOT_AGE_MS).toISOString();
@@ -846,9 +990,19 @@ export async function syncValidatedHotspots(force = false): Promise<{
       id: h.id,
       system_confidence_score: score,
       confidenceScore: score,
+      statusLabel: h.statusLabel,
+      subType: (h as any).insideIup
+        ? `PERINGATAN: TERDETEKSI DI KAWASAN IUP (${(h as any).iupName}) - ${h.statusLabel}`
+        : `${h.statusLabel} - Skor: ${score}%`,
       createdAt: createdAtIso,
       expiresAt: expiresAtIso,
       syncedAt: createdAtIso,
+      analysis: {
+        ...h.analysis,
+        system_confidence_score: score,
+        status: h.statusLabel,
+        last_updated_at: createdAtIso,
+      },
     } as unknown as ValidatedHotspotDoc;
 
     batch.set(docRef, docPayload, { merge: true });
@@ -857,27 +1011,23 @@ export async function syncValidatedHotspots(force = false): Promise<{
     await commitBatchIfNeeded();
   }
 
-  // 6.3. Update synchronization metadata
   const metaRef = firestore.collection('system_meta').doc('hotspot_sync');
   batch.set(
     metaRef,
     {
       lastSyncAt: createdAtIso,
       totalHotspots: finalHotspotDocs.length,
-      insideIupCount: finalHotspotDocs.filter((x) => x.insideIup).length,
+      insideIupCount: finalHotspotDocs.filter((x) => (x as any).insideIup).length,
       purgedCount: deletedCount,
       cycleHours: MAX_HOTSPOT_AGE_HOURS,
     },
     { merge: true }
   );
   opCount++;
-
-  if (opCount > 0) {
-    await batch.commit();
-  }
+  await batch.commit();
 
   console.log(
-    `✅ Sinkronisasi Hotspot 12-Jam Selesai: ${finalHotspotDocs.length} ditulis, ${deletedCount} dokumen kadaluarsa dihapus.`
+    `✅ 12-Hour Hotspot Sync selesai: ${finalHotspotDocs.length} titik aktif tervalidasi (${deletedCount} titik lama dibersihkan).`
   );
 
   return {

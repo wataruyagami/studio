@@ -1146,14 +1146,14 @@ export function MapComponent({
                     <div className="flex items-center gap-2 mt-1.5">
                       <span className={cn(
                         "px-2 py-0.5 rounded text-xs font-bold shadow-sm",
-                        selectedHotspot.system_confidence_score >= 80 ? "bg-red-600 text-white border border-red-400/60" :
+                        selectedHotspot.system_confidence_score >= 90 ? "bg-red-600 text-white border border-red-400/60" :
                         selectedHotspot.system_confidence_score >= 50 ? "bg-orange-600 text-white border border-orange-400/60" :
                         "bg-yellow-600 text-white border border-yellow-400/60"
                       )}>
                         Skor Validitas: {selectedHotspot.system_confidence_score}%
                       </span>
                       <span className="text-xs font-medium text-slate-200 truncate">
-                        {selectedHotspot.validation_status || (selectedHotspot.system_confidence_score >= 80 ? 'Verified Wildfire' : 'Moderate Severity')}
+                        {selectedHotspot.statusLabel || selectedHotspot.validation_status || (selectedHotspot.system_confidence_score >= 90 ? 'HIGH / VERIFIED HOTSPOT' : 'MODERATE CONFIDENCE')}
                       </span>
                     </div>
                   )}
