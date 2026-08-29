@@ -51,6 +51,9 @@ import {
   Hand,
   Lock,
   Share2,
+  Clock,
+  Cpu,
+  Satellite,
 } from 'lucide-react';
 import {Button} from './ui/button';
 import {useToast} from '@/hooks/use-toast';
@@ -70,6 +73,24 @@ type MarkerData = {
   centroid?: { latitude: number; longitude: number; radius_meters: number };
   source_detections?: any[];
   [key: string]: any;
+};
+
+const formatIsoToWITA = (isoStr?: string) => {
+  if (!isoStr) return '-';
+  const d = new Date(isoStr);
+  if (isNaN(d.getTime())) return isoStr;
+  return (
+    new Intl.DateTimeFormat('id-ID', {
+      timeZone: 'Asia/Makassar',
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    }).format(d) + ' WITA'
+  );
 };
 
 const formatToWITA = (dateStr?: string, timeStr?: string) => {
@@ -1162,34 +1183,64 @@ export function MapComponent({
                     })()
                   )}</p>
                   
-                  {selectedHotspot.source_detections && selectedHotspot.source_detections.length > 0 ? (
-                    <div className="pt-2 mt-2 border-t border-slate-600">
-                      <strong className="text-white font-semibold block mb-2">Terdeteksi oleh ({selectedHotspot.source_detections.length} sumber):</strong>
-                      <div className="space-y-2">
+                  {selectedHotspot.source_detections && selectedHotspot.source_detections.length > 0 && (
+                    <div className="pt-2 mt-2 border-t border-slate-700">
+                      <strong className="text-white font-semibold block mb-1.5 text-[11px]">
+                        Sensor Satelit Terverifikasi ({selectedHotspot.source_detections.length} sumber):
+                      </strong>
+                      <div className="space-y-1.5 max-h-28 overflow-y-auto pr-1">
                         {selectedHotspot.source_detections.map((sat: any, idx: number) => (
-                          <div key={idx} className="bg-slate-700/50 p-2 rounded border border-slate-600">
-                            <p><span className="text-slate-300">Sensor:</span> <strong className="text-orange-300">{sat.satellite} ({sat.resolution})</strong></p>
-                            <p><span className="text-slate-300">Waktu:</span> {formatToWITA(sat.acq_time.split(' ')[0], sat.acq_time.split(' ')[1])}</p>
-                            <div className="flex gap-3 mt-1">
-                              {sat.frp != null && <p><span className="text-slate-300">FRP:</span> {sat.frp}</p>}
-                              {sat.brightness != null && <p><span className="text-slate-300">Temp:</span> {sat.brightness}K</p>}
-                              <p><span className="text-slate-300">Conf:</span> {sat.confidence}</p>
+                          <div key={idx} className="bg-slate-900/70 p-2 rounded border border-slate-700/60 text-[11px]">
+                            <div className="flex justify-between items-center">
+                              <span className="text-orange-300 font-bold">{sat.satellite} ({sat.resolution})</span>
+                              <span className="text-slate-300 text-[10px]">{formatToWITA(sat.acq_time.split(' ')[0], sat.acq_time.split(' ')[1])}</span>
+                            </div>
+                            <div className="flex gap-2.5 mt-1 text-[10px] text-slate-400">
+                              {sat.frp != null && <span>FRP: <strong className="text-slate-200">{sat.frp} MW</strong></span>}
+                              {sat.brightness != null && <span>Temp: <strong className="text-slate-200">{sat.brightness}K</strong></span>}
+                              <span>Conf: <strong className="text-slate-200">{sat.confidence}</strong></span>
                             </div>
                           </div>
                         ))}
                       </div>
                     </div>
-                  ) : (
-                    <div className="pt-2 mt-2 border-t border-slate-600">
-                      <p><strong className="text-white font-semibold">Waktu:</strong> {formatTimeRange(
-                        (selectedHotspot as any).first_detected,
-                        (selectedHotspot as any).last_detected,
-                        selectedHotspot.acq_date,
-                        selectedHotspot.acq_time
-                      )}</p>
-                      <p><strong className="text-white font-semibold">Sumber & Instrumen:</strong> {selectedHotspot.satellite || 'Satelit NASA'} {selectedHotspot.instrument ? `(${selectedHotspot.instrument})` : ''}</p>
-                    </div>
                   )}
+
+                  {/* Detail Waktu Observasi & Pengolahan Sistem */}
+                  <div className="pt-2.5 mt-2 border-t border-slate-700 bg-slate-900/90 p-2.5 rounded-lg border border-slate-700/70 space-y-1.5 text-[11px]">
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="flex items-center gap-1.5 text-slate-400 font-medium">
+                        <Satellite className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                        <span>Deteksi Satelit (NASA):</span>
+                      </span>
+                      <span className="font-semibold text-slate-200 text-right">
+                        {selectedHotspot.acq_date
+                          ? formatToWITA(selectedHotspot.acq_date, selectedHotspot.acq_time)
+                          : formatTimeRange(
+                              (selectedHotspot as any).first_detected,
+                              (selectedHotspot as any).last_detected,
+                              selectedHotspot.acq_date,
+                              selectedHotspot.acq_time
+                            )}
+                      </span>
+                    </div>
+
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="flex items-center gap-1.5 text-amber-400 font-medium">
+                        <Cpu className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                        <span>Diterima & Diolah Sistem:</span>
+                      </span>
+                      <span className="font-bold text-amber-300 text-right">
+                        {formatIsoToWITA(
+                          selectedHotspot.createdAt ||
+                            selectedHotspot.syncedAt ||
+                            selectedHotspot.analysis?.last_updated_at ||
+                            (selectedHotspot as any).last_updated ||
+                            (selectedHotspot as any).first_detected
+                        )}
+                      </span>
+                    </div>
+                  </div>
                 </div>
                 <div className="flex gap-2 mt-3">
                   <Button 
