@@ -34,6 +34,7 @@ import { HotspotKukarWidget } from "@/components/dashboard/hotspot-kukar-widget"
 
 import { cachedFetch } from '@/lib/data-cache';
 import { useCookieState } from '@/lib/cookie-utils';
+import { cleanupOldHotspotsDirectly } from '@/lib/firestore-hotspot-cleaner';
 
 function AdminDashboard() {
   const { firestore } = useFirebase();
@@ -165,7 +166,24 @@ function AdminDashboard() {
     const intervalId = setInterval(() => fetchLiveHotspots(false), 60 * 60 * 1000);
     return () => clearInterval(intervalId);
   }, [fetchLiveHotspots]);
- // Run once on mount. A refresh button could re-trigger this.
+
+  // Directly clean up Firestore database documents dated before 27 August 2026
+  useEffect(() => {
+    if (!firestore) return;
+    cleanupOldHotspotsDirectly(firestore, '2026-08-27')
+      .then((res) => {
+        if (res.deletedCount > 0) {
+          console.log(`[Database Cleanup] Berhasil menghapus ${res.deletedCount} dokumen lama (< 27 Agustus 2026) dari database Firestore.`);
+          toast({
+            title: 'Pembersihan Database Selesai',
+            description: `${res.deletedCount} data hotspot di bawah 27 Agustus 2026 telah dihapus langsung dari database Firestore.`,
+          });
+        }
+      })
+      .catch((err) => {
+        console.warn('[Database Cleanup] Error cleaning up Firestore database:', err);
+      });
+  }, [firestore, toast]);
   
   // Filter hotspots based on the selected time range and minimum date (>= 27 August 2026)
   const filteredHotspotsByTime = useMemo(() => {
@@ -504,18 +522,23 @@ function AdminDashboard() {
           )}
         </Button>
       </div>
-      {/* Tombol Sinkronisasi Satelit Manual */}
+      {/* Tombol Sinkronisasi Satelit Manual & Pembersihan Database */}
       <div className="bg-background/65 backdrop-blur-md hover:bg-background/85 transition-all duration-300 rounded-md shadow-md border border-border/50 flex items-center h-9">
         <Button
           variant="ghost"
           size="sm"
           disabled={isSyncingHotspots}
-          onClick={() => fetchLiveHotspots(true)}
+          onClick={() => {
+            fetchLiveHotspots(true);
+            if (firestore) {
+              cleanupOldHotspotsDirectly(firestore, '2026-08-27').catch(() => {});
+            }
+          }}
           className="h-9 px-2.5 text-xs gap-1.5 hover:text-amber-500 font-medium"
           title={
             lastSyncTime
               ? `Terakhir disinkronkan: ${formatDistanceToNow(new Date(lastSyncTime), { addSuffix: true, locale: id })}`
-              : "Sinkronkan & olah data satelit NASA FIRMS terbaru"
+              : "Sinkronkan data satelit NASA FIRMS dan bersihkan data lama di database Firestore"
           }
         >
           <RefreshCw className={cn("w-3.5 h-3.5 text-amber-500", isSyncingHotspots && "animate-spin")} />
