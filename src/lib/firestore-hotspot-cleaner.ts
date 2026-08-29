@@ -148,3 +148,77 @@ export async function cleanupOldHotspotsDirectly(
 
   return { deletedCount, totalChecked: snapshot.docs.length };
 }
+
+/**
+ * Purges any hotspot from `validated_hotspots` that is outside Kutai Kartanegara & immediate Kaltim region
+ * or has been geocoded to other provinces (e.g. Kalimantan Tengah, Kalimantan Selatan, Kalimantan Barat, Kalimantan Utara).
+ */
+export async function purgeOutOfRegionHotspots(
+  firestore: Firestore
+): Promise<{ deletedCount: number; totalChecked: number }> {
+  if (!firestore) return { deletedCount: 0, totalChecked: 0 };
+
+  const collectionRef = collection(firestore, 'validated_hotspots');
+  const snapshot = await getDocs(collectionRef);
+
+  let deletedCount = 0;
+  let batch = writeBatch(firestore);
+  let opCount = 0;
+
+  // Kutai Kartanegara & immediate Kaltim border bounds
+  const MIN_LNG = 115.30;
+  const MAX_LNG = 117.85;
+  const MIN_LAT = -1.40;
+  const MAX_LAT = 1.25;
+
+  for (const docSnap of snapshot.docs) {
+    const data = docSnap.data();
+    const lat = data.latitude ?? data.centroid?.latitude;
+    const lng = data.longitude ?? data.centroid?.longitude;
+    const prov = (data.provinsi || '').toLowerCase();
+    
+    let isOutOfRegion = false;
+
+    // Check province name
+    if (
+      prov &&
+      prov !== '-' &&
+      !prov.includes('kalimantan timur') &&
+      !prov.includes('kaltim')
+    ) {
+      isOutOfRegion = true;
+    }
+
+    // Check geographical coordinates
+    if (lat != null && lng != null) {
+      if (lat < MIN_LAT || lat > MAX_LAT || lng < MIN_LNG || lng > MAX_LNG) {
+        isOutOfRegion = true;
+      }
+    }
+
+    if (isOutOfRegion) {
+      batch.delete(docSnap.ref);
+      deletedCount++;
+      opCount++;
+
+      if (opCount >= 400) {
+        await batch.commit();
+        batch = writeBatch(firestore);
+        opCount = 0;
+      }
+    }
+  }
+
+  if (opCount > 0) {
+    await batch.commit();
+  }
+
+  if (deletedCount > 0) {
+    console.log(
+      `[Geographic Purge] Berhasil menghapus ${deletedCount} dokumen titik panas luar wilayah Kukar/Kaltim dari database.`
+    );
+  }
+
+  return { deletedCount, totalChecked: snapshot.docs.length };
+}
+

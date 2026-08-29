@@ -318,8 +318,26 @@ export function Header() {
     if (isInitialLoad.current) return;
     if (critical100Hotspots && critical100Hotspots.length > 0) {
       const kukar100 = critical100Hotspots.filter(c => {
-        const kab = (c.kabupaten || 'Kutai Kartanegara').toLowerCase();
-        return kab.includes('kutai kartanegara') || kab.includes('kukar');
+        const lat = c.latitude;
+        const lng = c.longitude;
+        const isCoordinateInKukar = lat >= -1.25 && lat <= 1.05 && lng >= 115.50 && lng <= 117.70;
+        const isCoordinateInVicinity = lat >= -1.40 && lat <= 1.25 && lng >= 115.30 && lng <= 117.85;
+
+        const kab = (c.kabupaten || '').toLowerCase();
+        const prov = (c.provinsi || '').toLowerCase();
+        const isOtherProvince =
+          prov &&
+          prov !== '-' &&
+          !prov.includes('kalimantan timur') &&
+          !prov.includes('kaltim');
+
+        return (
+          !isOtherProvince &&
+          (kab.includes('kutai kartanegara') ||
+            kab.includes('kukar') ||
+            isCoordinateInKukar ||
+            (isCoordinateInVicinity && !kab.includes('luar')))
+        );
       });
 
       if (kukar100.length > 0) {

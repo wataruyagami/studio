@@ -27,13 +27,13 @@ export async function GET(request: Request) {
 
     const targetLayers = daysParam === '7days' || daysParam === '7' ? GOOGLE_WILDFIRE_LAYERS_7DAYS : GOOGLE_WILDFIRE_LAYERS_24HRS;
 
-    // Kutai Kartanegara bounds
-    let bboxStr = '-1.5,115.0,1.35,117.8';
-    let filterBounds = { minLng: 115.0, minLat: -1.5, maxLng: 117.8, maxLat: 1.35 };
+    // Kutai Kartanegara & surrounding Kaltim region bounds
+    let bboxStr = '-1.25,115.50,1.05,117.70';
+    let filterBounds = { minLng: 115.50, minLat: -1.25, maxLng: 117.70, maxLat: 1.05 };
 
     if (areaParam === 'kaltim') {
-      bboxStr = '-2.5,113.8,2.5,119.5';
-      filterBounds = { minLng: 113.8, minLat: -2.5, maxLng: 119.5, maxLat: 2.5 };
+      bboxStr = '-1.40,115.30,1.25,117.85';
+      filterBounds = { minLng: 115.30, minLat: -1.40, maxLng: 117.85, maxLat: 1.25 };
     }
 
     const wildfireFeatures: any[] = [];

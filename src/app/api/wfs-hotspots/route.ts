@@ -28,15 +28,15 @@ export async function GET(request: Request) {
     // Choose layer set based on days parameter
     const targetLayers = daysParam === '7days' || daysParam === '7' ? DEFAULT_LAYERS_7DAYS : DEFAULT_LAYERS_24HRS;
 
-    // Define BBOX bounds based on area (minLat,minLng,maxLat,maxLng for WFS)
-    let bboxStr = '-1.5,115.0,1.35,117.8'; // Kutai Kartanegara bounds
+    // Define BBOX bounds strictly for Kutai Kartanegara & surrounding Kaltim (minLat,minLng,maxLat,maxLng for WFS)
+    let bboxStr = '-1.25,115.50,1.05,117.70'; // Kutai Kartanegara bounds
     let filterBounds: { minLng: number; minLat: number; maxLng: number; maxLat: number } = {
-      minLng: 115.0, minLat: -1.5, maxLng: 117.8, maxLat: 1.35
+      minLng: 115.50, minLat: -1.25, maxLng: 117.70, maxLat: 1.05
     };
 
     if (areaParam === 'kaltim') {
-      bboxStr = '-2.5,113.8,2.5,119.5'; // Kalimantan Timur bounds
-      filterBounds = { minLng: 113.8, minLat: -2.5, maxLng: 119.5, maxLat: 2.5 };
+      bboxStr = '-1.40,115.30,1.25,117.85'; // Kalimantan Timur vicinity bounds
+      filterBounds = { minLng: 115.30, minLat: -1.40, maxLng: 117.85, maxLat: 1.25 };
     }
 
     const allFeatures: any[] = [];

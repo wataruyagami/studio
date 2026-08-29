@@ -1184,6 +1184,20 @@ export function MapComponent({
     if (!showRealtime) return [];
     return enhancedMarkers.filter(m => {
       if (!isHotspotMarker(m) || !isMarkerVisible(m)) return false;
+
+      // Exclude markers from other provinces or outside Kukar & Kaltim vicinity
+      const prov = ((m as any).provinsi || '').toLowerCase();
+      if (prov && prov !== '-' && !prov.includes('kalimantan timur') && !prov.includes('kaltim')) {
+        return false;
+      }
+      const lat = m.lat ?? (m as any).latitude;
+      const lng = m.lng ?? (m as any).longitude;
+      if (lat != null && lng != null) {
+        if (lat < -1.40 || lat > 1.25 || lng < 115.30 || lng > 117.85) {
+          return false;
+        }
+      }
+
       const score = m.system_confidence_score || m.confidenceScore || 0;
       
       // Filter by single active confidence (Google Wildfires is NOT filtered here as it has its own independent layer toggle!)

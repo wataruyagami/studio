@@ -34,7 +34,7 @@ import { HotspotKukarWidget } from "@/components/dashboard/hotspot-kukar-widget"
 
 import { cachedFetch } from '@/lib/data-cache';
 import { useCookieState } from '@/lib/cookie-utils';
-import { cleanupOldHotspotsDirectly, autoCleanHotspotsBeyond48Hours } from '@/lib/firestore-hotspot-cleaner';
+import { cleanupOldHotspotsDirectly, autoCleanHotspotsBeyond48Hours, purgeOutOfRegionHotspots } from '@/lib/firestore-hotspot-cleaner';
 
 function AdminDashboard() {
   const { firestore } = useFirebase();
@@ -176,7 +176,12 @@ function AdminDashboard() {
       try {
         // 1. Purge legacy data before 27 Aug 2026
         await cleanupOldHotspotsDirectly(firestore, '2026-08-27');
-        // 2. Auto-clean rolling 2x24 hours (48 hours)
+        // 2. Purge out-of-region hotspots (outside Kutai Kartanegara & surrounding Kaltim)
+        const purgeRegionRes = await purgeOutOfRegionHotspots(firestore);
+        if (purgeRegionRes.deletedCount > 0) {
+          console.log(`[Geographic Purge] Menghapus ${purgeRegionRes.deletedCount} titik api luar wilayah dari Firestore.`);
+        }
+        // 3. Auto-clean rolling 2x24 hours (48 hours)
         const autoCleanRes = await autoCleanHotspotsBeyond48Hours(firestore, 48);
         if (autoCleanRes.deletedCount > 0) {
           console.log(`[Auto-Clean 2x24h] Menghapus ${autoCleanRes.deletedCount} dokumen kadaluarsa (> 48 jam) dari Firestore.`);
@@ -196,13 +201,28 @@ function AdminDashboard() {
     return () => clearInterval(cleanInterval);
   }, [firestore, toast]);
   
-  // Filter hotspots based on the selected time range and minimum date (>= 27 August 2026)
+  // Filter hotspots based on the selected time range, minimum date (>= 27 August 2026), and geographic region (Kukar & sekitarnya)
   const filteredHotspotsByTime = useMemo(() => {
     if (!hotspots || hotspots.length === 0) return [];
 
-    // Filter strictly to exclude any historical data before 27 August 2026
+    // Filter strictly to exclude any historical data before 27 August 2026 and outside target region
     const minCutoffMs = new Date('2026-08-27T00:00:00.000Z').getTime();
     const validDateHotspots = hotspots.filter(h => {
+      // Exclude hotspots from other provinces
+      const prov = (h.provinsi || '').toLowerCase();
+      if (prov && prov !== '-' && !prov.includes('kalimantan timur') && !prov.includes('kaltim')) {
+        return false;
+      }
+
+      // Coordinate bounds for Kutai Kartanegara & immediate Kaltim border vicinity
+      const lat = h.latitude ?? (h as any).centroid?.latitude;
+      const lng = h.longitude ?? (h as any).centroid?.longitude;
+      if (lat != null && lng != null) {
+        if (lat < -1.40 || lat > 1.25 || lng < 115.30 || lng > 117.85) {
+          return false;
+        }
+      }
+
       if (h.acq_date) {
         const d = new Date(`${h.acq_date}T00:00:00.000Z`).getTime();
         if (!isNaN(d) && d < minCutoffMs) return false;
@@ -245,8 +265,22 @@ function AdminDashboard() {
 
   const kukarHotspotStats = useMemo(() => {
     const kukarHotspots = (filteredHotspotsByTime || []).filter(h => {
-      const kab = (h.kabupaten || "Kutai Kartanegara").toLowerCase();
-      return kab.includes("kutai kartanegara") || kab === "kukar";
+      const lat = h.latitude ?? (h as any).centroid?.latitude;
+      const lng = h.longitude ?? (h as any).centroid?.longitude;
+      const isCoordinateInKukar = lat != null && lng != null && lat >= -1.25 && lat <= 1.05 && lng >= 115.50 && lng <= 117.70;
+      const isCoordinateInVicinity = lat != null && lng != null && lat >= -1.40 && lat <= 1.25 && lng >= 115.30 && lng <= 117.85;
+
+      const kab = (h.kabupaten || '').toLowerCase();
+      const prov = (h.provinsi || '').toLowerCase();
+      const isOtherProvince = prov && prov !== '-' && !prov.includes('kalimantan timur') && !prov.includes('kaltim');
+
+      return (
+        !isOtherProvince &&
+        (kab.includes('kutai kartanegara') ||
+          kab.includes('kukar') ||
+          isCoordinateInKukar ||
+          (isCoordinateInVicinity && !kab.includes('luar')))
+      );
     });
 
     let high = 0, medium = 0, low = 0;

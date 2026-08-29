@@ -19,6 +19,7 @@ export interface EmergencyHotspot {
   desa?: string;
   kecamatan?: string;
   kabupaten?: string;
+  provinsi?: string;
   location?: string;
   frp?: number;
   brightness?: number;
@@ -130,11 +131,32 @@ export function EmergencyWildfireAlert() {
         if (change.type === 'added' || change.type === 'modified') {
           const data = change.doc.data() as EmergencyHotspot;
           const score = data.system_confidence_score || data.confidenceScore || 0;
-          const kab = (data.kabupaten || 'Kutai Kartanegara').toLowerCase();
-          const isKukar = kab.includes('kutai kartanegara') || kab.includes('kukar');
+          const lat = data.latitude;
+          const lng = data.longitude;
 
-          // Strict filter: Confidence 100% AND inside Kutai Kartanegara
-          if (score >= 100 && isKukar) {
+          // Coordinate bounds for Kutai Kartanegara and immediate border vicinity
+          const isCoordinateInKukar =
+            lat >= -1.25 && lat <= 1.05 && lng >= 115.50 && lng <= 117.70;
+          const isCoordinateInVicinity =
+            lat >= -1.40 && lat <= 1.25 && lng >= 115.30 && lng <= 117.85;
+
+          const kab = (data.kabupaten || '').toLowerCase();
+          const prov = (data.provinsi || '').toLowerCase();
+          const isOtherProvince =
+            prov &&
+            prov !== '-' &&
+            !prov.includes('kalimantan timur') &&
+            !prov.includes('kaltim');
+
+          // Strict filter: Confidence 100% AND strictly in Kutai Kartanegara / Kaltim
+          const isTargetRegion =
+            !isOtherProvince &&
+            (kab.includes('kutai kartanegara') ||
+              kab.includes('kukar') ||
+              isCoordinateInKukar ||
+              (isCoordinateInVicinity && !kab.includes('luar')));
+
+          if (score >= 100 && isTargetRegion) {
             const spotId = change.doc.id;
 
             // Trigger alert if not already acknowledged in current session

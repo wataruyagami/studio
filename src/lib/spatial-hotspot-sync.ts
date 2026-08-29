@@ -17,8 +17,10 @@ const WIUP_STORAGE_URL =
 const GOOGLE_MAPS_API_KEY =
   process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || process.env.GOOGLE_MAPS_API_KEY;
 
-// Bounding box for Kalimantan Timur & surrounding region
-const BOUNDS = { minLng: 113.8, minLat: -2.5, maxLng: 119.5, maxLat: 2.5 };
+// Bounding box strictly for Kutai Kartanegara & immediate Kaltim border region
+export const KUKAR_CORE_BOUNDS = { minLng: 115.50, minLat: -1.25, maxLng: 117.70, maxLat: 1.05 };
+export const KUKAR_VICINITY_BOUNDS = { minLng: 115.30, minLat: -1.40, maxLng: 117.85, maxLat: 1.25 };
+const BOUNDS = KUKAR_VICINITY_BOUNDS;
 const BBOX_STRING = `${BOUNDS.minLng},${BOUNDS.minLat},${BOUNDS.maxLng},${BOUNDS.maxLat}`;
 
 // Maximum age for hotspot documents before being deleted (2x24 jam = 48 hours)
@@ -378,6 +380,66 @@ function checkConcessionIntersection(lat: number, lng: number, concessionList: A
 }
 
 // ----------------------------------------------------------------------
+// Kukar Subdistrict & Geographic Inference Helper
+// ----------------------------------------------------------------------
+export function inferKukarSubdistrict(lat: number, lng: number): {
+  kecamatan: string;
+  desa: string;
+  kabupaten: string;
+  provinsi: string;
+  isKukarCore: boolean;
+} {
+  // Approximate geographic clusters of 18 subdistricts in Kutai Kartanegara
+  if (lat > 0.50 && lng < 116.30) {
+    return { kecamatan: 'Tabang', desa: 'Kawasan Tabang', kabupaten: 'Kutai Kartanegara', provinsi: 'Kalimantan Timur', isKukarCore: true };
+  } else if (lat > 0.30 && lng < 116.20) {
+    return { kecamatan: 'Kembang Janggut', desa: 'Kawasan Kembang Janggut', kabupaten: 'Kutai Kartanegara', provinsi: 'Kalimantan Timur', isKukarCore: true };
+  } else if (lat > 0.10 && lng < 116.25) {
+    return { kecamatan: 'Kenohan', desa: 'Kawasan Kenohan', kabupaten: 'Kutai Kartanegara', provinsi: 'Kalimantan Timur', isKukarCore: true };
+  } else if (lat > 0.15 && lng >= 116.50 && lng <= 117.10) {
+    return { kecamatan: 'Muara Kaman', desa: 'Kawasan Muara Kaman', kabupaten: 'Kutai Kartanegara', provinsi: 'Kalimantan Timur', isKukarCore: true };
+  } else if (lat > 0.00 && lat <= 0.30 && lng >= 116.00 && lng <= 116.50) {
+    return { kecamatan: 'Kota Bangun', desa: 'Kawasan Kota Bangun', kabupaten: 'Kutai Kartanegara', provinsi: 'Kalimantan Timur', isKukarCore: true };
+  } else if (lat >= -0.20 && lat <= 0.05 && lng >= 115.80 && lng <= 116.30) {
+    return { kecamatan: 'Muara Wis', desa: 'Kawasan Muara Wis', kabupaten: 'Kutai Kartanegara', provinsi: 'Kalimantan Timur', isKukarCore: true };
+  } else if (lat >= -0.15 && lat <= 0.15 && lng >= 116.70 && lng <= 117.15) {
+    return { kecamatan: 'Sebulu', desa: 'Kawasan Sebulu', kabupaten: 'Kutai Kartanegara', provinsi: 'Kalimantan Timur', isKukarCore: true };
+  } else if (lat >= -0.55 && lat <= -0.30 && lng >= 116.85 && lng <= 117.15) {
+    return { kecamatan: 'Tenggarong', desa: 'Kawasan Tenggarong', kabupaten: 'Kutai Kartanegara', provinsi: 'Kalimantan Timur', isKukarCore: true };
+  } else if (lat >= -0.45 && lat <= -0.20 && lng >= 117.05 && lng <= 117.25) {
+    return { kecamatan: 'Tenggarong Seberang', desa: 'Kawasan Tenggarong Seberang', kabupaten: 'Kutai Kartanegara', provinsi: 'Kalimantan Timur', isKukarCore: true };
+  } else if (lat >= -0.75 && lat <= -0.45 && lng >= 116.70 && lng <= 117.10) {
+    return { kecamatan: 'Loa Kulu', desa: 'Kawasan Loa Kulu', kabupaten: 'Kutai Kartanegara', provinsi: 'Kalimantan Timur', isKukarCore: true };
+  } else if (lat >= -0.75 && lat <= -0.50 && lng >= 117.00 && lng <= 117.20) {
+    return { kecamatan: 'Loa Janan', desa: 'Kawasan Loa Janan', kabupaten: 'Kutai Kartanegara', provinsi: 'Kalimantan Timur', isKukarCore: true };
+  } else if (lat >= -0.65 && lat <= -0.48 && lng >= 117.20 && lng <= 117.35) {
+    return { kecamatan: 'Sanga-Sanga', desa: 'Kawasan Sanga-Sanga', kabupaten: 'Kutai Kartanegara', provinsi: 'Kalimantan Timur', isKukarCore: true };
+  } else if (lat >= -0.90 && lat <= -0.65 && lng >= 117.15 && lng <= 117.40) {
+    return { kecamatan: 'Muara Jawa', desa: 'Kawasan Muara Jawa', kabupaten: 'Kutai Kartanegara', provinsi: 'Kalimantan Timur', isKukarCore: true };
+  } else if (lat < -0.85 && lng >= 116.90 && lng <= 117.25) {
+    return { kecamatan: 'Samboja', desa: 'Kawasan Samboja', kabupaten: 'Kutai Kartanegara', provinsi: 'Kalimantan Timur', isKukarCore: true };
+  } else if (lat >= -0.70 && lat <= -0.35 && lng >= 117.25 && lng <= 117.65) {
+    return { kecamatan: 'Anggana', desa: 'Kawasan Anggana', kabupaten: 'Kutai Kartanegara', provinsi: 'Kalimantan Timur', isKukarCore: true };
+  } else if (lat >= -0.35 && lat <= 0.00 && lng >= 117.25 && lng <= 117.60) {
+    return { kecamatan: 'Muara Badak', desa: 'Kawasan Muara Badak', kabupaten: 'Kutai Kartanegara', provinsi: 'Kalimantan Timur', isKukarCore: true };
+  } else if (lat > 0.00 && lat <= 0.30 && lng >= 117.25 && lng <= 117.65) {
+    return { kecamatan: 'Marang Kayu', desa: 'Kawasan Marang Kayu', kabupaten: 'Kutai Kartanegara', provinsi: 'Kalimantan Timur', isKukarCore: true };
+  }
+
+  const isCore =
+    lat >= KUKAR_CORE_BOUNDS.minLat &&
+    lat <= KUKAR_CORE_BOUNDS.maxLat &&
+    lng >= KUKAR_CORE_BOUNDS.minLng &&
+    lng <= KUKAR_CORE_BOUNDS.maxLng;
+
+  if (isCore) {
+    return { kecamatan: 'Kutai Kartanegara', desa: '-', kabupaten: 'Kutai Kartanegara', provinsi: 'Kalimantan Timur', isKukarCore: true };
+  }
+
+  return { kecamatan: 'Wilayah Sekitar', desa: '-', kabupaten: 'Sekitar Kukar (Kaltim)', provinsi: 'Kalimantan Timur', isKukarCore: false };
+}
+
+// ----------------------------------------------------------------------
 // Geocoding Helper
 // ----------------------------------------------------------------------
 async function reverseGeocode(lat: number, lng: number): Promise<{
@@ -387,14 +449,36 @@ async function reverseGeocode(lat: number, lng: number): Promise<{
   kecamatan: string;
   kabupaten: string;
   provinsi: string;
+  isInsideTargetRegion: boolean;
 }> {
+  // Check bounding box
+  const inVicinity =
+    lat >= KUKAR_VICINITY_BOUNDS.minLat &&
+    lat <= KUKAR_VICINITY_BOUNDS.maxLat &&
+    lng >= KUKAR_VICINITY_BOUNDS.minLng &&
+    lng <= KUKAR_VICINITY_BOUNDS.maxLng;
+
+  if (!inVicinity) {
+    return {
+      formatted_address: `Lat: ${lat.toFixed(4)}, Lng: ${lng.toFixed(4)} (Luar Wilayah Kukar/Kaltim)`,
+      jalan: '-',
+      desa: '-',
+      kecamatan: '-',
+      kabupaten: 'Luar Wilayah',
+      provinsi: 'Luar Kalimantan Timur',
+      isInsideTargetRegion: false,
+    };
+  }
+
+  const inferred = inferKukarSubdistrict(lat, lng);
   const defaultRes = {
     formatted_address: `Lat: ${lat.toFixed(4)}, Lng: ${lng.toFixed(4)}`,
     jalan: '-',
-    desa: '-',
-    kecamatan: '-',
-    kabupaten: 'Kutai Kartanegara',
-    provinsi: 'Kalimantan Timur',
+    desa: inferred.desa,
+    kecamatan: inferred.kecamatan,
+    kabupaten: inferred.kabupaten,
+    provinsi: inferred.provinsi,
+    isInsideTargetRegion: true,
   };
 
   if (!GOOGLE_MAPS_API_KEY) return defaultRes;
@@ -429,13 +513,33 @@ async function reverseGeocode(lat: number, lng: number): Promise<{
         if (types.includes('administrative_area_level_1')) provinsi = component.long_name;
       }
 
+      // Check if explicitly located in another province
+      const isOtherProv =
+        provinsi &&
+        provinsi !== '-' &&
+        !provinsi.toLowerCase().includes('kalimantan timur') &&
+        !provinsi.toLowerCase().includes('kaltim');
+
+      if (isOtherProv) {
+        return {
+          formatted_address: result.formatted_address,
+          jalan,
+          desa,
+          kecamatan,
+          kabupaten,
+          provinsi,
+          isInsideTargetRegion: false,
+        };
+      }
+
       return {
         formatted_address: result.formatted_address,
-        jalan,
-        desa,
-        kecamatan,
-        kabupaten,
-        provinsi,
+        jalan: jalan !== '-' ? jalan : defaultRes.jalan,
+        desa: desa !== '-' ? desa : defaultRes.desa,
+        kecamatan: kecamatan !== '-' ? kecamatan : defaultRes.kecamatan,
+        kabupaten: kabupaten !== '-' ? kabupaten : defaultRes.kabupaten,
+        provinsi: provinsi !== '-' ? provinsi : defaultRes.provinsi,
+        isInsideTargetRegion: true,
       };
     }
   } catch (e) {
@@ -896,8 +1000,31 @@ function processAndValidateHotspots(rawItems: HotspotRawItem[], radiusKm = 1.2) 
         isHotspot: true,
       };
     })
-    // 4. Strict Post-Scoring Curation: Hanya data terkurasi & lolos perhitungan teliti (Score >= 50%)
-    .filter((h) => h.confidenceScore >= 50);
+    // 4. Strict Post-Scoring Curation & Regional Scope:
+    // Hanya data terkurasi & lolos perhitungan teliti (Score >= 50%) dan berada di wilayah Kukar & Kaltim
+    .filter((h) => {
+      if (h.confidenceScore < 50) return false;
+      const prov = (h.provinsi || '').toLowerCase();
+      if (
+        prov &&
+        prov !== '-' &&
+        !prov.includes('kalimantan timur') &&
+        !prov.includes('kaltim')
+      ) {
+        return false;
+      }
+      const lat = h.latitude;
+      const lng = h.longitude;
+      if (
+        lat < KUKAR_VICINITY_BOUNDS.minLat ||
+        lat > KUKAR_VICINITY_BOUNDS.maxLat ||
+        lng < KUKAR_VICINITY_BOUNDS.minLng ||
+        lng > KUKAR_VICINITY_BOUNDS.maxLng
+      ) {
+        return false;
+      }
+      return true;
+    });
 }
 
 // ----------------------------------------------------------------------
@@ -1006,6 +1133,30 @@ export async function syncValidatedHotspots(force = false): Promise<{
     );
   }
 
+  // Filter out any topHotspots that geocoded outside Kalimantan Timur / Kukar vicinity
+  const validRegionalHotspots = topHotspots.filter((h: any) => {
+    const prov = (h.provinsi || '').toLowerCase();
+    if (
+      prov &&
+      prov !== '-' &&
+      !prov.includes('kalimantan timur') &&
+      !prov.includes('kaltim')
+    ) {
+      return false;
+    }
+    const lat = h.centroid?.latitude ?? h.latitude;
+    const lng = h.centroid?.longitude ?? h.longitude;
+    if (
+      lat < KUKAR_VICINITY_BOUNDS.minLat ||
+      lat > KUKAR_VICINITY_BOUNDS.maxLat ||
+      lng < KUKAR_VICINITY_BOUNDS.minLng ||
+      lng > KUKAR_VICINITY_BOUNDS.maxLng
+    ) {
+      return false;
+    }
+    return true;
+  });
+
   // 6. Firestore Batch Sync
   const existingDocsSnapshot = await collectionRef.get();
   const existingDocs = existingDocsSnapshot.docs;
@@ -1027,6 +1178,33 @@ export async function syncValidatedHotspots(force = false): Promise<{
   for (const doc of existingDocs) {
     const data = doc.data();
     let isStale = false;
+    let isOutOfRegion = false;
+
+    // Check province
+    const prov = (data.provinsi || '').toLowerCase();
+    if (
+      prov &&
+      prov !== '-' &&
+      !prov.includes('kalimantan timur') &&
+      !prov.includes('kaltim')
+    ) {
+      isOutOfRegion = true;
+    }
+
+    // Check geographical coordinates
+    const lat = data.latitude ?? data.centroid?.latitude;
+    const lng = data.longitude ?? data.centroid?.longitude;
+    if (lat != null && lng != null) {
+      if (
+        lat < KUKAR_VICINITY_BOUNDS.minLat ||
+        lat > KUKAR_VICINITY_BOUNDS.maxLat ||
+        lng < KUKAR_VICINITY_BOUNDS.minLng ||
+        lng > KUKAR_VICINITY_BOUNDS.maxLng
+      ) {
+        isOutOfRegion = true;
+      }
+    }
+
     if (data.acq_date) {
       const acqDate = new Date(`${data.acq_date}T00:00:00.000Z`);
       if (!isNaN(acqDate.getTime()) && acqDate < minAllowedDate) isStale = true;
@@ -1038,7 +1216,8 @@ export async function syncValidatedHotspots(force = false): Promise<{
       const expDate = typeof data.expiresAt.toDate === 'function' ? data.expiresAt.toDate() : new Date(data.expiresAt);
       if (expDate <= now) isStale = true;
     }
-    if (isStale) {
+
+    if (isStale || isOutOfRegion) {
       batch.delete(doc.ref);
       opCount++;
       deletedCount++;
@@ -1050,7 +1229,7 @@ export async function syncValidatedHotspots(force = false): Promise<{
   const createdAtIso = now.toISOString();
   const expiresAtIso = new Date(now.getTime() + MAX_HOTSPOT_AGE_MS).toISOString();
 
-  for (const h of topHotspots) {
+  for (const h of validRegionalHotspots) {
     const docRef = collectionRef.doc(h.id);
     const score = h.analysis?.system_confidence_score ?? h.confidenceScore ?? 0;
     const docPayload: ValidatedHotspotDoc = {
