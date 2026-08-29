@@ -5,7 +5,7 @@ import { useFirebase } from '@/firebase/provider';
 import { collection, query, where, onSnapshot, limit } from 'firebase/firestore';
 import { useUser } from '@/hooks/use-user';
 import { useRouter, usePathname } from 'next/navigation';
-import { Flame, AlertTriangle, Volume2, VolumeX, MapPin, ExternalLink, Share2, X, ShieldAlert, Radio } from 'lucide-react';
+import { Flame, AlertTriangle, MapPin, ExternalLink, Share2, X, ShieldAlert, Radio } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -37,53 +37,8 @@ export function EmergencyWildfireAlert() {
   const pathname = usePathname();
 
   const [activeAlert, setActiveAlert] = useState<EmergencyHotspot | null>(null);
-  const [isMuted, setIsMuted] = useState(false);
   const [hasPromptedPermission, setHasPromptedPermission] = useState(false);
-  const audioContextRef = useRef<AudioContext | null>(null);
-  const sirenIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const notifiedIdsRef = useRef<Set<string>>(new Set());
-
-  // Function to synthesize an acoustic emergency siren using Web Audio API
-  const playEmergencySiren = useCallback(() => {
-    if (isMuted) return;
-    try {
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-      if (!AudioCtx) return;
-
-      if (!audioContextRef.current) {
-        audioContextRef.current = new AudioCtx();
-      }
-
-      const ctx = audioContextRef.current;
-      if (ctx.state === 'suspended') {
-        ctx.resume();
-      }
-
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-
-      osc.type = 'sawtooth';
-      gain.gain.setValueAtTime(0.2, ctx.currentTime);
-
-      const now = ctx.currentTime;
-      // High-low alternating siren pulses
-      osc.frequency.setValueAtTime(880, now);
-      osc.frequency.exponentialRampToValueAtTime(1320, now + 0.25);
-      osc.frequency.exponentialRampToValueAtTime(880, now + 0.5);
-      osc.frequency.exponentialRampToValueAtTime(1320, now + 0.75);
-      osc.frequency.exponentialRampToValueAtTime(880, now + 1.0);
-
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 1.2);
-
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-
-      osc.start(now);
-      osc.stop(now + 1.2);
-    } catch (err) {
-      console.warn('[EmergencyAlert] Audio playback error:', err);
-    }
-  }, [isMuted]);
 
   // Request browser push notification permission
   const requestNotificationPermission = useCallback(async () => {
@@ -164,13 +119,13 @@ export function EmergencyWildfireAlert() {
               notifiedIdsRef.current.add(spotId);
               setActiveAlert({ ...data, id: spotId });
 
-              // 1. Play Emergency Acoustic Siren
-              playEmergencySiren();
+              // 1. Silent Alert Presentation
+              // (Suara sirene telah dinonaktifkan sesuai permintaan pengguna)
 
-              // 2. Mobile Haptic Vibration
+              // 2. Mobile Haptic Vibration (jika didukung perangkat)
               if (typeof navigator !== 'undefined' && navigator.vibrate) {
                 try {
-                  navigator.vibrate([300, 100, 300, 100, 600]);
+                  navigator.vibrate([200, 100, 200]);
                 } catch (e) {
                   // Ignore vibration errors
                 }
@@ -191,7 +146,8 @@ export function EmergencyWildfireAlert() {
                         body,
                         icon: '/logo.png',
                         badge: '/logo.png',
-                        vibrate: [300, 100, 300, 100, 600],
+                        silent: true,
+                        vibrate: [200, 100, 200],
                         data: { url: `/dashboard?lat=${data.latitude}&lng=${data.longitude}&hotspotId=${spotId}` },
                         tag: `emergency-wildfire-${spotId}`,
                       } as any);
@@ -200,6 +156,7 @@ export function EmergencyWildfireAlert() {
                     new Notification(title, {
                       body,
                       icon: '/logo.png',
+                      silent: true,
                       tag: `emergency-wildfire-${spotId}`,
                       data: { url: `/dashboard?lat=${data.latitude}&lng=${data.longitude}&hotspotId=${spotId}` }
                     } as any);
@@ -217,29 +174,7 @@ export function EmergencyWildfireAlert() {
     });
 
     return () => unsubscribe();
-  }, [firestore, user, playEmergencySiren]);
-
-  // Recurring siren beep while alert is open and not muted
-  useEffect(() => {
-    if (activeAlert && !isMuted) {
-      playEmergencySiren();
-      sirenIntervalRef.current = setInterval(() => {
-        playEmergencySiren();
-      }, 5000);
-    } else {
-      if (sirenIntervalRef.current) {
-        clearInterval(sirenIntervalRef.current);
-        sirenIntervalRef.current = null;
-      }
-    }
-
-    return () => {
-      if (sirenIntervalRef.current) {
-        clearInterval(sirenIntervalRef.current);
-        sirenIntervalRef.current = null;
-      }
-    };
-  }, [activeAlert, isMuted, playEmergencySiren]);
+  }, [firestore, user]);
 
   if (!activeAlert) return null;
 
@@ -304,15 +239,6 @@ export function EmergencyWildfireAlert() {
         </div>
 
         <div className="flex items-center gap-1">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setIsMuted(!isMuted)}
-            className="h-8 w-8 text-red-200 hover:text-white hover:bg-red-800/50"
-            title={isMuted ? 'Nyalakan Suara Sirene' : 'Matikan Suara Sirene'}
-          >
-            {isMuted ? <VolumeX className="w-4 h-4 text-slate-400" /> : <Volume2 className="w-4 h-4 text-yellow-400 animate-bounce" />}
-          </Button>
           <Button
             variant="ghost"
             size="icon"

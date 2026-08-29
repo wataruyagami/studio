@@ -103,7 +103,8 @@ self.addEventListener('push', (event) => {
     body: data.body || 'Titik api 100% confidence terdeteksi di Kutai Kartanegara. Buka peta untuk melihat lokasi!',
     icon: '/logo.png',
     badge: '/logo.png',
-    vibrate: [300, 100, 300, 100, 600],
+    silent: true,
+    vibrate: [200, 100, 200],
     data: {
       url: data.url || '/dashboard',
     },
