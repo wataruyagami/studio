@@ -1,4 +1,6 @@
 import { parse } from 'csv-parse/sync';
+import { promises as fs } from 'fs';
+import path from 'path';
 import { firestore } from '@/firebase/server';
 
 // Configurations
@@ -240,14 +242,38 @@ async function loadConcessionFeatures() {
 
   const concessions: Array<any> = [];
 
-  // 1. Load WIUP GeoJSON (Mining Concessions)
+  // 1. Load WIUP GeoJSON (Mining Concessions) - prefer local bundled/custom GeoJSON
   try {
-    const res = await fetch(WIUP_STORAGE_URL, {
-      headers: { 'Cache-Control': 'max-age=86400' },
-      next: { revalidate: 86400 },
-    });
-    if (res.ok) {
-      const geojson = await res.json();
+    let geojson: any = null;
+    try {
+      const customRaw = await fs.readFile(
+        /*turbopackIgnore: true*/ path.join(process.cwd(), 'public', 'data', 'wiup-custom.geojson'),
+        'utf8'
+      );
+      geojson = JSON.parse(customRaw);
+    } catch {
+      try {
+        const localRaw = await fs.readFile(
+          /*turbopackIgnore: true*/ path.join(process.cwd(), 'public', 'data', 'WIUP_Indonesia.geojson'),
+          'utf8'
+        );
+        geojson = JSON.parse(localRaw);
+      } catch {
+        // Fallback to remote storage URL below
+      }
+    }
+
+    if (!geojson) {
+      const res = await fetch(WIUP_STORAGE_URL, {
+        headers: { 'Cache-Control': 'max-age=86400' },
+        next: { revalidate: 86400 },
+      });
+      if (res.ok) {
+        geojson = await res.json();
+      }
+    }
+
+    if (geojson) {
       const features = geojson?.features || [];
       for (const f of features) {
         let minLng = Infinity,
@@ -271,16 +297,30 @@ async function loadConcessionFeatures() {
 
         if (f?.geometry?.coordinates) processCoords(f.geometry.coordinates);
 
+        // Keep only concessions intersecting Kutai Kartanegara & vicinity to save memory
+        if (
+          maxLng < KUKAR_VICINITY_BOUNDS.minLng ||
+          minLng > KUKAR_VICINITY_BOUNDS.maxLng ||
+          maxLat < KUKAR_VICINITY_BOUNDS.minLat ||
+          minLat > KUKAR_VICINITY_BOUNDS.maxLat
+        ) {
+          continue;
+        }
+
         const props = f?.properties || {};
-        const name =
+        const badan = props.badan_usah || props.badan_usaha || props.BADAN_USAHA || '';
+        const namaUsaha =
           props.NAMA_PERUSAHAAN ||
           props.nama_perusahaan ||
-          props.KOMODITAS ||
+          props.nama_usaha ||
+          props.NAMA_USAHA ||
           props.nama_iup ||
-          props.NAMA_IUP ||
-          'Kawasan IUP Pertambangan';
+          props.NAMA_IUP;
+        const name = namaUsaha
+          ? `${badan ? `${badan} ` : ''}${namaUsaha}`.trim()
+          : props.KOMODITAS || 'Kawasan IUP Pertambangan';
         const komoditas = props.KOMODITAS || props.komoditas || 'Mineral & Batubara';
-        const tahapan = props.TAHAPAN || props.tahapan || 'IUP Aktif';
+        const tahapan = props.TAHAPAN || props.tahapan || props.kegiatan || props.KEGIATAN || 'IUP Aktif';
 
         concessions.push({
           type: 'IUP',

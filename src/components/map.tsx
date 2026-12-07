@@ -62,6 +62,7 @@ import { cn } from '@/lib/utils';
 import { ProtectedAreaLayer } from './protected-area-layer';
 import { WiupLayer } from './wiup-layer';
 import { GoogleWildfireLayer, GoogleWildfireFeature } from './google-wildfire-layer';
+import type { NormalizedFeatureCollection } from '@/lib/iup-geojson';
 
 type MarkerData = {
   id: string;
@@ -197,6 +198,9 @@ type MapComponentProps = {
   showRealtime?: boolean;
   hideLegend?: boolean;
   showWiup?: boolean;
+  wiupGeoJson?: NormalizedFeatureCollection | null;
+  wiupFitBoundsKey?: number;
+  filteredWiupIds?: Set<string> | null;
   selectedFeatureId?: string | null;
   onFeatureSelect?: (id: string | null) => void;
   filterProvinsi?: string;
@@ -832,6 +836,9 @@ export function MapComponent({
   showRealtime = true,
   hideLegend = false,
   showWiup = false,
+  wiupGeoJson = null,
+  wiupFitBoundsKey = 0,
+  filteredWiupIds = null,
   selectedFeatureId = null,
   onFeatureSelect,
   filterProvinsi = 'ALL',
@@ -1243,6 +1250,9 @@ export function MapComponent({
           <ProtectedAreaLayer visible={showProtectedArea} opacity={0.65} />
           <WiupLayer
             visible={showWiup}
+            geojsonData={wiupGeoJson}
+            fitBoundsKey={wiupFitBoundsKey}
+            filteredIds={filteredWiupIds}
             selectedFeatureId={selectedFeatureId}
             onFeatureSelect={onFeatureSelect}
             filterProvinsi={filterProvinsi}

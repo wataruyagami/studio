@@ -1,78 +1,103 @@
 import { NextResponse, NextRequest } from 'next/server';
+import { promises as fs } from 'fs';
+import path from 'path';
+import {
+  computeFeatureBbox,
+  intersectsBbox,
+  normalizeGeoJsonFeatureCollection,
+  type FeatureBbox,
+  type NormalizedFeatureCollection,
+} from '@/lib/iup-geojson';
 
 export const dynamic = 'force-dynamic';
 
 const WIUP_STORAGE_URL =
   'https://firebasestorage.googleapis.com/v0/b/studio-7050084680-2c4aa.firebasestorage.app/o/WIUP_Indonesia.geojson?alt=media';
 
-export const revalidate = 86400; // Cache on server for 24 hours
-
-let cachedGeoJsonRaw: any = null;
-let precomputedBboxes: Array<{ minLng: number; minLat: number; maxLng: number; maxLat: number }> = [];
+const DATA_DIR = path.join(process.cwd(), 'public', 'data');
+const CUSTOM_WIUP_PATH = path.join(DATA_DIR, 'wiup-custom.geojson');
+const DEFAULT_WIUP_PATH = path.join(DATA_DIR, 'WIUP_Indonesia.geojson');
 
 const TARGET_PROVINCES = [
   'KALIMANTAN TIMUR',
   'KALIMANTAN SELATAN',
   'KALIMANTAN TENGAH',
+  'KALIMANTAN UTARA',
+  'KALIMANTAN BARAT',
   'KALTIM',
   'KALSEL',
   'KALTENG',
+  'KALTARA',
+  'KALBAR',
 ];
+
+let cachedGeoJsonRaw: NormalizedFeatureCollection | null = null;
+let cachedSource: 'custom' | 'local' | 'remote' | null = null;
+let precomputedBboxes: FeatureBbox[] = [];
 
 function isTargetKalimantanFeature(feature: any): boolean {
   const props = feature?.properties || {};
   const prov = String(
     props.nama_prov || props.provinsi || props.PROVINSI || props.NAMA_PROV || props.PROV || ''
-  ).toUpperCase().trim();
+  )
+    .toUpperCase()
+    .trim();
 
-  // If province attribute is not explicitly provided, retain it so data is not lost prematurely
   if (!prov || prov === '-') return true;
-
   return TARGET_PROVINCES.some((target) => prov.includes(target) || target.includes(prov));
 }
 
-function computeFeatureBbox(feature: any) {
-  let minLng = Infinity,
-    minLat = Infinity,
-    maxLng = -Infinity,
-    maxLat = -Infinity;
-
-  function processCoords(coords: any) {
-    if (!coords || !Array.isArray(coords)) return;
-    if (typeof coords[0] === 'number' && typeof coords[1] === 'number') {
-      const lng = coords[0];
-      const lat = coords[1];
-      if (lng < minLng) minLng = lng;
-      if (lng > maxLng) maxLng = lng;
-      if (lat < minLat) minLat = lat;
-      if (lat > maxLat) maxLat = lat;
-    } else {
-      for (const item of coords) {
-        processCoords(item);
-      }
-    }
-  }
-
-  if (feature?.geometry?.coordinates) {
-    processCoords(feature.geometry.coordinates);
-  }
-
-  return { minLng, minLat, maxLng, maxLat };
+function setGeoJsonCache(
+  geojson: NormalizedFeatureCollection,
+  source: 'custom' | 'local' | 'remote'
+) {
+  cachedGeoJsonRaw = geojson;
+  cachedSource = source;
+  precomputedBboxes = geojson.features.map((f) => computeFeatureBbox(f));
 }
 
-function intersectsBbox(
-  featBbox: { minLng: number; minLat: number; maxLng: number; maxLat: number },
-  swLng: number,
-  swLat: number,
-  neLng: number,
-  neLat: number
-): boolean {
-  return (
-    featBbox.maxLng >= swLng &&
-    featBbox.minLng <= neLng &&
-    featBbox.maxLat >= swLat &&
-    featBbox.minLat <= neLat
-  );
+async function ensureGeoJsonLoaded(forceReload = false): Promise<NormalizedFeatureCollection> {
+  if (cachedGeoJsonRaw && !forceReload) {
+    return cachedGeoJsonRaw;
+  }
+
+  // 1. Check custom uploaded GeoJSON on disk first
+  try {
+    const customText = await fs.readFile(/*turbopackIgnore: true*/ CUSTOM_WIUP_PATH, 'utf8');
+    const normalized = normalizeGeoJsonFeatureCollection(JSON.parse(customText));
+    setGeoJsonCache(normalized, 'custom');
+    return normalized;
+  } catch {
+    // Custom file not present
+  }
+
+  // 2. Load bundled local Kalimantan IUP GeoJSON
+  try {
+    const localText = await fs.readFile(/*turbopackIgnore: true*/ DEFAULT_WIUP_PATH, 'utf8');
+    const normalized = normalizeGeoJsonFeatureCollection(JSON.parse(localText));
+    setGeoJsonCache(normalized, 'local');
+    return normalized;
+  } catch {
+    // Local bundled file not present
+  }
+
+  // 3. Fallback to remote Firebase Storage URL only if local files are unavailable
+  const res = await fetch(WIUP_STORAGE_URL, {
+    next: { revalidate: 86400 },
+  });
+
+  if (!res.ok) {
+    throw new Error(`Failed to fetch WIUP GeoJSON: ${res.status} ${res.statusText}`);
+  }
+
+  const remoteRaw = await res.json();
+  const filtered = {
+    ...remoteRaw,
+    features: (remoteRaw?.features || []).filter((f: any) => isTargetKalimantanFeature(f)),
+  };
+  const normalized = normalizeGeoJsonFeatureCollection(filtered);
+  setGeoJsonCache(normalized, 'remote');
+  return normalized;
 }
 
 export async function GET(request: NextRequest) {
@@ -80,47 +105,17 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const bboxParam = searchParams.get('bbox');
     const modeParam = searchParams.get('mode');
+    const refreshParam = searchParams.get('refresh') === '1';
 
-    // Fetch and cache raw GeoJSON server-side if not loaded yet
-    if (!cachedGeoJsonRaw) {
-      const res = await fetch(WIUP_STORAGE_URL, {
-        next: { revalidate: 86400 },
-      });
+    const geojson = await ensureGeoJsonLoaded(refreshParam);
 
-      if (!res.ok) {
-        return NextResponse.json(
-          { error: `Failed to fetch WIUP GeoJSON: ${res.statusText}` },
-          { status: res.status }
-        );
-      }
-
-      const rawGeoJson = await res.json();
-      const allFeatures = rawGeoJson?.features || [];
-
-      // Filter features to retain ONLY Kalimantan Timur, Kalimantan Selatan & Kalimantan Tengah
-      const filteredFeatures = allFeatures.filter((f: any) => isTargetKalimantanFeature(f));
-
-      console.log(
-        `Backend Filter: Retained ${filteredFeatures.length} / ${allFeatures.length} features for Kaltim, Kalsel & Kalteng.`
-      );
-
-      cachedGeoJsonRaw = {
-        ...rawGeoJson,
-        features: filteredFeatures,
-      };
-
-      // Pre-compute feature bounding boxes for sub-millisecond spatial queries
-      precomputedBboxes = filteredFeatures.map((f: any) => computeFeatureBbox(f));
-    }
-
-    // Spatial Viewport Filtering if bbox is provided
     if (bboxParam && modeParam !== 'full') {
       const parts = bboxParam.split(',').map((v) => parseFloat(v.trim()));
       if (parts.length === 4 && !parts.some(isNaN)) {
         const [swLng, swLat, neLng, neLat] = parts;
-        const features = cachedGeoJsonRaw?.features || [];
+        const features = geojson.features;
 
-        const viewportFeatures = features.filter((_: any, idx: number) => {
+        const viewportFeatures = features.filter((_, idx) => {
           const featBbox = precomputedBboxes[idx];
           if (!featBbox || featBbox.minLng === Infinity) return true;
           return intersectsBbox(featBbox, swLng, swLat, neLng, neLat);
@@ -133,11 +128,12 @@ export async function GET(request: NextRequest) {
             viewportBbox: [swLng, swLat, neLng, neLat],
             totalCount: features.length,
             renderedCount: viewportFeatures.length,
+            source: cachedSource,
           },
           {
             status: 200,
             headers: {
-              'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=600',
+              'Cache-Control': 'no-store',
               'Content-Type': 'application/json',
             },
           }
@@ -145,17 +141,85 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // Default mode: Return full FeatureCollection for Kaltim, Kalsel & Kalteng
-    return NextResponse.json(cachedGeoJsonRaw, {
-      status: 200,
-      headers: {
-        'Cache-Control': 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=2592000',
-        'Content-Type': 'application/json',
-        ETag: '"wiup_v1_cached"',
+    return NextResponse.json(
+      {
+        ...geojson,
+        source: cachedSource,
       },
-    });
+      {
+        status: 200,
+        headers: {
+          'Cache-Control': cachedSource === 'custom' ? 'no-store' : 'public, max-age=3600',
+          'Content-Type': 'application/json',
+        },
+      }
+    );
   } catch (error: any) {
     console.error('Error serving WIUP GeoJSON:', error);
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+    return NextResponse.json(
+      { error: error.message || 'Internal Server Error' },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json();
+    const rawGeoJson = body?.geojson ?? body;
+    const normalized = normalizeGeoJsonFeatureCollection(rawGeoJson);
+
+    setGeoJsonCache(normalized, 'custom');
+
+    let persistedToDisk = false;
+    try {
+      await fs.mkdir(DATA_DIR, { recursive: true });
+      await fs.writeFile(CUSTOM_WIUP_PATH, JSON.stringify(normalized), 'utf8');
+      persistedToDisk = true;
+    } catch (diskErr: any) {
+      console.warn('Could not persist custom GeoJSON to disk (using memory/client storage):', diskErr?.message);
+    }
+
+    return NextResponse.json(
+      {
+        ok: true,
+        featureCount: normalized.features.length,
+        persistedToDisk,
+        source: 'custom',
+      },
+      { status: 200 }
+    );
+  } catch (error: any) {
+    return NextResponse.json(
+      { ok: false, error: error?.message || 'GeoJSON tidak valid.' },
+      { status: 400 }
+    );
+  }
+}
+
+export async function DELETE() {
+  try {
+    try {
+      await fs.unlink(CUSTOM_WIUP_PATH);
+    } catch {
+      // File may not exist
+    }
+    cachedGeoJsonRaw = null;
+    cachedSource = null;
+    precomputedBboxes = [];
+    const geojson = await ensureGeoJsonLoaded(true);
+    return NextResponse.json(
+      {
+        ok: true,
+        featureCount: geojson.features.length,
+        source: cachedSource,
+      },
+      { status: 200 }
+    );
+  } catch (error: any) {
+    return NextResponse.json(
+      { ok: false, error: error?.message || 'Gagal mereset data GeoJSON.' },
+      { status: 500 }
+    );
   }
 }

@@ -2,25 +2,79 @@
 
 import { useEffect, useRef } from 'react';
 import { useMap } from '@vis.gl/react-google-maps';
-import { useFirebase } from '@/firebase/provider';
-import { getStorage, ref, getDownloadURL } from 'firebase/storage';
+import {
+  computeCollectionBounds,
+  computeFeatureBbox,
+  intersectsBbox,
+  normalizeGeoJsonFeatureCollection,
+  type FeatureBbox,
+  type NormalizedFeatureCollection,
+} from '@/lib/iup-geojson';
 
 interface WiupLayerProps {
   visible?: boolean;
+  geojsonData?: NormalizedFeatureCollection | null;
+  fitBoundsKey?: number;
   selectedFeatureId?: string | null;
   onFeatureSelect?: (id: string | null) => void;
   filterProvinsi?: string;
   filterKabupaten?: string;
   filterJenisIzin?: string;
   filterKomoditas?: string;
+  filteredIds?: Set<string> | null;
 }
 
 declare global {
-  var __WIUP_MAP_GEOJSON_CACHE__: any;
+  var __WIUP_MAP_GEOJSON_CACHE__: NormalizedFeatureCollection | undefined;
 }
 
-const DEFAULT_WIUP_URL =
-  'https://firebasestorage.googleapis.com/v0/b/studio-7050084680-2c4aa.firebasestorage.app/o/WIUP_Indonesia.geojson?alt=media';
+const DIRECT_RENDER_THRESHOLD = 3000;
+const DEFAULT_FALLBACK_BOUNDS = {
+  swLng: 114.5,
+  swLat: -3.0,
+  neLng: 119.5,
+  neLat: 2.0,
+};
+
+function escapeHtml(val: string): string {
+  return val
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function getRawPropValue(props: Record<string, any> | null, keys: string[], fallback = '-'): string {
+  if (!props) return fallback;
+  for (const key of keys) {
+    const val = props[key];
+    if (val != null && String(val).trim() !== '' && String(val).trim() !== '-') {
+      return String(val).trim();
+    }
+  }
+  return fallback;
+}
+
+function getFeatureId(feature: google.maps.Data.Feature): string {
+  return String(
+    feature.getId() ||
+      feature.getProperty('objectid') ||
+      feature.getProperty('OBJECTID') ||
+      feature.getProperty('id') ||
+      ''
+  );
+}
+
+function getPropValue(feature: google.maps.Data.Feature, keys: string[], fallback = '-'): string {
+  for (const key of keys) {
+    const val = feature.getProperty(key);
+    if (val != null && String(val).trim() !== '' && String(val).trim() !== '-') {
+      return String(val).trim();
+    }
+  }
+  return fallback;
+}
 
 /**
  * Generates distinct, high-contrast color symbology based on Jenis Izin and Komoditas
@@ -42,29 +96,12 @@ export function getFeatureSymbologyColor(jenisIzin: string, komoditas: string): 
     return '#ef4444';
   }
 
-  if (izinUpper.includes('IPR') || izinUpper.includes('RAKYAT')) {
-    return '#f59e0b';
-  }
-
-  if (izinUpper.includes('SIPB') || izinUpper.includes('BATUAN')) {
-    return '#06b6d4';
-  }
-
-  if (izinUpper.includes('PKP2B')) {
-    return '#7c3aed';
-  }
-
-  if (izinUpper.includes('KK') || izinUpper.includes('KONTRAK KARYA')) {
-    return '#d946ef';
-  }
-
-  if (izinUpper.includes('IUPK') || izinUpper.includes('KHUSUS')) {
-    return '#059669';
-  }
-
-  if (izinUpper.includes('IUJP') || izinUpper.includes('JASA')) {
-    return '#4338ca';
-  }
+  if (izinUpper.includes('IPR') || izinUpper.includes('RAKYAT')) return '#f59e0b';
+  if (izinUpper.includes('SIPB') || izinUpper.includes('BATUAN')) return '#06b6d4';
+  if (izinUpper.includes('PKP2B')) return '#7c3aed';
+  if (izinUpper.includes('KK') || izinUpper.includes('KONTRAK KARYA')) return '#d946ef';
+  if (izinUpper.includes('IUPK') || izinUpper.includes('KHUSUS')) return '#059669';
+  if (izinUpper.includes('IUJP') || izinUpper.includes('JASA')) return '#4338ca';
 
   const keyStr = izinUpper || 'LAINNYA';
   let hash = 0;
@@ -83,31 +120,28 @@ export function getFeatureSymbologyColor(jenisIzin: string, komoditas: string): 
  * Creates enlarged, white-text detailed InfoWindow HTML popup for WIUP features
  */
 function createWiupInfoWindowHtml(feature: google.maps.Data.Feature): string {
-  const getProp = (key: string) => {
-    const val = feature.getProperty(key);
-    return val != null && String(val).trim() !== '' && String(val).trim() !== '-' ? String(val) : '-';
-  };
+  const namaUsaha = getPropValue(feature, ['nama_usaha', 'NAMA_USAHA', 'NAMA_PERUSAHAAN', 'nama_perusahaan', 'PERUSAHAAN', 'nama_iup', 'NAMA_IUP', 'Name', 'name']);
+  const badanUsaha = getPropValue(feature, ['badan_usah', 'badan_usaha', 'BADAN_USAHA', 'BADAN_USAH'], '');
+  const komoditas = getPropValue(feature, ['komoditas', 'KOMODITAS']);
+  const lokasi = getPropValue(feature, ['lokasi', 'LOKASI', 'LOKASI_IZIN', 'kecamatan', 'KECAMATAN']);
+  const jenisIzin = getPropValue(feature, ['jenis_izin', 'JENIS_IZIN', 'IZIN', 'izin']);
+  const skIup = getPropValue(feature, ['sk_iup', 'SK_IUP', 'NO_SK', 'NOMOR_SK']);
+  const pejabat = getPropValue(feature, ['pejabat', 'PEJABAT', 'PEMBERI_IZIN']);
+  const prov = getPropValue(feature, ['nama_prov', 'NAMA_PROV', 'provinsi', 'PROVINSI', 'PROV']);
+  const kab = getPropValue(feature, ['nama_kab', 'NAMA_KAB', 'kabupaten', 'KABUPATEN', 'KAB']);
+  const kegiatan = getPropValue(feature, ['kegiatan', 'KEGIATAN', 'tahapan', 'TAHAPAN']);
+  const luas = getPropValue(feature, ['luas_sk', 'LUAS_SK', 'luas', 'LUAS']);
+  const tglBerlaku = getPropValue(feature, ['tgl_berlak', 'TGL_BERLAK', 'tanggal_berlaku', 'TANGGAL_BERLAKU']).split(' ')[0];
+  const tglBerakhir = getPropValue(feature, ['tgl_akhir', 'TGL_AKHIR', 'tanggal_berakhir', 'TANGGAL_BERAKHIR']).split(' ')[0];
 
-  const namaUsaha = getProp('nama_usaha') !== '-' ? getProp('nama_usaha') : getProp('NAMA_USAHA');
-  const badanUsaha = getProp('badan_usah') !== '-' ? getProp('badan_usah') : (getProp('badan_usaha') !== '-' ? getProp('badan_usaha') : getProp('BADAN_USAHA'));
-  const komoditas = getProp('komoditas') !== '-' ? getProp('komoditas') : getProp('KOMODITAS');
-  const lokasi = getProp('lokasi') !== '-' ? getProp('lokasi') : getProp('LOKASI');
-  const jenisIzin = getProp('jenis_izin') !== '-' ? getProp('jenis_izin') : getProp('JENIS_IZIN');
-  const skIup = getProp('sk_iup') !== '-' ? getProp('sk_iup') : getProp('SK_IUP');
-  const pejabat = getProp('pejabat') !== '-' ? getProp('pejabat') : getProp('PEJABAT');
-  const prov = getProp('nama_prov') !== '-' ? getProp('nama_prov') : getProp('provinsi');
-  const kab = getProp('nama_kab') !== '-' ? getProp('nama_kab') : getProp('kabupaten');
-  const kegiatan = getProp('kegiatan') !== '-' ? getProp('kegiatan') : getProp('KEGIATAN');
-  const luas = getProp('luas_sk') !== '-' ? getProp('luas_sk') : getProp('luas');
-  const tglBerlaku = getProp('tgl_berlak') !== '-' ? getProp('tgl_berlak') : getProp('tanggal_berlaku');
-  const tglBerakhir = getProp('tgl_akhir') !== '-' ? getProp('tgl_akhir') : getProp('tanggal_berakhir');
-
-  const companyTitle = `${badanUsaha !== '-' ? badanUsaha : ''} ${namaUsaha !== '-' ? namaUsaha : 'Izin Usaha Pertambangan'}`.trim();
+  const companyTitle = escapeHtml(
+    `${badanUsaha} ${namaUsaha !== '-' ? namaUsaha : 'Izin Usaha Pertambangan'}`.trim()
+  );
 
   return `
     <div style="
       font-family: system-ui, -apple-system, sans-serif;
-      min-width: 320px;
+      min-width: 300px;
       max-width: 380px;
       padding: 16px;
       background: #0f172a;
@@ -118,14 +152,13 @@ function createWiupInfoWindowHtml(feature: google.maps.Data.Feature): string {
       line-height: 1.4;
       text-align: left;
     ">
-      <!-- Header Badges & Title -->
       <div style="border-bottom: 1px solid #334155; padding-bottom: 10px; margin-bottom: 12px;">
         <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px;">
           <span style="background: #2563eb; color: #ffffff; font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 6px; text-transform: uppercase; letter-spacing: 0.5px;">
-            ${jenisIzin}
+            ${escapeHtml(jenisIzin)}
           </span>
           <span style="background: #059669; color: #ffffff; font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 6px; text-transform: uppercase; letter-spacing: 0.5px;">
-            ${komoditas}
+            ${escapeHtml(komoditas)}
           </span>
         </div>
         <h3 style="margin: 0; font-size: 15px; font-weight: 700; color: #ffffff; word-break: break-word;">
@@ -133,46 +166,45 @@ function createWiupInfoWindowHtml(feature: google.maps.Data.Feature): string {
         </h3>
       </div>
 
-      <!-- Detail Grid (Putih & Rapi) -->
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; font-size: 12px; color: #ffffff;">
         <div>
           <span style="display: block; font-size: 10px; color: #94a3b8; font-weight: 600; text-transform: uppercase; margin-bottom: 2px;">No. SK IUP</span>
-          <span style="font-weight: 500; color: #ffffff; word-break: break-all;">${skIup}</span>
+          <span style="font-weight: 500; color: #ffffff; word-break: break-all;">${escapeHtml(skIup)}</span>
         </div>
 
         <div>
           <span style="display: block; font-size: 10px; color: #94a3b8; font-weight: 600; text-transform: uppercase; margin-bottom: 2px;">Pejabat / Pemberi Izin</span>
-          <span style="font-weight: 500; color: #ffffff;">${pejabat}</span>
+          <span style="font-weight: 500; color: #ffffff;">${escapeHtml(pejabat)}</span>
         </div>
 
         <div>
           <span style="display: block; font-size: 10px; color: #94a3b8; font-weight: 600; text-transform: uppercase; margin-bottom: 2px;">Provinsi</span>
-          <span style="font-weight: 500; color: #ffffff;">${prov}</span>
+          <span style="font-weight: 500; color: #ffffff;">${escapeHtml(prov)}</span>
         </div>
 
         <div>
           <span style="display: block; font-size: 10px; color: #94a3b8; font-weight: 600; text-transform: uppercase; margin-bottom: 2px;">Kabupaten</span>
-          <span style="font-weight: 500; color: #ffffff;">${kab}</span>
+          <span style="font-weight: 500; color: #ffffff;">${escapeHtml(kab)}</span>
         </div>
 
         <div>
           <span style="display: block; font-size: 10px; color: #94a3b8; font-weight: 600; text-transform: uppercase; margin-bottom: 2px;">Tgl Berlaku - Berakhir</span>
-          <span style="font-weight: 500; color: #ffffff;">${tglBerlaku} s/d ${tglBerakhir}</span>
+          <span style="font-weight: 500; color: #ffffff;">${escapeHtml(tglBerlaku)} s/d ${escapeHtml(tglBerakhir)}</span>
         </div>
 
         <div>
           <span style="display: block; font-size: 10px; color: #94a3b8; font-weight: 600; text-transform: uppercase; margin-bottom: 2px;">Luas Wilayah</span>
-          <span style="font-weight: 500; color: #ffffff;">${luas !== '-' ? `${luas} Ha` : '-'}</span>
+          <span style="font-weight: 500; color: #ffffff;">${luas !== '-' ? `${escapeHtml(luas)} Ha` : '-'}</span>
         </div>
 
         <div style="grid-column: span 2;">
           <span style="display: block; font-size: 10px; color: #94a3b8; font-weight: 600; text-transform: uppercase; margin-bottom: 2px;">Kegiatan</span>
-          <span style="font-weight: 500; color: #ffffff;">${kegiatan}</span>
+          <span style="font-weight: 500; color: #ffffff;">${escapeHtml(kegiatan)}</span>
         </div>
 
         <div style="grid-column: span 2; border-top: 1px solid #334155; padding-top: 8px; margin-top: 2px;">
           <span style="display: block; font-size: 10px; color: #94a3b8; font-weight: 600; text-transform: uppercase; margin-bottom: 2px;">Lokasi Detil</span>
-          <span style="font-weight: 500; color: #ffffff; word-break: break-word;">${lokasi}</span>
+          <span style="font-weight: 500; color: #ffffff; word-break: break-word;">${escapeHtml(lokasi)}</span>
         </div>
       </div>
     </div>
@@ -181,50 +213,92 @@ function createWiupInfoWindowHtml(feature: google.maps.Data.Feature): string {
 
 export function WiupLayer({
   visible = true,
+  geojsonData = null,
+  fitBoundsKey = 0,
   selectedFeatureId,
   onFeatureSelect,
   filterProvinsi = 'ALL',
   filterKabupaten = 'ALL',
   filterJenisIzin = 'ALL',
   filterKomoditas = 'ALL',
+  filteredIds = null,
 }: WiupLayerProps) {
   const map = useMap();
-  const { firebaseApp } = useFirebase();
   const dataLayerRef = useRef<google.maps.Data | null>(null);
   const infoWindowRef = useRef<google.maps.InfoWindow | null>(null);
+  const activeCollectionRef = useRef<NormalizedFeatureCollection | null>(null);
+  const precomputedBboxesRef = useRef<FeatureBbox[]>([]);
+  const lastFitBoundsKeyRef = useRef<number>(0);
+  const lastBboxKeyRef = useRef<string>('');
 
   const onFeatureSelectRef = useRef(onFeatureSelect);
   useEffect(() => {
     onFeatureSelectRef.current = onFeatureSelect;
   }, [onFeatureSelect]);
 
-  const getStyleForFeature = (feature: google.maps.Data.Feature): google.maps.Data.StyleOptions => {
-    const prov = String(feature.getProperty('nama_prov') || feature.getProperty('provinsi') || feature.getProperty('PROVINSI') || '');
-    const kab = String(feature.getProperty('nama_kab') || feature.getProperty('kabupaten') || feature.getProperty('KABUPATEN') || '');
-    const izin = String(feature.getProperty('jenis_izin') || feature.getProperty('JENIS_IZIN') || '');
-    const kom = String(feature.getProperty('komoditas') || feature.getProperty('KOMODITAS') || '');
+  const selectedFeatureIdRef = useRef(selectedFeatureId);
+  useEffect(() => {
+    selectedFeatureIdRef.current = selectedFeatureId;
+  }, [selectedFeatureId]);
 
-    const matchProv = !filterProvinsi || filterProvinsi === 'ALL' || prov === filterProvinsi;
-    const matchKab = !filterKabupaten || filterKabupaten === 'ALL' || kab === filterKabupaten;
-    const matchIzin = !filterJenisIzin || filterJenisIzin === 'ALL' || izin === filterJenisIzin;
-    const matchKom = !filterKomoditas || filterKomoditas === 'ALL' || kom === filterKomoditas;
+  const filtersRef = useRef({
+    filterProvinsi,
+    filterKabupaten,
+    filterJenisIzin,
+    filterKomoditas,
+    filteredIds,
+  });
+  filtersRef.current = {
+    filterProvinsi,
+    filterKabupaten,
+    filterJenisIzin,
+    filterKomoditas,
+    filteredIds,
+  };
+
+  const getStyleForFeature = (feature: google.maps.Data.Feature): google.maps.Data.StyleOptions => {
+    const {
+      filterProvinsi: fProv,
+      filterKabupaten: fKab,
+      filterJenisIzin: fIzin,
+      filterKomoditas: fKom,
+      filteredIds: fIds,
+    } = filtersRef.current;
+
+    const featId = getFeatureId(feature);
+    if (fIds && featId && !fIds.has(featId)) {
+      return { visible: false };
+    }
+
+    const prov = getPropValue(feature, ['nama_prov', 'NAMA_PROV', 'provinsi', 'PROVINSI', 'PROV']);
+    const kab = getPropValue(feature, ['nama_kab', 'NAMA_KAB', 'kabupaten', 'KABUPATEN', 'KAB']);
+    const izin = getPropValue(feature, ['jenis_izin', 'JENIS_IZIN', 'IZIN', 'izin']);
+    const kom = getPropValue(feature, ['komoditas', 'KOMODITAS']);
+
+    const matchProv = !fProv || fProv === 'ALL' || prov === fProv;
+    const matchKab = !fKab || fKab === 'ALL' || kab === fKab;
+    const matchIzin = !fIzin || fIzin === 'ALL' || izin === fIzin;
+    const matchKom = !fKom || fKom === 'ALL' || kom === fKom;
 
     if (!matchProv || !matchKab || !matchIzin || !matchKom) {
       return { visible: false };
     }
 
+    const isSelected = Boolean(selectedFeatureIdRef.current && featId === String(selectedFeatureIdRef.current));
     const warnaPoligon = getFeatureSymbologyColor(izin, kom);
 
     return {
       visible: true,
       fillColor: warnaPoligon,
-      fillOpacity: 0.75,
-      strokeColor: '#ffffff',
-      strokeWeight: 1.5,
+      fillOpacity: isSelected ? 0.92 : 0.72,
+      strokeColor: isSelected ? '#00ffff' : '#ffffff',
+      strokeWeight: isSelected ? 3.5 : 1.5,
+      zIndex: isSelected ? 50 : 10,
       clickable: true,
     };
   };
 
+  // Initialize Data Layer and listeners once per map/visibility
   useEffect(() => {
     if (!map || !visible) return;
 
@@ -234,31 +308,22 @@ export function WiupLayer({
     dataLayerRef.current = dataLayer;
     infoWindowRef.current = infoWindow;
 
-    // Data-Driven Dynamic Symbology & Visibility Filtering
     dataLayer.setStyle(getStyleForFeature);
+    dataLayer.setMap(currentMap);
 
-    // Labeling Interaktif (InfoWindow) & Selection Trigger saat poligon diklik
     const clickListener = dataLayer.addListener('click', (event: google.maps.Data.MouseEvent) => {
       const feat = event.feature;
-      const featId = String(
-        feat.getId() ||
-          feat.getProperty('objectid') ||
-          feat.getProperty('OBJECTID') ||
-          feat.getProperty('id') ||
-          ''
-      );
+      const featId = getFeatureId(feat);
 
       if (onFeatureSelectRef.current && featId) {
         onFeatureSelectRef.current(featId);
       }
 
-      const contentString = createWiupInfoWindowHtml(feat);
-      infoWindow.setContent(contentString);
+      infoWindow.setContent(createWiupInfoWindowHtml(feat));
       infoWindow.setPosition(event.latLng);
       infoWindow.open(currentMap);
     });
 
-    // Efek hover
     const mouseOverListener = dataLayer.addListener('mouseover', (event: google.maps.Data.MouseEvent) => {
       dataLayer.overrideStyle(event.feature, { fillOpacity: 0.95, strokeWeight: 3 });
     });
@@ -267,125 +332,71 @@ export function WiupLayer({
       dataLayer.revertStyle(event.feature);
     });
 
-    let isMounted = true;
-    let lastBboxStr = '';
+    const matchesRawFilters = (f: NormalizedFeatureCollection['features'][number]) => {
+      const {
+        filterProvinsi: fProv,
+        filterKabupaten: fKab,
+        filterJenisIzin: fIzin,
+        filterKomoditas: fKom,
+        filteredIds: fIds,
+      } = filtersRef.current;
 
-    async function fetchViewportGeoJson(bboxStr: string) {
-      try {
-        const res = await fetch(`/api/wiup?bbox=${encodeURIComponent(bboxStr)}`);
-        if (res.ok) {
-          const geojson = await res.json();
-          if (!isMounted) return;
+      const featId = String(f.id ?? '');
+      if (fIds && featId && !fIds.has(featId)) return false;
 
-          // Clear previous features to keep memory usage minimal
-          dataLayer.forEach((f) => {
-            dataLayer.remove(f);
-          });
+      const props = f.properties;
+      const prov = getRawPropValue(props, ['nama_prov', 'NAMA_PROV', 'provinsi', 'PROVINSI', 'PROV']);
+      const kab = getRawPropValue(props, ['nama_kab', 'NAMA_KAB', 'kabupaten', 'KABUPATEN', 'KAB']);
+      const izin = getRawPropValue(props, ['jenis_izin', 'JENIS_IZIN', 'IZIN', 'izin']);
+      const kom = getRawPropValue(props, ['komoditas', 'KOMODITAS']);
 
-          const addedFeatures = dataLayer.addGeoJson(geojson);
-          console.log(`Viewport Spatial Filter [${bboxStr}]: Rendered ${addedFeatures?.length || 0} features.`);
-          dataLayer.setMap(currentMap);
-        }
-      } catch (e) {
-        console.warn('Failed to load Viewport Bbox GeoJSON:', e);
-      }
-    }
+      const matchProv = !fProv || fProv === 'ALL' || prov === fProv;
+      const matchKab = !fKab || fKab === 'ALL' || kab === fKab;
+      const matchIzin = !fIzin || fIzin === 'ALL' || izin === fIzin;
+      const matchKom = !fKom || fKom === 'ALL' || kom === fKom;
+      return matchProv && matchKab && matchIzin && matchKom;
+    };
 
-    // Google Maps 'idle' event listener to detect current Viewport Bounding Box
     const idleListener = currentMap.addListener('idle', () => {
-      if (!isMounted) return;
+      const collection = activeCollectionRef.current;
+      if (!collection || collection.features.length <= DIRECT_RENDER_THRESHOLD) return;
+
       const bounds = currentMap.getBounds();
       if (!bounds) return;
 
       const sw = bounds.getSouthWest();
       const ne = bounds.getNorthEast();
-
-      // Add a 15% margin padding to bbox so adjacent polygons render seamlessly
       const latMargin = (ne.lat() - sw.lat()) * 0.15;
       const lngMargin = (ne.lng() - sw.lng()) * 0.15;
-
-      const swLat = sw.lat() - latMargin;
       const swLng = sw.lng() - lngMargin;
-      const neLat = ne.lat() + latMargin;
+      const swLat = sw.lat() - latMargin;
       const neLng = ne.lng() + lngMargin;
+      const neLat = ne.lat() + latMargin;
 
-      const bboxStr = `${swLng.toFixed(4)},${swLat.toFixed(4)},${neLng.toFixed(4)},${neLat.toFixed(4)}`;
-      if (bboxStr === lastBboxStr) return;
-      lastBboxStr = bboxStr;
+      const bboxKey = `${swLng.toFixed(3)},${swLat.toFixed(3)},${neLng.toFixed(3)},${neLat.toFixed(3)}`;
+      if (bboxKey === lastBboxKeyRef.current) return;
+      lastBboxKeyRef.current = bboxKey;
 
-      fetchViewportGeoJson(bboxStr);
+      const bboxes = precomputedBboxesRef.current;
+      const selectedId = selectedFeatureIdRef.current ? String(selectedFeatureIdRef.current) : null;
+
+      const viewportFeatures = collection.features.filter((f, idx) => {
+        if (selectedId && String(f.id) === selectedId) return true;
+        if (!matchesRawFilters(f)) return false;
+        const b = bboxes[idx];
+        if (!b || b.minLng === Infinity) return true;
+        return intersectsBbox(b, swLng, swLat, neLng, neLat);
+      });
+
+      dataLayer.forEach((f) => dataLayer.remove(f));
+      dataLayer.addGeoJson({
+        type: 'FeatureCollection',
+        features: viewportFeatures,
+      });
+      dataLayer.setStyle(getStyleForFeature);
     });
 
-    async function loadInitialGeoJson() {
-      // Trigger initial bbox fetch if bounds are already available
-      const initialBounds = currentMap.getBounds();
-      if (initialBounds) {
-        const sw = initialBounds.getSouthWest();
-        const ne = initialBounds.getNorthEast();
-        const bboxStr = `${sw.lng().toFixed(4)},${sw.lat().toFixed(4)},${ne.lng().toFixed(4)},${ne.lat().toFixed(4)}`;
-        fetchViewportGeoJson(bboxStr);
-        return;
-      }
-
-      // Fallback: Instant zero-latency rendering from in-memory GeoJSON cache if bounds not ready
-      if (globalThis.__WIUP_MAP_GEOJSON_CACHE__) {
-        try {
-          const features = dataLayer.addGeoJson(globalThis.__WIUP_MAP_GEOJSON_CACHE__);
-          console.log(`Instantly loaded ${features?.length || 0} WIUP features from memory cache.`);
-          dataLayer.setMap(currentMap);
-          return;
-        } catch (cacheErr) {
-          console.warn('Failed to load from memory cache, re-fetching:', cacheErr);
-        }
-      }
-
-      try {
-        if (!isMounted) return;
-        const res = await fetch('/api/wiup', {
-          headers: { 'Cache-Control': 'max-age=86400' },
-        });
-        if (res.ok) {
-          const geojson = await res.json();
-          if (!isMounted) return;
-          globalThis.__WIUP_MAP_GEOJSON_CACHE__ = geojson;
-          const features = dataLayer.addGeoJson(geojson);
-          console.log(`Loaded ${features?.length || 0} WIUP GeoJSON features via /api/wiup.`);
-          dataLayer.setMap(currentMap);
-          return;
-        }
-      } catch (e) {
-        console.warn('API route /api/wiup failed, falling back to direct URL load:', e);
-      }
-
-      try {
-        let downloadUrl = DEFAULT_WIUP_URL;
-        if (firebaseApp) {
-          try {
-            const storage = getStorage(firebaseApp);
-            const storageRef = ref(storage, 'WIUP_Indonesia.geojson');
-            downloadUrl = await getDownloadURL(storageRef);
-          } catch (storageErr) {
-            console.warn('Fallback to default HTTP URL for WIUP GeoJSON:', storageErr);
-          }
-        }
-
-        if (!isMounted) return;
-
-        dataLayer.loadGeoJson(downloadUrl, undefined, (features) => {
-          if (!isMounted) return;
-          console.log(`Loaded ${features?.length || 0} WIUP GeoJSON features with combined symbology.`);
-        });
-
-        dataLayer.setMap(currentMap);
-      } catch (err) {
-        console.error('Error loading WIUP GeoJSON layer:', err);
-      }
-    }
-
-    loadInitialGeoJson();
-
     return () => {
-      isMounted = false;
       try {
         google.maps.event.removeListener(idleListener);
         google.maps.event.removeListener(mouseOverListener);
@@ -395,45 +406,190 @@ export function WiupLayer({
         dataLayer.setMap(null);
         dataLayerRef.current = null;
         infoWindowRef.current = null;
-      } catch (err) {
+      } catch {
         // Suppress cleanup error
       }
     };
-  }, [map, visible, firebaseApp]);
+  }, [map, visible]);
 
-  // Dynamic filter effect for map polygon features
+  // Populate Data Layer from passed geojsonData or fallback /api/wiup
   useEffect(() => {
-    if (!dataLayerRef.current) return;
-    dataLayerRef.current.setStyle(getStyleForFeature);
-  }, [filterProvinsi, filterKabupaten, filterJenisIzin, filterKomoditas]);
+    if (!map || !visible || !dataLayerRef.current) return;
+    const dataLayer = dataLayerRef.current;
+    let isMounted = true;
 
-  // Effect to Zoom & Highlight polygon when a row is selected in the table
+    function renderCollection(collection: NormalizedFeatureCollection) {
+      if (!isMounted || !dataLayerRef.current) return;
+      activeCollectionRef.current = collection;
+      precomputedBboxesRef.current = collection.features.map((f) => computeFeatureBbox(f));
+      globalThis.__WIUP_MAP_GEOJSON_CACHE__ = collection;
+      lastBboxKeyRef.current = '';
+
+      dataLayer.forEach((f) => dataLayer.remove(f));
+
+      if (collection.features.length <= DIRECT_RENDER_THRESHOLD) {
+        dataLayer.addGeoJson(collection);
+      } else {
+        const bounds = map?.getBounds();
+        let swLng = DEFAULT_FALLBACK_BOUNDS.swLng;
+        let swLat = DEFAULT_FALLBACK_BOUNDS.swLat;
+        let neLng = DEFAULT_FALLBACK_BOUNDS.neLng;
+        let neLat = DEFAULT_FALLBACK_BOUNDS.neLat;
+
+        if (bounds) {
+          const sw = bounds.getSouthWest();
+          const ne = bounds.getNorthEast();
+          const latMargin = (ne.lat() - sw.lat()) * 0.15;
+          const lngMargin = (ne.lng() - sw.lng()) * 0.15;
+          swLng = sw.lng() - lngMargin;
+          swLat = sw.lat() - latMargin;
+          neLng = ne.lng() + lngMargin;
+          neLat = ne.lat() + latMargin;
+        }
+
+        lastBboxKeyRef.current = `${swLng.toFixed(3)},${swLat.toFixed(3)},${neLng.toFixed(3)},${neLat.toFixed(3)}`;
+        const selectedId = selectedFeatureIdRef.current ? String(selectedFeatureIdRef.current) : null;
+        const viewportFeatures = collection.features.filter((f, idx) => {
+          if (selectedId && String(f.id) === selectedId) return true;
+          const b = precomputedBboxesRef.current[idx];
+          if (!b || b.minLng === Infinity) return true;
+          return intersectsBbox(b, swLng, swLat, neLng, neLat);
+        });
+        dataLayer.addGeoJson({ type: 'FeatureCollection', features: viewportFeatures });
+      }
+
+      dataLayer.setStyle(getStyleForFeature);
+
+      if (fitBoundsKey > 0 && fitBoundsKey !== lastFitBoundsKeyRef.current) {
+        lastFitBoundsKeyRef.current = fitBoundsKey;
+        const collBounds = computeCollectionBounds(collection.features);
+        if (collBounds && map) {
+          const gBounds = new google.maps.LatLngBounds(
+            { lat: collBounds.minLat, lng: collBounds.minLng },
+            { lat: collBounds.maxLat, lng: collBounds.maxLng }
+          );
+          map.fitBounds(gBounds);
+        }
+      }
+    }
+
+    if (geojsonData && Array.isArray(geojsonData.features)) {
+      renderCollection(geojsonData);
+      return () => {
+        isMounted = false;
+      };
+    }
+
+    // Standalone fallback when WiupLayer is used without geojsonData prop
+    async function loadFallbackGeoJson() {
+      if (globalThis.__WIUP_MAP_GEOJSON_CACHE__) {
+        renderCollection(globalThis.__WIUP_MAP_GEOJSON_CACHE__);
+        return;
+      }
+
+      for (const url of ['/api/wiup', '/data/WIUP_Indonesia.geojson']) {
+        try {
+          const res = await fetch(url);
+          if (res.ok) {
+            const raw = await res.json();
+            if (!isMounted) return;
+            const normalized = normalizeGeoJsonFeatureCollection(raw);
+            renderCollection(normalized);
+            return;
+          }
+        } catch (err) {
+          console.warn(`Failed loading WIUP GeoJSON from ${url}:`, err);
+        }
+      }
+    }
+
+    loadFallbackGeoJson();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [map, visible, geojsonData, fitBoundsKey]);
+
+  // Dynamic filter & selection style refresh
   useEffect(() => {
-    if (!map || !dataLayerRef.current || !selectedFeatureId) return;
+    const dataLayer = dataLayerRef.current;
+    if (!dataLayer) return;
+
+    const collection = activeCollectionRef.current;
+    if (collection && collection.features.length > DIRECT_RENDER_THRESHOLD) {
+      const hasFilter =
+        (filterProvinsi && filterProvinsi !== 'ALL') ||
+        (filterKabupaten && filterKabupaten !== 'ALL') ||
+        (filterJenisIzin && filterJenisIzin !== 'ALL') ||
+        (filterKomoditas && filterKomoditas !== 'ALL') ||
+        Boolean(filteredIds);
+
+      if (hasFilter) {
+        const matching = collection.features.filter((f) => {
+          const featId = String(f.id ?? '');
+          if (filteredIds && featId && !filteredIds.has(featId)) return false;
+          const props = f.properties;
+          const prov = getRawPropValue(props, ['nama_prov', 'NAMA_PROV', 'provinsi', 'PROVINSI', 'PROV']);
+          const kab = getRawPropValue(props, ['nama_kab', 'NAMA_KAB', 'kabupaten', 'KABUPATEN', 'KAB']);
+          const izin = getRawPropValue(props, ['jenis_izin', 'JENIS_IZIN', 'IZIN', 'izin']);
+          const kom = getRawPropValue(props, ['komoditas', 'KOMODITAS']);
+          return (
+            (!filterProvinsi || filterProvinsi === 'ALL' || prov === filterProvinsi) &&
+            (!filterKabupaten || filterKabupaten === 'ALL' || kab === filterKabupaten) &&
+            (!filterJenisIzin || filterJenisIzin === 'ALL' || izin === filterJenisIzin) &&
+            (!filterKomoditas || filterKomoditas === 'ALL' || kom === filterKomoditas)
+          );
+        });
+
+        if (matching.length <= DIRECT_RENDER_THRESHOLD) {
+          dataLayer.forEach((f) => dataLayer.remove(f));
+          dataLayer.addGeoJson({ type: 'FeatureCollection', features: matching });
+          if ((filterProvinsi !== 'ALL' || filterKabupaten !== 'ALL') && map && matching.length > 0 && !selectedFeatureIdRef.current) {
+            const b = computeCollectionBounds(matching);
+            if (b) {
+              map.fitBounds(
+                new google.maps.LatLngBounds(
+                  { lat: b.minLat, lng: b.minLng },
+                  { lat: b.maxLat, lng: b.maxLng }
+                )
+              );
+            }
+          }
+        }
+      } else {
+        // Reset back to current viewport slice when filters are cleared
+        lastBboxKeyRef.current = '';
+        if (map) {
+          google.maps.event.trigger(map, 'idle');
+        }
+      }
+    }
+
+    dataLayer.setStyle(getStyleForFeature);
+  }, [map, filterProvinsi, filterKabupaten, filterJenisIzin, filterKomoditas, filteredIds, selectedFeatureId]);
+
+  // Zoom & Highlight polygon when a row is selected in the table
+  useEffect(() => {
+    if (!map || !dataLayerRef.current) return;
+
+    if (!selectedFeatureId) {
+      infoWindowRef.current?.close();
+      dataLayerRef.current.setStyle(getStyleForFeature);
+      return;
+    }
 
     let targetFeature: google.maps.Data.Feature | null = null;
 
     dataLayerRef.current.forEach((feature) => {
-      const objId = String(
-        feature.getId() ||
-          feature.getProperty('objectid') ||
-          feature.getProperty('OBJECTID') ||
-          feature.getProperty('id') ||
-          ''
-      );
-      if (objId === String(selectedFeatureId)) {
+      if (getFeatureId(feature) === String(selectedFeatureId)) {
         targetFeature = feature;
       }
     });
 
-    // If target feature isn't in current viewport dataLayer, check memory cache
-    if (!targetFeature && globalThis.__WIUP_MAP_GEOJSON_CACHE__) {
-      const rawFeat = globalThis.__WIUP_MAP_GEOJSON_CACHE__.features?.find(
-        (f: any) =>
-          String(f.id || f.properties?.objectid || f.properties?.OBJECTID || f.properties?.id) ===
-          String(selectedFeatureId)
+    if (!targetFeature && activeCollectionRef.current) {
+      const rawFeat = activeCollectionRef.current.features.find(
+        (f) => String(f.id) === String(selectedFeatureId)
       );
-
       if (rawFeat) {
         try {
           const added = dataLayerRef.current.addGeoJson({
@@ -460,16 +616,15 @@ export function WiupLayer({
         map.fitBounds(bounds);
       }
 
-      dataLayerRef.current.revertStyle();
-      dataLayerRef.current.overrideStyle(feat, { fillOpacity: 0.95, strokeWeight: 3.5, strokeColor: '#00ffff' });
+      dataLayerRef.current.setStyle(getStyleForFeature);
 
       if (infoWindowRef.current) {
-        const center = bounds.getCenter();
-        const contentString = createWiupInfoWindowHtml(feat);
-
-        infoWindowRef.current.setContent(contentString);
-        infoWindowRef.current.setPosition(center);
-        infoWindowRef.current.open(map);
+        const center = bounds.isEmpty() ? map.getCenter() : bounds.getCenter();
+        if (center) {
+          infoWindowRef.current.setContent(createWiupInfoWindowHtml(feat));
+          infoWindowRef.current.setPosition(center);
+          infoWindowRef.current.open(map);
+        }
       }
     }
   }, [map, selectedFeatureId]);
