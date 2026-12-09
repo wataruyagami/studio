@@ -506,6 +506,8 @@ export function LeafletGisMap({
   const labelLayerRef = useRef<LType.TileLayer | null>(null);
   const protectedLayerRef = useRef<LType.TileLayer | null>(null);
   const provincesLayerRef = useRef<LType.GeoJSON | null>(null);
+  const forestHatchLayerRef = useRef<LType.GeoJSON | null>(null);
+  const hatchedRendererRef = useRef<LType.Canvas | null>(null);
   const kehutananLayerRef = useRef<LType.GridLayer | null>(null);
   const sdaLayerRef = useRef<LType.GridLayer | null>(null);
   const geoJsonLayerRef = useRef<LType.GeoJSON | null>(null);
@@ -528,6 +530,8 @@ export function LeafletGisMap({
   const lastOpenedFeatureIdRef = useRef<string | null>(null);
 
   const [showProvinces, setShowProvinces] = useCookieState<boolean>('app_show_osm_provinces', true);
+  const [focusedProvinceId, setFocusedProvinceId] = useState<string | null>(null);
+  const [showForestHatch, setShowForestHatch] = useCookieState<boolean>('app_show_forest_hatch', false);
   const [showKehutanan, setShowKehutanan] = useCookieState<boolean>('app_show_big_kehutanan', false);
   const [showSdaLingkungan, setShowSdaLingkungan] = useCookieState<boolean>('app_show_big_sda', false);
   const [overlayMenuOpen, setOverlayMenuOpen] = useState(false);
@@ -860,16 +864,35 @@ export function LeafletGisMap({
         if (!isMounted || !mapRef.current) return;
         const layer = L.geoJSON(fc, {
           interactive: false,
-          style: (feature: any) => ({
-            color: feature?.properties?.color || '#38bdf8',
-            weight: 2,
-            opacity: 0.75,
-            dashArray: '6, 4',
-            fillColor: feature?.properties?.color || '#38bdf8',
-            fillOpacity: 0.03,
-          }),
+          style: (feature: any) => {
+            const featId = String(feature?.id ?? feature?.properties?.id ?? '');
+            const isFocused = focusedProvinceId !== null && featId === focusedProvinceId;
+            const hasAnyFocus = focusedProvinceId !== null;
+            return {
+              color: feature?.properties?.color || '#38bdf8',
+              weight: isFocused ? 3.5 : 2,
+              opacity: isFocused ? 0.98 : hasAnyFocus ? 0.32 : 0.78,
+              dashArray: isFocused ? undefined : '6, 4',
+              fillColor: feature?.properties?.color || '#38bdf8',
+              fillOpacity: isFocused ? 0.08 : hasAnyFocus ? 0.01 : 0.03,
+            };
+          },
         }).addTo(map);
         provincesLayerRef.current = layer;
+
+        if (focusedProvinceId) {
+          layer.eachLayer((subLayer: any) => {
+            const fid = String(subLayer?.feature?.id ?? subLayer?.feature?.properties?.id ?? '');
+            if (fid === focusedProvinceId && typeof subLayer.getBounds === 'function') {
+              const b = subLayer.getBounds();
+              if (b?.isValid()) {
+                map.fitBounds(b, { padding: [24, 24], animate: true });
+                const c = b.getCenter();
+                setOpnaviView((prev) => ({ center: { lat: c.lat, lng: c.lng }, zoom: Math.max(6, map.getZoom()) }));
+              }
+            }
+          });
+        }
       } catch {
         // Ignore province overlay load failure
       }
@@ -882,7 +905,117 @@ export function LeafletGisMap({
         provincesLayerRef.current = null;
       }
     };
-  }, [mapReady, showProvinces]);
+  }, [mapReady, showProvinces, focusedProvinceId]);
+
+  // 4b-2. Sync Hatched Forest Area Overlay (Model Arsir Kawasan Hutan)
+  useEffect(() => {
+    if (!mapReady || !mapRef.current || !leafletRef.current) return;
+    const L = leafletRef.current;
+    const map = mapRef.current;
+    let isMounted = true;
+
+    if (forestHatchLayerRef.current) {
+      map.removeLayer(forestHatchLayerRef.current);
+      forestHatchLayerRef.current = null;
+    }
+
+    if (!showForestHatch) return;
+
+    if (!hatchedRendererRef.current) {
+      const HatchedCanvas = (L.Canvas as any).extend({
+        _fillStroke: function (ctx: CanvasRenderingContext2D, layer: any) {
+          (L.Canvas.prototype as any)._fillStroke.call(this, ctx, layer);
+          if (layer?.options?.hatchColor && !layer._empty()) {
+            if (!this._hatchPatterns) this._hatchPatterns = new Map();
+            const hatchKey = layer.options.hatchColor;
+            let pattern = this._hatchPatterns.get(hatchKey);
+            if (!pattern) {
+              const pCanvas = document.createElement('canvas');
+              pCanvas.width = 10;
+              pCanvas.height = 10;
+              const pCtx = pCanvas.getContext('2d');
+              if (pCtx) {
+                pCtx.strokeStyle = hatchKey;
+                pCtx.lineWidth = 2;
+                pCtx.beginPath();
+                pCtx.moveTo(-2, 10);
+                pCtx.lineTo(10, -2);
+                pCtx.moveTo(0, 12);
+                pCtx.lineTo(12, 0);
+                pCtx.stroke();
+                pattern = ctx.createPattern(pCanvas, 'repeat');
+                if (pattern) this._hatchPatterns.set(hatchKey, pattern);
+              }
+            }
+            if (pattern) {
+              ctx.save();
+              ctx.fillStyle = pattern;
+              ctx.fill(layer.options.fillRule || 'evenodd');
+              ctx.restore();
+            }
+          }
+        },
+      });
+      hatchedRendererRef.current = new HatchedCanvas({ padding: 0.5 });
+    }
+
+    (async () => {
+      try {
+        let fc = (globalThis as any).__KAWASAN_HUTAN_ARSIR_CACHE__;
+        if (!fc) {
+          const res = await fetch('/data/kawasan-hutan-arsir.geojson');
+          if (!res.ok) return;
+          fc = await res.json();
+          (globalThis as any).__KAWASAN_HUTAN_ARSIR_CACHE__ = fc;
+        }
+        if (!isMounted || !mapRef.current) return;
+
+        const layer = L.geoJSON(fc, {
+          renderer: hatchedRendererRef.current as any,
+          style: (feature: any) => {
+            const skema = String(feature?.properties?.skema || '').toUpperCase();
+            const isHL = /\b(HL|HSA|HK|CA|SM|TN|TWA|TAHURA)\b/.test(skema);
+            const isHPK = /\bHPK\b/.test(skema);
+            const hatchColor = isHL
+              ? 'rgba(34, 197, 94, 0.85)'
+              : isHPK
+              ? 'rgba(245, 158, 11, 0.85)'
+              : 'rgba(16, 185, 129, 0.8)';
+            const strokeColor = isHL ? '#22c55e' : isHPK ? '#f59e0b' : '#10b981';
+            return {
+              color: strokeColor,
+              weight: 1.5,
+              opacity: 0.9,
+              fillColor: strokeColor,
+              fillOpacity: 0.14,
+              hatchColor,
+            } as any;
+          },
+          onEachFeature: (feature: any, featureLayer: LType.Layer) => {
+            const p = feature?.properties || {};
+            const title = p.skema || 'Kawasan Hutan';
+            const sub = [p.kabupaten || p.kab_kota, p.provinsi].filter(Boolean).join(', ');
+            featureLayer.bindTooltip(
+              `<div style="font-size:11px;font-weight:600;">🌿 ${escapeHtml(String(title))}</div>` +
+                (sub ? `<div style="font-size:10px;opacity:0.85;">${escapeHtml(String(sub))}</div>` : ''),
+              { sticky: true }
+            );
+          },
+        } as any).addTo(map);
+        forestHatchLayerRef.current = layer;
+      } catch {
+        // Ignore forest hatch load failure
+      }
+    })();
+
+    return () => {
+      isMounted = false;
+      if (forestHatchLayerRef.current && mapRef.current) {
+        mapRef.current.removeLayer(forestHatchLayerRef.current);
+        forestHatchLayerRef.current = null;
+      }
+    };
+  }, [mapReady, showForestHatch]);
 
   // 4c. Sync BIG Satu Peta ArcGIS MapServer Layers (Kehutanan & SDA Lingkungan)
   useEffect(() => {
@@ -916,7 +1049,7 @@ export function LeafletGisMap({
       map.removeLayer(kehutananLayerRef.current);
       kehutananLayerRef.current = null;
     }
-    if (showKehutanan) {
+    if (showKehutanan || showForestHatch) {
       kehutananLayerRef.current = buildArcGisExportLayer(
         'https://kspservices.big.go.id/satupeta/rest/services/PUBLIK/KEHUTANAN/MapServer/export'
       ).addTo(map);
@@ -931,7 +1064,7 @@ export function LeafletGisMap({
         'https://kspservices.big.go.id/satupeta/rest/services/PUBLIK/SUMBER_DAYA_ALAM_DAN_LINGKUNGAN/MapServer/export'
       ).addTo(map);
     }
-  }, [mapReady, showKehutanan, showSdaLingkungan]);
+  }, [mapReady, showKehutanan, showForestHatch, showSdaLingkungan]);
 
   // 5. Sync Pan Lock
   useEffect(() => {
@@ -1616,8 +1749,46 @@ export function LeafletGisMap({
       {/* Bottom-right Controls */}
       <div className="absolute bottom-4 right-3 z-[400] flex flex-col items-end gap-1.5 pointer-events-auto">
         {overlayMenuOpen && (
-          <div className="mb-1 w-56 bg-background/95 backdrop-blur-md border border-border/70 rounded-lg shadow-xl p-2.5 space-y-2 text-xs">
+          <div className="mb-1 w-64 bg-background/95 backdrop-blur-md border border-border/70 rounded-lg shadow-xl p-2.5 space-y-2.5 text-xs">
             <div className="font-semibold text-[11px] uppercase tracking-wider text-muted-foreground border-b border-border/50 pb-1">
+              Fokus Perbatasan Wilayah (OSM XML)
+            </div>
+            <div className="grid grid-cols-4 gap-1">
+              {[
+                { id: null, label: 'Semua' },
+                { id: '5449459', label: 'Kaltim' },
+                { id: '2388615', label: 'Kalsel' },
+                { id: '2388613', label: 'Kalteng' },
+              ].map((prov) => {
+                const active = focusedProvinceId === prov.id;
+                return (
+                  <button
+                    key={prov.label}
+                    type="button"
+                    onClick={() => {
+                      if (!showProvinces) setShowProvinces(true);
+                      setFocusedProvinceId(prov.id);
+                      if (prov.id === null && provincesLayerRef.current && mapRef.current) {
+                        const b = provincesLayerRef.current.getBounds();
+                        if (b?.isValid()) {
+                          mapRef.current.fitBounds(b, { padding: [20, 20], animate: true });
+                        }
+                      }
+                    }}
+                    className={cn(
+                      'px-1.5 py-1 rounded text-[10px] font-medium border transition-colors',
+                      active
+                        ? 'bg-sky-500 text-white border-sky-400 font-semibold'
+                        : 'bg-muted/50 text-foreground border-border/60 hover:bg-muted'
+                    )}
+                  >
+                    {prov.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="font-semibold text-[11px] uppercase tracking-wider text-muted-foreground border-b border-border/50 pb-1 pt-0.5">
               Layer Spasial Tambahan
             </div>
             <label className="flex items-center justify-between gap-2 cursor-pointer">
@@ -1625,8 +1796,29 @@ export function LeafletGisMap({
               <input
                 type="checkbox"
                 checked={showProvinces}
-                onChange={(e) => setShowProvinces(e.target.checked)}
+                onChange={(e) => {
+                  setShowProvinces(e.target.checked);
+                  if (!e.target.checked) setFocusedProvinceId(null);
+                }}
                 className="accent-amber-500 h-3.5 w-3.5"
+              />
+            </label>
+            <label className="flex items-center justify-between gap-2 cursor-pointer">
+              <span className="flex items-center gap-1.5 text-foreground">
+                <span
+                  className="inline-block w-3 h-3 rounded-sm border border-emerald-400"
+                  style={{
+                    backgroundImage:
+                      'repeating-linear-gradient(135deg, rgba(16,185,129,0.75) 0 2px, transparent 2px 5px)',
+                  }}
+                />
+                Arsir Kawasan Hutan
+              </span>
+              <input
+                type="checkbox"
+                checked={showForestHatch}
+                onChange={(e) => setShowForestHatch(e.target.checked)}
+                className="accent-emerald-500 h-3.5 w-3.5"
               />
             </label>
             <label className="flex items-center justify-between gap-2 cursor-pointer">
@@ -1656,10 +1848,11 @@ export function LeafletGisMap({
           size="icon"
           className={cn(
             'w-9 h-9 bg-background/90 backdrop-blur border-border/50',
-            (overlayMenuOpen || showKehutanan || showSdaLingkungan) && 'bg-emerald-500/20 border-emerald-500/50 text-emerald-400'
+            (overlayMenuOpen || showForestHatch || showKehutanan || showSdaLingkungan || focusedProvinceId !== null) &&
+              'bg-emerald-500/20 border-emerald-500/50 text-emerald-400'
           )}
           onClick={() => setOverlayMenuOpen((o) => !o)}
-          title="Layer Batas Provinsi, Kehutanan, & SDA Lingkungan"
+          title="Fokus Wilayah, Arsir Kawasan Hutan, & Layer Spasial"
         >
           <MapIcon className="w-4 h-4" />
         </Button>
