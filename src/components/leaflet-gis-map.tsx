@@ -18,12 +18,12 @@ import { useCookieState } from '@/lib/cookie-utils';
 import {
   computeCollectionBounds,
   computeFeatureBbox,
+  getFeatureSymbologyColor,
   intersectsBbox,
   normalizeGeoJsonFeatureCollection,
   type FeatureBbox,
   type NormalizedFeatureCollection,
 } from '@/lib/iup-geojson';
-import { getFeatureSymbologyColor } from './wiup-layer';
 
 export type LeafletMarkerData = {
   id: string;
@@ -259,7 +259,7 @@ function createIupPopupElement(
 
   routeBtn?.addEventListener('click', (e) => {
     e.stopPropagation();
-    window.open(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`, '_blank');
+    window.open(`https://www.openstreetmap.org/directions?to=${lat},${lng}`, '_blank');
   });
 
   return wrapper;
@@ -316,7 +316,7 @@ function createMarkerPopupElement(
 
   wrapper.querySelector('[data-action="route"]')?.addEventListener('click', (e) => {
     e.stopPropagation();
-    window.open(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`, '_blank');
+    window.open(`https://www.openstreetmap.org/directions?to=${lat},${lng}`, '_blank');
   });
 
   wrapper.querySelector('[data-action="copy"]')?.addEventListener('click', (e) => {
@@ -455,7 +455,7 @@ function createHguPopupElement(
 
   wrapper.querySelector('[data-action="route"]')?.addEventListener('click', (e) => {
     e.stopPropagation();
-    window.open(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`, '_blank');
+    window.open(`https://www.openstreetmap.org/directions?to=${lat},${lng}`, '_blank');
   });
 
   return wrapper;

@@ -2,8 +2,6 @@
 
 'use client';
 
-import { GOOGLE_MAPS_API_KEY } from '@/firebase/config';
-
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import * as z from 'zod';

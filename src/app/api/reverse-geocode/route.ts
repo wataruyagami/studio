@@ -9,7 +9,6 @@ type ReverseGeoResult = {
 };
 
 const cache = new Map<string, ReverseGeoResult>();
-let googleGeocodingBlocked = false;
 
 async function fetchNominatim(lat: string, lng: string): Promise<ReverseGeoResult | null> {
   try {
@@ -125,53 +124,7 @@ export async function GET(request: Request) {
   // 1. Primary: Opnavi / AMAP International Web Service API
   result = await fetchOpnaviReverseGeocode(lat, lng);
 
-  // 2. Fallback: Google Geocoding API if configured and not blocked
-  const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || process.env.GOOGLE_MAPS_API_KEY;
-  if (!result && apiKey && !googleGeocodingBlocked) {
-    try {
-      const res = await fetch(
-        `https://maps.googleapis.com/maps/api/geocode/json?latlng=${encodeURIComponent(lat)},${encodeURIComponent(lng)}&key=${apiKey}&language=id`,
-        { cache: 'no-store' }
-      );
-      if (res.ok) {
-        const data = await res.json();
-        if (data.status === 'REQUEST_DENIED') {
-          googleGeocodingBlocked = true;
-        } else if (data.status === 'OK' && data.results?.length > 0) {
-          const components = data.results[0].address_components || [];
-          let desa = '-';
-          let kecamatan = '-';
-          let kabupaten = '-';
-          let provinsi = '-';
-          for (const component of components) {
-            const types = component.types || [];
-            if (
-              types.includes('administrative_area_level_4') ||
-              types.includes('locality') ||
-              types.includes('sublocality_level_1') ||
-              types.includes('sublocality')
-            ) {
-              desa = component.long_name;
-            }
-            if (types.includes('administrative_area_level_3')) kecamatan = component.long_name;
-            if (types.includes('administrative_area_level_2')) kabupaten = component.long_name;
-            if (types.includes('administrative_area_level_1')) provinsi = component.long_name;
-          }
-          result = {
-            desa,
-            kecamatan,
-            kabupaten,
-            provinsi,
-            displayName: data.results[0].formatted_address,
-          };
-        }
-      }
-    } catch {
-      // Fallback below
-    }
-  }
-
-  // 2. Free OpenStreetMap Nominatim fallback
+  // 2. Fallback: Free OpenStreetMap Nominatim
   if (!result) {
     result = await fetchNominatim(lat, lng);
   }

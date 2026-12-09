@@ -203,3 +203,41 @@ export function extractDataIupItems(geojson: NormalizedFeatureCollection): DataI
     };
   });
 }
+
+
+export function getFeatureSymbologyColor(jenisIzin: string, komoditas: string): string {
+  const izinUpper = (jenisIzin || '').trim().toUpperCase();
+  const komUpper = (komoditas || '').trim().toUpperCase();
+
+  if (izinUpper.includes('OPERASI PRODUKSI') || izinUpper.includes('IUP OP') || izinUpper === 'OP') {
+    if (komUpper.includes('BATUBARA')) return '#1e293b';
+    if (komUpper.includes('NIKEL')) return '#ea580c';
+    if (komUpper.includes('EMAS')) return '#d97706';
+    return '#2563eb';
+  }
+
+  if (izinUpper.includes('EKSPLORASI')) {
+    if (komUpper.includes('BATUBARA')) return '#475569';
+    if (komUpper.includes('NIKEL')) return '#b91c1c';
+    return '#ef4444';
+  }
+
+  if (izinUpper.includes('IPR') || izinUpper.includes('RAKYAT')) return '#f59e0b';
+  if (izinUpper.includes('SIPB') || izinUpper.includes('BATUAN')) return '#06b6d4';
+  if (izinUpper.includes('PKP2B')) return '#7c3aed';
+  if (izinUpper.includes('KK') || izinUpper.includes('KONTRAK KARYA')) return '#d946ef';
+  if (izinUpper.includes('IUPK') || izinUpper.includes('KHUSUS')) return '#059669';
+  if (izinUpper.includes('IUJP') || izinUpper.includes('JASA')) return '#4338ca';
+
+  const keyStr = izinUpper || 'LAINNYA';
+  let hash = 0;
+  for (let i = 0; i < keyStr.length; i++) {
+    hash = keyStr.charCodeAt(i) + ((hash << 5) - hash);
+  }
+
+  const hue = Math.abs(hash) % 360;
+  const saturation = 75 + (Math.abs(hash >> 3) % 20);
+  const lightness = 42 + (Math.abs(hash >> 5) % 15);
+
+  return `hsl(${hue}, ${saturation}%, ${lightness}%)`;
+}
