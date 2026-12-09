@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import 'leaflet/dist/leaflet.css';
+import 'maplibre-gl/dist/maplibre-gl.css';
 import type LType from 'leaflet';
 import { Button } from './ui/button';
 import { Layers, LocateFixed, Lock, Hand, Plus, Minus, Moon, Sun, Compass, Map as MapIcon, Mountain, Satellite } from 'lucide-react';
@@ -76,10 +77,10 @@ const OSM_MAP_STYLES: Array<{
 ];
 
 function normalizeOsmStyle(val: string): OsmMapStyle {
-  if (val === 'roadmap') return 'dark';
+  if (val === 'roadmap') return 'voyager';
   if (val === 'hybrid') return 'satellite';
   if (OSM_MAP_STYLES.some((s) => s.id === val)) return val as OsmMapStyle;
-  return 'dark';
+  return 'voyager';
 }
 
 const DIRECT_RENDER_THRESHOLD = 3000;
@@ -494,7 +495,7 @@ export function LeafletGisMap({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<LType.Map | null>(null);
   const leafletRef = useRef<typeof LType | null>(null);
-  const baseLayerRef = useRef<LType.TileLayer | null>(null);
+  const baseLayerRef = useRef<LType.Layer | null>(null);
   const labelLayerRef = useRef<LType.TileLayer | null>(null);
   const protectedLayerRef = useRef<LType.TileLayer | null>(null);
   const geoJsonLayerRef = useRef<LType.GeoJSON | null>(null);
@@ -517,7 +518,7 @@ export function LeafletGisMap({
   const lastOpenedFeatureIdRef = useRef<string | null>(null);
 
   const [isPanLocked, setIsPanLocked] = useState(false);
-  const [rawMapStyle, setMapStyle] = useCookieState<string>('app_map_type_id', 'dark');
+  const [rawMapStyle, setMapStyle] = useCookieState<string>('app_map_type_id', 'voyager');
   const mapStyle = normalizeOsmStyle(rawMapStyle);
   const [mapReady, setMapReady] = useState(false);
 
@@ -611,6 +612,11 @@ export function LeafletGisMap({
 
     async function initMap() {
       const L = (await import('leaflet')).default;
+      try {
+        await import('@maplibre/maplibre-gl-leaflet');
+      } catch (err) {
+        console.warn('MapLibre GL Leaflet plugin failed to load, will use raster fallback:', err);
+      }
       if (!isMounted || !containerRef.current || mapRef.current) return;
 
       leafletRef.current = L;
@@ -666,8 +672,30 @@ export function LeafletGisMap({
 
     const cartoApiKey =
       process.env.NEXT_PUBLIC_CARTO_API_KEY ||
-      'eyJhbGciOiJIUzI1NiJ9.eyJhIjoiYWNfczk1enA1ZmoiLCJqdGkiOiI5YjY1ZTI5ZTEyMjY0NzVlMjYwODYzZjNjNzEzZGViYyJ9.pkLQO5ff-GCE9STD6Zifawh8lFXN3EKQ3Hetj4Y5OXE';
+      'cb1_4vje_1_38134094622d590a765690b3';
     const cartoKeyQuery = `?key=${encodeURIComponent(cartoApiKey)}`;
+
+    const addCartoVectorOrRaster = (glStyleName: string, rasterPath: string) => {
+      const maplibreFactory = (L as any).maplibreGL;
+      if (typeof maplibreFactory === 'function') {
+        try {
+          baseLayerRef.current = maplibreFactory({
+            style: `https://basemaps.cartocdn.com/gl/${glStyleName}/style.json${cartoKeyQuery}`,
+          }).addTo(map);
+          return;
+        } catch (err) {
+          console.warn(`MapLibre GL init failed for ${glStyleName}, falling back to raster tiles:`, err);
+        }
+      }
+      baseLayerRef.current = L.tileLayer(
+        `https://{s}.basemaps.cartocdn.com/${rasterPath}/{z}/{x}/{y}{r}.png${cartoKeyQuery}`,
+        {
+          subdomains: 'abcd',
+          maxZoom: 20,
+          attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+        }
+      ).addTo(map);
+    };
 
     switch (mapStyle) {
       case 'satellite':
@@ -688,25 +716,11 @@ export function LeafletGisMap({
         break;
 
       case 'voyager':
-        baseLayerRef.current = L.tileLayer(
-          `https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png${cartoKeyQuery}`,
-          {
-            subdomains: 'abcd',
-            maxZoom: 20,
-            attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
-          }
-        ).addTo(map);
+        addCartoVectorOrRaster('voyager-gl-style', 'rastertiles/voyager');
         break;
 
       case 'light':
-        baseLayerRef.current = L.tileLayer(
-          `https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png${cartoKeyQuery}`,
-          {
-            subdomains: 'abcd',
-            maxZoom: 20,
-            attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
-          }
-        ).addTo(map);
+        addCartoVectorOrRaster('positron-gl-style', 'light_all');
         break;
 
       case 'osm':
@@ -731,14 +745,7 @@ export function LeafletGisMap({
 
       case 'dark':
       default:
-        baseLayerRef.current = L.tileLayer(
-          `https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png${cartoKeyQuery}`,
-          {
-            subdomains: 'abcd',
-            maxZoom: 20,
-            attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
-          }
-        ).addTo(map);
+        addCartoVectorOrRaster('dark-matter-gl-style', 'dark_all');
         break;
     }
   }, [mapReady, mapStyle]);
