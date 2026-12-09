@@ -505,6 +505,9 @@ export function LeafletGisMap({
   const baseLayerRef = useRef<LType.Layer | null>(null);
   const labelLayerRef = useRef<LType.TileLayer | null>(null);
   const protectedLayerRef = useRef<LType.TileLayer | null>(null);
+  const provincesLayerRef = useRef<LType.GeoJSON | null>(null);
+  const kehutananLayerRef = useRef<LType.GridLayer | null>(null);
+  const sdaLayerRef = useRef<LType.GridLayer | null>(null);
   const geoJsonLayerRef = useRef<LType.GeoJSON | null>(null);
   const hguLayerRef = useRef<LType.GeoJSON | null>(null);
   const hguFeaturesRef = useRef<any[]>([]);
@@ -524,6 +527,10 @@ export function LeafletGisMap({
   const lastViewportKeyRef = useRef<string>('');
   const lastOpenedFeatureIdRef = useRef<string | null>(null);
 
+  const [showProvinces, setShowProvinces] = useCookieState<boolean>('app_show_osm_provinces', true);
+  const [showKehutanan, setShowKehutanan] = useCookieState<boolean>('app_show_big_kehutanan', false);
+  const [showSdaLingkungan, setShowSdaLingkungan] = useCookieState<boolean>('app_show_big_sda', false);
+  const [overlayMenuOpen, setOverlayMenuOpen] = useState(false);
   const [isPanLocked, setIsPanLocked] = useState(false);
   const [rawMapStyle, setMapStyle] = useCookieState<string>('app_map_type_id', 'voyager');
   const mapStyle = normalizeOsmStyle(rawMapStyle);
@@ -826,6 +833,105 @@ export function LeafletGisMap({
         .addTo(map);
     }
   }, [mapReady, showProtectedArea]);
+
+  // 4b. Sync OSM Province Boundaries Layer (Kalimantan Timur, Selatan, Tengah)
+  useEffect(() => {
+    if (!mapReady || !mapRef.current || !leafletRef.current) return;
+    const L = leafletRef.current;
+    const map = mapRef.current;
+    let isMounted = true;
+
+    if (provincesLayerRef.current) {
+      map.removeLayer(provincesLayerRef.current);
+      provincesLayerRef.current = null;
+    }
+
+    if (!showProvinces) return;
+
+    (async () => {
+      try {
+        let fc = (globalThis as any).__KALIMANTAN_PROVINCES_CACHE__;
+        if (!fc) {
+          const res = await fetch('/data/kalimantan-provinces.geojson');
+          if (!res.ok) return;
+          fc = await res.json();
+          (globalThis as any).__KALIMANTAN_PROVINCES_CACHE__ = fc;
+        }
+        if (!isMounted || !mapRef.current) return;
+        const layer = L.geoJSON(fc, {
+          interactive: false,
+          style: (feature: any) => ({
+            color: feature?.properties?.color || '#38bdf8',
+            weight: 2,
+            opacity: 0.75,
+            dashArray: '6, 4',
+            fillColor: feature?.properties?.color || '#38bdf8',
+            fillOpacity: 0.03,
+          }),
+        }).addTo(map);
+        provincesLayerRef.current = layer;
+      } catch {
+        // Ignore province overlay load failure
+      }
+    })();
+
+    return () => {
+      isMounted = false;
+      if (provincesLayerRef.current && mapRef.current) {
+        mapRef.current.removeLayer(provincesLayerRef.current);
+        provincesLayerRef.current = null;
+      }
+    };
+  }, [mapReady, showProvinces]);
+
+  // 4c. Sync BIG Satu Peta ArcGIS MapServer Layers (Kehutanan & SDA Lingkungan)
+  useEffect(() => {
+    if (!mapReady || !mapRef.current || !leafletRef.current) return;
+    const L = leafletRef.current;
+    const map = mapRef.current;
+
+    const buildArcGisExportLayer = (exportBaseUrl: string) => {
+      const GridLayerClass = L.GridLayer.extend({
+        createTile: function (coords: LType.Coords) {
+          const img = document.createElement('img');
+          const size = this.getTileSize();
+          const nwPoint = coords.scaleBy(size);
+          const sePoint = nwPoint.add(size);
+          const nw = map.unproject(nwPoint, coords.z);
+          const se = map.unproject(sePoint, coords.z);
+          const bbox = `${nw.lng},${se.lat},${se.lng},${nw.lat}`;
+          img.alt = '';
+          img.setAttribute('role', 'presentation');
+          img.width = size.x;
+          img.height = size.y;
+          img.style.opacity = '0.7';
+          img.src = `${exportBaseUrl}?f=image&bboxSR=4326&imageSR=4326&format=png32&transparent=true&size=${size.x},${size.y}&bbox=${bbox}`;
+          return img;
+        },
+      });
+      return new (GridLayerClass as any)({ pane: 'overlayPane', tileSize: 256 });
+    };
+
+    if (kehutananLayerRef.current) {
+      map.removeLayer(kehutananLayerRef.current);
+      kehutananLayerRef.current = null;
+    }
+    if (showKehutanan) {
+      kehutananLayerRef.current = buildArcGisExportLayer(
+        'https://kspservices.big.go.id/satupeta/rest/services/PUBLIK/KEHUTANAN/MapServer/export'
+      ).addTo(map);
+    }
+
+    if (sdaLayerRef.current) {
+      map.removeLayer(sdaLayerRef.current);
+      sdaLayerRef.current = null;
+    }
+    if (showSdaLingkungan) {
+      sdaLayerRef.current = buildArcGisExportLayer(
+        'https://kspservices.big.go.id/satupeta/rest/services/PUBLIK/SUMBER_DAYA_ALAM_DAN_LINGKUNGAN/MapServer/export'
+      ).addTo(map);
+    }
+  }, [mapReady, showKehutanan, showSdaLingkungan]);
 
   // 5. Sync Pan Lock
   useEffect(() => {
@@ -1508,7 +1614,55 @@ export function LeafletGisMap({
       </div>
 
       {/* Bottom-right Controls */}
-      <div className="absolute bottom-4 right-3 z-[400] flex flex-col gap-1.5 pointer-events-auto shadow-lg">
+      <div className="absolute bottom-4 right-3 z-[400] flex flex-col items-end gap-1.5 pointer-events-auto">
+        {overlayMenuOpen && (
+          <div className="mb-1 w-56 bg-background/95 backdrop-blur-md border border-border/70 rounded-lg shadow-xl p-2.5 space-y-2 text-xs">
+            <div className="font-semibold text-[11px] uppercase tracking-wider text-muted-foreground border-b border-border/50 pb-1">
+              Layer Spasial Tambahan
+            </div>
+            <label className="flex items-center justify-between gap-2 cursor-pointer">
+              <span className="text-foreground">Batas Provinsi (OSM)</span>
+              <input
+                type="checkbox"
+                checked={showProvinces}
+                onChange={(e) => setShowProvinces(e.target.checked)}
+                className="accent-amber-500 h-3.5 w-3.5"
+              />
+            </label>
+            <label className="flex items-center justify-between gap-2 cursor-pointer">
+              <span className="text-foreground">Kehutanan (BIG)</span>
+              <input
+                type="checkbox"
+                checked={showKehutanan}
+                onChange={(e) => setShowKehutanan(e.target.checked)}
+                className="accent-emerald-500 h-3.5 w-3.5"
+              />
+            </label>
+            <label className="flex items-center justify-between gap-2 cursor-pointer">
+              <span className="text-foreground">SDA &amp; Lingkungan (BIG)</span>
+              <input
+                type="checkbox"
+                checked={showSdaLingkungan}
+                onChange={(e) => setShowSdaLingkungan(e.target.checked)}
+                className="accent-sky-500 h-3.5 w-3.5"
+              />
+            </label>
+          </div>
+        )}
+        <div className="flex flex-col gap-1.5 shadow-lg">
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          className={cn(
+            'w-9 h-9 bg-background/90 backdrop-blur border-border/50',
+            (overlayMenuOpen || showKehutanan || showSdaLingkungan) && 'bg-emerald-500/20 border-emerald-500/50 text-emerald-400'
+          )}
+          onClick={() => setOverlayMenuOpen((o) => !o)}
+          title="Layer Batas Provinsi, Kehutanan, & SDA Lingkungan"
+        >
+          <MapIcon className="w-4 h-4" />
+        </Button>
         <Button
           type="button"
           variant="outline"
@@ -1582,6 +1736,7 @@ export function LeafletGisMap({
           >
             <Minus className="h-4 w-4" />
           </Button>
+        </div>
         </div>
       </div>
     </div>
