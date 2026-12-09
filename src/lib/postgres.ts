@@ -79,7 +79,10 @@ export async function ensurePgSchema(): Promise<void> {
           CREATE INDEX IF NOT EXISTS "idx_${table}_created_at" ON "${table}" (created_at DESC);
         `);
       }
-    })();
+    })().catch((err) => {
+      globalThis.__SENTINEL_PG_SCHEMA_READY__ = undefined;
+      throw err;
+    });
   }
 
   await globalThis.__SENTINEL_PG_SCHEMA_READY__;

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useDeferredValue } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -18,7 +18,7 @@ import { columns, DataHGUItem } from '@/components/data-hgu/columns';
 import { HGUDetailAndChartPanel } from '@/components/data-hgu/hgu-detail-and-chart-panel';
 import { MapComponent } from '@/components/map';
 import { useFirebase, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query } from 'firebase/firestore';
+import { collection, query, limit } from 'firebase/firestore';
 import type { SectorObject } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 
@@ -36,6 +36,7 @@ export default function DataHGUPage() {
   const { toast } = useToast();
 
   const [searchQuery, setSearchQuery] = useState('');
+  const deferredSearchQuery = useDeferredValue(searchQuery);
   const [selectedMarkerId, setSelectedMarkerId] = useState<string | undefined>(undefined);
   const [selectedFeatureId, setSelectedFeatureId] = useState<string | null>(null);
   const [hguItems, setHguItems] = useState<DataHGUItem[]>([]);
@@ -48,17 +49,17 @@ export default function DataHGUPage() {
 
   const miningsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return query(collection(firestore, 'minings'));
+    return query(collection(firestore, 'minings'), limit(100));
   }, [firestore]);
 
   const plantationsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return query(collection(firestore, 'plantations'));
+    return query(collection(firestore, 'plantations'), limit(100));
   }, [firestore]);
 
   const othersQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return query(collection(firestore, 'others'));
+    return query(collection(firestore, 'others'), limit(100));
   }, [firestore]);
 
   const { data: minings } = useCollection<SectorObject>(miningsQuery);
@@ -69,13 +70,22 @@ export default function DataHGUPage() {
     let isMounted = true;
 
     async function fetchHguIndex() {
+      const memCached = (globalThis as any).__HGU_INDEX_CACHE__ as DataHGUItem[] | undefined;
+      if (memCached?.length) {
+        setHguItems(memCached);
+        setIsLoadingHgu(false);
+        return;
+      }
+
       setIsLoadingHgu(true);
       try {
         const res = await fetch('/api/hgu?mode=index');
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         if (!isMounted) return;
-        setHguItems(Array.isArray(data?.items) ? data.items : []);
+        const items = Array.isArray(data?.items) ? data.items : [];
+        (globalThis as any).__HGU_INDEX_CACHE__ = items;
+        setHguItems(items);
       } catch (err: any) {
         console.error('Error loading HGU index:', err);
         if (isMounted) {
@@ -164,7 +174,7 @@ export default function DataHGUPage() {
   }, [minings, plantations, others]);
 
   const filteredData = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = deferredSearchQuery.trim().toLowerCase();
     return hguItems.filter((item) => {
       if (filterProvinsi !== 'ALL' && item.provinsi !== filterProvinsi) return false;
       if (filterKabupaten !== 'ALL' && item.kabupaten !== filterKabupaten) return false;
@@ -186,7 +196,7 @@ export default function DataHGUPage() {
 
       return true;
     });
-  }, [hguItems, filterProvinsi, filterKabupaten, filterSkema, filterKategori, searchQuery]);
+  }, [hguItems, filterProvinsi, filterKabupaten, filterSkema, filterKategori, deferredSearchQuery]);
 
   const hguFilters = useMemo(
     () => ({
@@ -194,9 +204,9 @@ export default function DataHGUPage() {
       kabupaten: filterKabupaten,
       skema: filterSkema,
       kategori: filterKategori,
-      search: searchQuery,
+      search: deferredSearchQuery,
     }),
-    [filterProvinsi, filterKabupaten, filterSkema, filterKategori, searchQuery]
+    [filterProvinsi, filterKabupaten, filterSkema, filterKategori, deferredSearchQuery]
   );
 
   const selectedItem = useMemo(() => {

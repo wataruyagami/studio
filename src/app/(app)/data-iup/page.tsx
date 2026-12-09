@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useDeferredValue } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -18,7 +18,7 @@ import { columns, DataIUPItem } from '@/components/data-iup/columns';
 import { IUPDetailAndRadarPanel } from '@/components/data-iup/iup-detail-and-radar-panel';
 import { MapComponent } from '@/components/map';
 import { useFirebase, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query } from 'firebase/firestore';
+import { collection, query, limit } from 'firebase/firestore';
 import type { SectorObject } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -44,6 +44,7 @@ export default function DataIUPPage() {
   const { toast } = useToast();
 
   const [searchQuery, setSearchQuery] = useState('');
+  const deferredSearchQuery = useDeferredValue(searchQuery);
   const [selectedMarkerId, setSelectedMarkerId] = useState<string | undefined>(undefined);
   const [selectedFeatureId, setSelectedFeatureId] = useState<string | null>(null);
   const [wiupGeoJson, setWiupGeoJson] = useState<NormalizedFeatureCollection | null>(null);
@@ -56,20 +57,20 @@ export default function DataIUPPage() {
   const [filterJenisIzin, setFilterJenisIzin] = useState('ALL');
   const [filterKomoditas, setFilterKomoditas] = useState('ALL');
 
-  // Queries for Pertambangan, Perkebunan, and Lainnya data
+  // Queries for Pertambangan, Perkebunan, and Lainnya data (bounded for fast map overlay)
   const miningsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return query(collection(firestore, 'minings'));
+    return query(collection(firestore, 'minings'), limit(100));
   }, [firestore]);
 
   const plantationsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return query(collection(firestore, 'plantations'));
+    return query(collection(firestore, 'plantations'), limit(100));
   }, [firestore]);
 
   const othersQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return query(collection(firestore, 'others'));
+    return query(collection(firestore, 'others'), limit(100));
   }, [firestore]);
 
   const { data: minings } = useCollection<SectorObject>(miningsQuery);
@@ -81,18 +82,20 @@ export default function DataIUPPage() {
     let isMounted = true;
 
     async function fetchInitialGeoJson() {
+      const memCached = (globalThis as any).__WIUP_MAP_GEOJSON_CACHE__ as NormalizedFeatureCollection | undefined;
+      if (memCached?.features?.length) {
+        setWiupGeoJson(memCached);
+        setGeoJsonData(extractDataIupItems(memCached));
+        setIsLoadingGeoJson(false);
+        return;
+      }
+
       setIsLoadingGeoJson(true);
       try {
-        try {
-          sessionStorage.removeItem('WIUP_TABLE_CACHE_V1');
-        } catch {
-          // Ignore storage error
-        }
-
         let rawGeoJson: any = null;
         for (const url of ['/api/wiup', '/data/WIUP_Indonesia.geojson']) {
           try {
-            const res = await fetch(url, { cache: 'no-store' });
+            const res = await fetch(url);
             if (res.ok) {
               rawGeoJson = await res.json();
               break;
@@ -107,7 +110,11 @@ export default function DataIUPPage() {
         }
 
         if (!isMounted) return;
-        const normalized = normalizeGeoJsonFeatureCollection(rawGeoJson);
+        const normalized: NormalizedFeatureCollection =
+          rawGeoJson?.source && Array.isArray(rawGeoJson?.features)
+            ? rawGeoJson
+            : normalizeGeoJsonFeatureCollection(rawGeoJson);
+        (globalThis as any).__WIUP_MAP_GEOJSON_CACHE__ = normalized;
         setWiupGeoJson(normalized);
         setGeoJsonData(extractDataIupItems(normalized));
       } catch (err: any) {
@@ -202,29 +209,38 @@ export default function DataIUPPage() {
 
   // Dynamic connected filtering for both Table and Map
   const filteredData = useMemo(() => {
+    const q = deferredSearchQuery.trim().toLowerCase();
     return geoJsonData.filter((item) => {
       if (filterProvinsi !== 'ALL' && item.provinsi !== filterProvinsi) return false;
       if (filterKabupaten !== 'ALL' && item.kabupaten !== filterKabupaten) return false;
       if (filterJenisIzin !== 'ALL' && item.jenis_izin !== filterJenisIzin) return false;
       if (filterKomoditas !== 'ALL' && item.komoditas !== filterKomoditas) return false;
 
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const matchesSearch = Object.values(item).some((val) =>
-          String(val).toLowerCase().includes(q)
-        );
-        if (!matchesSearch) return false;
+      if (q) {
+        const hit =
+          (item.nama_usaha || '').toLowerCase().includes(q) ||
+          (item.provinsi || '').toLowerCase().includes(q) ||
+          (item.kabupaten || '').toLowerCase().includes(q) ||
+          (item.jenis_izin || '').toLowerCase().includes(q) ||
+          (item.komoditas || '').toLowerCase().includes(q) ||
+          (item.sk_iup || '').toLowerCase().includes(q) ||
+          (item.kegiatan || '').toLowerCase().includes(q) ||
+          (item.pejabat || '').toLowerCase().includes(q) ||
+          (item.badan_usaha || '').toLowerCase().includes(q) ||
+          (item.alamat || '').toLowerCase().includes(q) ||
+          (item.lokasi || '').toLowerCase().includes(q);
+        if (!hit) return false;
       }
 
       return true;
     });
-  }, [geoJsonData, filterProvinsi, filterKabupaten, filterJenisIzin, filterKomoditas, searchQuery]);
+  }, [geoJsonData, filterProvinsi, filterKabupaten, filterJenisIzin, filterKomoditas, deferredSearchQuery]);
 
   // Pass filtered IDs to map only when search query is active so map polygons sync with search
   const filteredWiupIds = useMemo(() => {
-    if (!searchQuery.trim()) return null;
+    if (!deferredSearchQuery.trim()) return null;
     return new Set(filteredData.map((d) => d.id));
-  }, [filteredData, searchQuery]);
+  }, [filteredData, deferredSearchQuery]);
 
   const selectedItem = useMemo(() => {
     if (!selectedFeatureId) return null;

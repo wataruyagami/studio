@@ -490,6 +490,7 @@ export function LeafletGisMap({
   const activePopupRef = useRef<LType.Popup | null>(null);
   const activeCollectionRef = useRef<NormalizedFeatureCollection | null>(null);
   const precomputedBboxesRef = useRef<FeatureBbox[]>([]);
+  const featureBboxMapRef = useRef<WeakMap<object, FeatureBbox>>(new WeakMap());
   const lastFitBoundsKeyRef = useRef<number>(0);
   const lastViewportKeyRef = useRef<string>('');
   const lastOpenedFeatureIdRef = useRef<string | null>(null);
@@ -598,6 +599,7 @@ export function LeafletGisMap({
         zoom: zoom || 8,
         zoomControl: false,
         attributionControl: true,
+        preferCanvas: true,
       });
 
       mapRef.current = map;
@@ -738,8 +740,7 @@ export function LeafletGisMap({
       const selectedId = selectedFeatureIdRef.current ? String(selectedFeatureIdRef.current) : null;
       featuresToRender = matching.filter((f) => {
         if (selectedId && String(f.id) === selectedId) return true;
-        const idx = collection.features.indexOf(f);
-        const b = idx >= 0 ? precomputedBboxesRef.current[idx] : computeFeatureBbox(f);
+        const b = featureBboxMapRef.current.get(f) ?? computeFeatureBbox(f);
         if (!b || b.minLng === Infinity) return true;
         return intersectsBbox(b, swLng, swLat, neLng, neLat);
       });
@@ -805,10 +806,14 @@ export function LeafletGisMap({
     const map = mapRef.current;
     let isMounted = true;
 
+    let moveEndTimer: any = null;
     const handleMoveEnd = () => {
       if (!activeCollectionRef.current) return;
       if (activeCollectionRef.current.features.length > DIRECT_RENDER_THRESHOLD) {
-        renderWiupFeatures(false);
+        if (moveEndTimer) clearTimeout(moveEndTimer);
+        moveEndTimer = setTimeout(() => {
+          if (isMounted) renderWiupFeatures(false);
+        }, 100);
       }
     };
 
@@ -825,7 +830,11 @@ export function LeafletGisMap({
             try {
               const res = await fetch(url);
               if (res.ok) {
-                collection = normalizeGeoJsonFeatureCollection(await res.json());
+                const raw = await res.json();
+                collection =
+                  raw?.source && Array.isArray(raw?.features)
+                    ? raw
+                    : normalizeGeoJsonFeatureCollection(raw);
                 (globalThis as any).__WIUP_MAP_GEOJSON_CACHE__ = collection;
                 break;
               }
@@ -838,7 +847,14 @@ export function LeafletGisMap({
 
       if (!isMounted || !collection) return;
       activeCollectionRef.current = collection;
-      precomputedBboxesRef.current = collection.features.map((f) => computeFeatureBbox(f));
+      const bboxMap = new WeakMap<object, FeatureBbox>();
+      const bboxes = collection.features.map((f) => {
+        const b = computeFeatureBbox(f);
+        bboxMap.set(f, b);
+        return b;
+      });
+      precomputedBboxesRef.current = bboxes;
+      featureBboxMapRef.current = bboxMap;
       lastViewportKeyRef.current = '';
 
       renderWiupFeatures(true);
@@ -859,6 +875,7 @@ export function LeafletGisMap({
 
     return () => {
       isMounted = false;
+      if (moveEndTimer) clearTimeout(moveEndTimer);
       map.off('moveend', handleMoveEnd);
       if (geoJsonLayerRef.current && mapRef.current) {
         mapRef.current.removeLayer(geoJsonLayerRef.current);

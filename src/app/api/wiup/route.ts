@@ -32,6 +32,8 @@ const TARGET_PROVINCES = [
 ];
 
 let cachedGeoJsonRaw: NormalizedFeatureCollection | null = null;
+let cachedGeoJsonString: string | null = null;
+let cachedEtag: string | null = null;
 let cachedSource: 'custom' | 'local' | 'remote' | null = null;
 let precomputedBboxes: FeatureBbox[] = [];
 
@@ -54,6 +56,8 @@ function setGeoJsonCache(
   cachedGeoJsonRaw = geojson;
   cachedSource = source;
   precomputedBboxes = geojson.features.map((f) => computeFeatureBbox(f));
+  cachedGeoJsonString = JSON.stringify({ ...geojson, source });
+  cachedEtag = `W/"wiup-${source}-${geojson.features.length}-${cachedGeoJsonString.length}"`;
 }
 
 async function ensureGeoJsonLoaded(forceReload = false): Promise<NormalizedFeatureCollection> {
@@ -133,7 +137,7 @@ export async function GET(request: NextRequest) {
           {
             status: 200,
             headers: {
-              'Cache-Control': 'no-store',
+              'Cache-Control': cachedSource === 'custom' ? 'no-cache' : 'public, max-age=300',
               'Content-Type': 'application/json',
             },
           }
@@ -141,19 +145,32 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    return NextResponse.json(
-      {
-        ...geojson,
-        source: cachedSource,
-      },
-      {
-        status: 200,
+    const ifNoneMatch = request.headers.get('if-none-match');
+    if (cachedEtag && ifNoneMatch === cachedEtag) {
+      return new NextResponse(null, {
+        status: 304,
         headers: {
-          'Cache-Control': cachedSource === 'custom' ? 'no-store' : 'public, max-age=3600',
-          'Content-Type': 'application/json',
+          ETag: cachedEtag,
+          'Cache-Control':
+            cachedSource === 'custom'
+              ? 'no-cache'
+              : 'public, max-age=3600, stale-while-revalidate=86400',
         },
-      }
-    );
+      });
+    }
+
+    const body = cachedGeoJsonString || JSON.stringify({ ...geojson, source: cachedSource });
+    return new NextResponse(body, {
+      status: 200,
+      headers: {
+        'Cache-Control':
+          cachedSource === 'custom'
+            ? 'no-cache'
+            : 'public, max-age=3600, stale-while-revalidate=86400',
+        ...(cachedEtag ? { ETag: cachedEtag } : {}),
+        'Content-Type': 'application/json',
+      },
+    });
   } catch (error: any) {
     console.error('Error serving WIUP GeoJSON:', error);
     return NextResponse.json(
@@ -205,6 +222,8 @@ export async function DELETE() {
       // File may not exist
     }
     cachedGeoJsonRaw = null;
+    cachedGeoJsonString = null;
+    cachedEtag = null;
     cachedSource = null;
     precomputedBboxes = [];
     const geojson = await ensureGeoJsonLoaded(true);

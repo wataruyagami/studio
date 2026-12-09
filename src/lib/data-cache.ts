@@ -1,4 +1,4 @@
-import { getCookie, setCookie } from './cookie-utils';
+const CACHE_PREFIX = 'sentinel_cache_';
 
 interface CacheEntry<T> {
   data: T;
@@ -6,11 +6,9 @@ interface CacheEntry<T> {
   timestamp: number;
 }
 
-const CACHE_PREFIX = 'sentinel_cache_';
-
 /**
  * Intelligent client-side fetcher with SWR (Stale-While-Revalidate), ETag conditional requests,
- * Cookie & LocalStorage persistence, and full offline fallback support.
+ * LocalStorage persistence, and full offline fallback support.
  */
 export async function cachedFetch<T = any>(
   url: string,
@@ -25,7 +23,7 @@ export async function cachedFetch<T = any>(
   const cacheKey = CACHE_PREFIX + url;
   const etagKey = CACHE_PREFIX + 'etag_' + url;
   const cachedRaw = localStorage.getItem(cacheKey);
-  const storedEtag = getCookie(etagKey) || localStorage.getItem(etagKey);
+  const storedEtag = localStorage.getItem(etagKey);
 
   let cachedEntry: CacheEntry<T> | null = null;
   if (cachedRaw) {
@@ -78,7 +76,6 @@ export async function cachedFetch<T = any>(
       try {
         localStorage.setItem(cacheKey, JSON.stringify(entry));
         if (newEtag) {
-          setCookie(etagKey, newEtag, 7);
           localStorage.setItem(etagKey, newEtag);
         }
       } catch (err) {
