@@ -28,6 +28,7 @@ import { LaporanPolisiDetail } from "@/components/laporan-polisi/laporan-polisi-
 import { Badge } from "@/components/ui/badge";
 import { ObjectBarChart } from "@/components/dashboard/object-bar-chart";
 import { CaseStatusLineChart } from "@/components/dashboard/case-status-line-chart";
+import { ForestOverlapRollingWidget } from "@/components/dashboard/forest-overlap-rolling-widget";
 
 
 import { cachedFetch } from '@/lib/data-cache';
@@ -37,6 +38,7 @@ function AdminDashboard() {
   const { firestore } = useFirebase();
   const { user } = useUser();
   const [selectedItem, setSelectedItem] = useState<any | null>(null);
+  const [focusCoord, setFocusCoord] = useState<{ lat: number; lng: number } | null>(null);
   const [showProtectedArea, setShowProtectedArea] = useCookieState<boolean>('app_show_protected_area', true);
   const [isMapFullscreen, setIsMapFullscreen] = useState(false);
   
@@ -242,10 +244,22 @@ function AdminDashboard() {
                   </CardContent>
               </Card>
             )}
-            <div className="md:hidden flex flex-col items-center justify-center p-6 text-center text-muted-foreground space-y-2">
-              <List className="h-8 w-8 opacity-50" />
-              <p className="text-sm font-medium">Pilih salah satu objek atau aktivitas untuk melihat detail informasi.</p>
-            </div>
+            <Card className="flex-1 bg-muted/30 flex flex-col">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm sm:text-base flex items-center gap-2">
+                    <Trees className="h-4 w-4 text-emerald-500" />
+                    Irisan IUP &amp; HGU — Kawasan Hutan
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="flex-1 -mt-3 pb-3">
+                    <ForestOverlapRollingWidget
+                      onFocusCoordinate={(lat, lng) => {
+                        setSelectedItem(null);
+                        setFocusCoord({ lat, lng });
+                      }}
+                    />
+                </CardContent>
+            </Card>
         </div>
       );
     }
@@ -571,8 +585,12 @@ function AdminDashboard() {
               selectedMarkerId={selectedItem?.id}
               onMarkerClick={handleItemClick}
               showProtectedArea={showProtectedArea}
-              center={selectedItem?.latitude && selectedItem?.longitude ? { lat: selectedItem.latitude, lng: selectedItem.longitude } : undefined}
-              zoom={selectedItem ? 14 : undefined}
+              center={
+                selectedItem?.latitude && selectedItem?.longitude
+                  ? { lat: selectedItem.latitude, lng: selectedItem.longitude }
+                  : focusCoord || undefined
+              }
+              zoom={selectedItem ? 14 : focusCoord ? 12 : undefined}
             />
         </div>
         <Card className="lg:col-span-1 flex flex-col overflow-hidden h-full max-h-[calc(100vh-13rem)]">
@@ -597,8 +615,12 @@ function AdminDashboard() {
               selectedMarkerId={selectedItem?.id}
               onMarkerClick={handleItemClick}
               showProtectedArea={showProtectedArea}
-              center={selectedItem?.latitude && selectedItem?.longitude ? { lat: selectedItem.latitude, lng: selectedItem.longitude } : undefined}
-              zoom={selectedItem ? 14 : undefined}
+              center={
+                selectedItem?.latitude && selectedItem?.longitude
+                  ? { lat: selectedItem.latitude, lng: selectedItem.longitude }
+                  : focusCoord || undefined
+              }
+              zoom={selectedItem ? 14 : focusCoord ? 12 : undefined}
             />
           </div>
         )}
