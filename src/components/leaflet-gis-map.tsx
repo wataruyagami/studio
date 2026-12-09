@@ -499,10 +499,14 @@ export function LeafletGisMap({
         }
       ).addTo(map);
     } else {
-      baseLayerRef.current = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '&copy; OpenStreetMap contributors',
-      }).addTo(map);
+      baseLayerRef.current = L.tileLayer(
+        'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+        {
+          subdomains: 'abcd',
+          maxZoom: 20,
+          attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+        }
+      ).addTo(map);
     }
   }, [mapReady, mapStyle]);
 
@@ -930,7 +934,7 @@ export function LeafletGisMap({
             'h-9 w-9 bg-background/80 hover:bg-background backdrop-blur-md border-border/60 shadow-md',
             mapStyle === 'hybrid' && 'bg-amber-500/20 border-amber-500/50 text-amber-500'
           )}
-          title={mapStyle === 'roadmap' ? 'Ganti ke Tampilan Satelit' : 'Ganti ke Peta Jalan (OSM)'}
+          title={mapStyle === 'roadmap' ? 'Ganti ke Tampilan Satelit' : 'Ganti ke Peta Jalan Gelap (OSM Dark)'}
         >
           <Layers className="h-4 w-4" />
         </Button>

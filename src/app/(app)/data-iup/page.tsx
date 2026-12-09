@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -12,7 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Search, RotateCcw, Upload, Trash2, Loader2, Layers } from 'lucide-react';
+import { Search, RotateCcw, Layers } from 'lucide-react';
 import { DataTable } from '@/components/data-table/data-table';
 import { columns, DataIUPItem } from '@/components/data-iup/columns';
 import { IUPDetailAndRadarPanel } from '@/components/data-iup/iup-detail-and-radar-panel';
@@ -26,11 +26,6 @@ import {
   normalizeGeoJsonFeatureCollection,
   type NormalizedFeatureCollection,
 } from '@/lib/iup-geojson';
-import {
-  clearCustomIupGeoJson,
-  loadCustomIupGeoJson,
-  saveCustomIupGeoJson,
-} from '@/lib/iup-idb';
 
 const KUTAI_KARTANEGARA_CENTER = { lat: -0.444, lng: 116.992 };
 
@@ -47,7 +42,6 @@ const IUP_LEGEND_ITEMS = [
 export default function DataIUPPage() {
   const { firestore } = useFirebase();
   const { toast } = useToast();
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedMarkerId, setSelectedMarkerId] = useState<string | undefined>(undefined);
@@ -55,9 +49,6 @@ export default function DataIUPPage() {
   const [wiupGeoJson, setWiupGeoJson] = useState<NormalizedFeatureCollection | null>(null);
   const [geoJsonData, setGeoJsonData] = useState<DataIUPItem[]>([]);
   const [isLoadingGeoJson, setIsLoadingGeoJson] = useState(true);
-  const [isImporting, setIsImporting] = useState(false);
-  const [customFileName, setCustomFileName] = useState<string | null>(null);
-  const [wiupFitBoundsKey, setWiupFitBoundsKey] = useState(0);
 
   // Category Filter States
   const [filterProvinsi, setFilterProvinsi] = useState('ALL');
@@ -85,47 +76,21 @@ export default function DataIUPPage() {
   const { data: plantations } = useCollection<SectorObject>(plantationsQuery);
   const { data: others } = useCollection<SectorObject>(othersQuery);
 
-  const applyGeoJsonCollection = (
-    collectionData: NormalizedFeatureCollection,
-    options?: { customName?: string | null; fitBounds?: boolean }
-  ) => {
-    const extractedItems = extractDataIupItems(collectionData);
-    setWiupGeoJson(collectionData);
-    setGeoJsonData(extractedItems);
-    setCustomFileName(options?.customName ?? null);
-    if (options?.fitBounds) {
-      setWiupFitBoundsKey((prev) => prev + 1);
-    }
-  };
-
-  // Load initial GeoJSON (from IndexedDB custom import if present, otherwise /api/wiup or local bundled file)
+  // Load initial GeoJSON from /api/wiup or local bundled file
   useEffect(() => {
     let isMounted = true;
 
     async function fetchInitialGeoJson() {
       setIsLoadingGeoJson(true);
       try {
-        // Clear legacy v1 session cache if present
         try {
           sessionStorage.removeItem('WIUP_TABLE_CACHE_V1');
         } catch {
           // Ignore storage error
         }
 
-        // 1. Check browser IndexedDB for user-imported GeoJSON first
-        const savedCustom = await loadCustomIupGeoJson();
-        if (savedCustom && savedCustom.geojson?.features?.length > 0) {
-          if (!isMounted) return;
-          applyGeoJsonCollection(savedCustom.geojson, {
-            customName: savedCustom.fileName,
-          });
-          setIsLoadingGeoJson(false);
-          return;
-        }
-
-        // 2. Fetch from /api/wiup (which serves custom disk or bundled local Kalimantan GeoJSON)
         let rawGeoJson: any = null;
-        for (const url of ['/api/wiup?refresh=1', '/data/WIUP_Indonesia.geojson']) {
+        for (const url of ['/api/wiup', '/data/WIUP_Indonesia.geojson']) {
           try {
             const res = await fetch(url, { cache: 'no-store' });
             if (res.ok) {
@@ -143,16 +108,15 @@ export default function DataIUPPage() {
 
         if (!isMounted) return;
         const normalized = normalizeGeoJsonFeatureCollection(rawGeoJson);
-        applyGeoJsonCollection(normalized, {
-          customName: rawGeoJson?.source === 'custom' ? 'Data IUP Kustom' : null,
-        });
+        setWiupGeoJson(normalized);
+        setGeoJsonData(extractDataIupItems(normalized));
       } catch (err: any) {
         console.error('Error loading IUP GeoJSON data:', err);
         if (isMounted) {
           toast({
             variant: 'destructive',
             title: 'Gagal Memuat Data GeoJSON IUP',
-            description: err?.message || 'Silakan unggah file .geojson secara manual melalui tombol Import GeoJSON.',
+            description: err?.message || 'Terjadi kesalahan saat memuat data GeoJSON IUP.',
           });
         }
       } finally {
@@ -166,109 +130,6 @@ export default function DataIUPPage() {
       isMounted = false;
     };
   }, [toast]);
-
-  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    // Reset input so re-selecting the same file works
-    e.target.value = '';
-    if (!file) return;
-
-    setIsImporting(true);
-    try {
-      const text = await file.text();
-      const parsed = JSON.parse(text);
-      const normalized = normalizeGeoJsonFeatureCollection(parsed);
-
-      // Persist in browser IndexedDB (supports large GeoJSON files >5MB)
-      await saveCustomIupGeoJson({
-        geojson: normalized,
-        fileName: file.name,
-        importedAt: new Date().toISOString(),
-        featureCount: normalized.features.length,
-      });
-
-      // Best-effort sync to server API route (works in local/writable server)
-      if (text.length <= 25 * 1024 * 1024) {
-        fetch('/api/wiup', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ geojson: normalized, fileName: file.name }),
-        }).catch((err) => {
-          console.warn('Server persistence skipped:', err);
-        });
-      }
-
-      setFilterProvinsi('ALL');
-      setFilterKabupaten('ALL');
-      setFilterJenisIzin('ALL');
-      setFilterKomoditas('ALL');
-      setSearchQuery('');
-      setSelectedFeatureId(null);
-
-      applyGeoJsonCollection(normalized, {
-        customName: file.name,
-        fitBounds: true,
-      });
-
-      toast({
-        title: 'GeoJSON IUP Berhasil Dimuat',
-        description: `${normalized.features.length.toLocaleString('id-ID')} poligon IUP dari "${file.name}" kini tampil pada peta dan tabel.`,
-      });
-    } catch (err: any) {
-      console.error('Error importing GeoJSON file:', err);
-      toast({
-        variant: 'destructive',
-        title: 'Format GeoJSON Tidak Valid',
-        description: err?.message || 'Pastikan file berformat .geojson / .json dengan FeatureCollection yang valid.',
-      });
-    } finally {
-      setIsImporting(false);
-    }
-  };
-
-  const handleResetDefaultGeoJson = async () => {
-    setIsImporting(true);
-    try {
-      await clearCustomIupGeoJson();
-      await fetch('/api/wiup', { method: 'DELETE' }).catch(() => null);
-
-      let rawGeoJson: any = null;
-      for (const url of ['/api/wiup?refresh=1', '/data/WIUP_Indonesia.geojson']) {
-        try {
-          const res = await fetch(url, { cache: 'no-store' });
-          if (res.ok) {
-            rawGeoJson = await res.json();
-            break;
-          }
-        } catch {
-          // Try next fallback
-        }
-      }
-
-      if (rawGeoJson) {
-        const normalized = normalizeGeoJsonFeatureCollection(rawGeoJson);
-        setFilterProvinsi('ALL');
-        setFilterKabupaten('ALL');
-        setFilterJenisIzin('ALL');
-        setFilterKomoditas('ALL');
-        setSearchQuery('');
-        setSelectedFeatureId(null);
-        applyGeoJsonCollection(normalized, { customName: null, fitBounds: true });
-        toast({
-          title: 'Data IUP Dikembalikan ke Default',
-          description: `Memuat ${normalized.features.length.toLocaleString('id-ID')} data IUP WIUP Indonesia.`,
-        });
-      }
-    } catch (err: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Gagal Mereset Data IUP',
-        description: err?.message || 'Terjadi kesalahan saat memuat ulang data default.',
-      });
-    } finally {
-      setIsImporting(false);
-    }
-  };
 
   // Unique options for filters
   const provinsiOptions = useMemo(() => {
@@ -372,16 +233,7 @@ export default function DataIUPPage() {
 
   return (
     <div className="h-full flex flex-col gap-3 p-3 sm:p-4 overflow-hidden">
-      {/* Hidden GeoJSON File Picker */}
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept=".geojson,.json,application/geo+json,application/json"
-        className="hidden"
-        onChange={handleImportFile}
-      />
-
-      {/* Header Baris Tunggal (Judul, Import GeoJSON, Pencarian & Filter Kategori) */}
+      {/* Header Baris Tunggal (Judul, Pencarian & Filter Kategori) */}
       <div className="flex flex-row items-center justify-between gap-3 flex-shrink-0 overflow-x-auto py-0.5 w-full">
         <div className="flex items-center gap-2.5 flex-shrink-0">
           <h1 className="text-base sm:text-lg font-bold tracking-tight whitespace-nowrap">
@@ -391,39 +243,6 @@ export default function DataIUPPage() {
           <Badge variant="secondary" className="text-[11px] font-semibold whitespace-nowrap">
             {filteredData.length.toLocaleString('id-ID')} / {geoJsonData.length.toLocaleString('id-ID')} IUP
           </Badge>
-
-          {/* Import GeoJSON Button */}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={isImporting}
-            onClick={() => fileInputRef.current?.click()}
-            className="h-8 px-2.5 text-xs gap-1.5 border-primary/40 bg-primary/10 hover:bg-primary/20 text-foreground flex-shrink-0"
-            title="Unggah file .geojson untuk ditampilkan di peta dan tabel"
-          >
-            {isImporting ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Upload className="h-3.5 w-3.5 text-primary" />
-            )}
-            <span>Import GeoJSON</span>
-          </Button>
-
-          {customFileName && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={isImporting}
-              onClick={handleResetDefaultGeoJson}
-              className="h-8 px-2 text-xs gap-1 text-amber-500 hover:text-amber-400 hover:bg-amber-500/10 flex-shrink-0"
-              title={`Aktif: ${customFileName}. Klik untuk kembali ke data default`}
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              <span className="max-w-[120px] truncate">{customFileName}</span>
-            </Button>
-          )}
 
           {/* Global Search Bar */}
           <div className="relative w-48 sm:w-64 flex-shrink-0">
@@ -544,7 +363,6 @@ export default function DataIUPPage() {
               hideLegend={true}
               showWiup={true}
               wiupGeoJson={wiupGeoJson}
-              wiupFitBoundsKey={wiupFitBoundsKey}
               filteredWiupIds={filteredWiupIds}
               selectedFeatureId={selectedFeatureId}
               onFeatureSelect={(id) => setSelectedFeatureId((prev) => (prev === id ? null : id))}
