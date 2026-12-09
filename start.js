@@ -9,7 +9,8 @@ const standaloneDir = path.join(nextDir, 'standalone');
 const standaloneServer = path.join(standaloneDir, 'server.js');
 
 const port = String(process.env.PORT || process.env.SERVER_PORT || 3000);
-const hostname = process.env.HOSTNAME || '0.0.0.0';
+// Ignore OS/Docker container HOSTNAME (e.g. hex container ID); always bind 0.0.0.0 unless BIND_HOST is set
+const hostname = process.env.BIND_HOST || '0.0.0.0';
 
 process.env.PORT = port;
 process.env.HOSTNAME = hostname;
