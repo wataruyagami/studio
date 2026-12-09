@@ -25,8 +25,8 @@ function copyDirIfMissing(src, dest) {
 // Auto-build if .next has not been built yet (useful on panels that only run npm install && npm start)
 if (!fs.existsSync(buildIdPath)) {
   console.log('[start.js] .next/BUILD_ID not found, running next build...');
-  const nextBin = path.join(rootDir, 'node_modules', '.bin', process.platform === 'win32' ? 'next.cmd' : 'next');
-  const res = spawnSync(nextBin, ['build'], { cwd: rootDir, stdio: 'inherit', env: process.env });
+  const nextCli = require.resolve('next/dist/bin/next');
+  const res = spawnSync(process.execPath, [nextCli, 'build'], { cwd: rootDir, stdio: 'inherit', env: process.env });
   if (res.status !== 0) {
     process.exit(res.status || 1);
   }
@@ -41,8 +41,8 @@ if (fs.existsSync(standaloneServer)) {
   require(standaloneServer);
 } else {
   console.log(`[start.js] Starting next start on http://${hostname}:${port}`);
-  const nextBin = path.join(rootDir, 'node_modules', '.bin', process.platform === 'win32' ? 'next.cmd' : 'next');
-  const res = spawnSync(nextBin, ['start', '-H', hostname, '-p', port], {
+  const nextCli = require.resolve('next/dist/bin/next');
+  const res = spawnSync(process.execPath, [nextCli, 'start', '-H', hostname, '-p', port], {
     cwd: rootDir,
     stdio: 'inherit',
     env: process.env,

@@ -7,7 +7,10 @@ const app =
   getApps().length > 0
     ? getApp()
     : initializeApp({
-        projectId: process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+        projectId:
+          process.env.FIREBASE_PROJECT_ID ||
+          process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ||
+          'studio-7050084680-2c4aa',
       });
 
 export const auth = getAuth(app);
