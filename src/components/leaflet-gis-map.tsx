@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import 'leaflet/dist/leaflet.css';
 import type LType from 'leaflet';
 import { Button } from './ui/button';
-import { Layers, LocateFixed, Lock, Hand, Plus, Minus, Globe } from 'lucide-react';
+import { Layers, LocateFixed, Lock, Hand, Plus, Minus, Moon, Sun, Compass, Map as MapIcon, Mountain, Satellite } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { useCookieState } from '@/lib/cookie-utils';
@@ -57,7 +57,29 @@ interface LeafletGisMapProps {
   hguFilters?: HguFilterState;
   selectedHguId?: string | null;
   onHguSelect?: (id: string | null) => void;
-  onSwitchToGoogle?: () => void;
+}
+
+export type OsmMapStyle = 'dark' | 'voyager' | 'light' | 'osm' | 'topo' | 'satellite';
+
+const OSM_MAP_STYLES: Array<{
+  id: OsmMapStyle;
+  label: string;
+  description: string;
+  icon: 'moon' | 'compass' | 'sun' | 'map' | 'mountain' | 'satellite';
+}> = [
+  { id: 'dark', label: 'Dark', description: 'CARTO Dark Matter', icon: 'moon' },
+  { id: 'voyager', label: 'Voyager', description: 'CARTO Voyager', icon: 'compass' },
+  { id: 'light', label: 'Light', description: 'CARTO Positron', icon: 'sun' },
+  { id: 'osm', label: 'OSM', description: 'OpenStreetMap Standar', icon: 'map' },
+  { id: 'topo', label: 'Topo', description: 'OpenTopoMap Kontur', icon: 'mountain' },
+  { id: 'satellite', label: 'Satelit', description: 'Esri World Imagery + Batas', icon: 'satellite' },
+];
+
+function normalizeOsmStyle(val: string): OsmMapStyle {
+  if (val === 'roadmap') return 'dark';
+  if (val === 'hybrid') return 'satellite';
+  if (OSM_MAP_STYLES.some((s) => s.id === val)) return val as OsmMapStyle;
+  return 'dark';
 }
 
 const DIRECT_RENDER_THRESHOLD = 3000;
@@ -467,7 +489,6 @@ export function LeafletGisMap({
   hguFilters,
   selectedHguId = null,
   onHguSelect,
-  onSwitchToGoogle,
 }: LeafletGisMapProps) {
   const { toast } = useToast();
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -496,7 +517,8 @@ export function LeafletGisMap({
   const lastOpenedFeatureIdRef = useRef<string | null>(null);
 
   const [isPanLocked, setIsPanLocked] = useState(false);
-  const [mapStyle, setMapStyle] = useCookieState<'roadmap' | 'hybrid'>('app_map_type_id', 'roadmap');
+  const [rawMapStyle, setMapStyle] = useCookieState<string>('app_map_type_id', 'dark');
+  const mapStyle = normalizeOsmStyle(rawMapStyle);
   const [mapReady, setMapReady] = useState(false);
 
   const onFeatureSelectRef = useRef(onFeatureSelect);
@@ -627,7 +649,7 @@ export function LeafletGisMap({
     });
   }, [mapReady, center?.lat, center?.lng, zoom]);
 
-  // 3. Sync Base Tile Layer (Street OSM vs Satellite Esri)
+  // 3. Sync Base Tile Layer (OSM & CARTO style variations)
   useEffect(() => {
     if (!mapReady || !mapRef.current || !leafletRef.current) return;
     const L = leafletRef.current;
@@ -642,35 +664,82 @@ export function LeafletGisMap({
       labelLayerRef.current = null;
     }
 
-    if (mapStyle === 'hybrid') {
-      baseLayerRef.current = L.tileLayer(
-        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-        {
-          maxZoom: 19,
-          attribution: 'Tiles &copy; Esri',
-        }
-      ).addTo(map);
-      labelLayerRef.current = L.tileLayer(
-        'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
-        {
-          maxZoom: 19,
-          pane: 'overlayPane',
-        }
-      ).addTo(map);
-    } else {
-      const cartoApiKey =
-        process.env.NEXT_PUBLIC_CARTO_API_KEY ||
-        'cb1_4vje_1_38134094622d590a765690b3';
-      const cartoUrl = `https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(cartoApiKey)}`;
+    const cartoApiKey =
+      process.env.NEXT_PUBLIC_CARTO_API_KEY ||
+      'cb1_4vje_1_38134094622d590a765690b3';
+    const cartoKeyQuery = `?key=${encodeURIComponent(cartoApiKey)}`;
 
-      baseLayerRef.current = L.tileLayer(
-        cartoUrl,
-        {
-          subdomains: 'abcd',
-          maxZoom: 20,
-          attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
-        }
-      ).addTo(map);
+    switch (mapStyle) {
+      case 'satellite':
+        baseLayerRef.current = L.tileLayer(
+          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+          {
+            maxZoom: 19,
+            attribution: 'Tiles &copy; Esri',
+          }
+        ).addTo(map);
+        labelLayerRef.current = L.tileLayer(
+          'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+          {
+            maxZoom: 19,
+            pane: 'overlayPane',
+          }
+        ).addTo(map);
+        break;
+
+      case 'voyager':
+        baseLayerRef.current = L.tileLayer(
+          `https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png${cartoKeyQuery}`,
+          {
+            subdomains: 'abcd',
+            maxZoom: 20,
+            attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+          }
+        ).addTo(map);
+        break;
+
+      case 'light':
+        baseLayerRef.current = L.tileLayer(
+          `https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png${cartoKeyQuery}`,
+          {
+            subdomains: 'abcd',
+            maxZoom: 20,
+            attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+          }
+        ).addTo(map);
+        break;
+
+      case 'osm':
+        baseLayerRef.current = L.tileLayer(
+          'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+          {
+            maxZoom: 19,
+            attribution: '&copy; OpenStreetMap contributors',
+          }
+        ).addTo(map);
+        break;
+
+      case 'topo':
+        baseLayerRef.current = L.tileLayer(
+          'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
+          {
+            maxZoom: 17,
+            attribution: 'Map data: &copy; OpenStreetMap contributors, SRTM | Map style: &copy; OpenTopoMap',
+          }
+        ).addTo(map);
+        break;
+
+      case 'dark':
+      default:
+        baseLayerRef.current = L.tileLayer(
+          `https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png${cartoKeyQuery}`,
+          {
+            subdomains: 'abcd',
+            maxZoom: 20,
+            attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+          }
+        ).addTo(map);
+        break;
     }
   }, [mapReady, mapStyle]);
 
@@ -1259,22 +1328,41 @@ export function LeafletGisMap({
       }} />
       <div ref={containerRef} className="w-full h-full min-h-[250px]" />
 
-      {/* Top-right Map Engine Badge / Switcher */}
-      {onSwitchToGoogle && (
-        <div className="absolute top-3 right-3 z-[400] pointer-events-auto">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onSwitchToGoogle}
-            className="h-7 px-2.5 text-[11px] gap-1.5 bg-background/85 backdrop-blur-md border-border/60 shadow-md"
-            title="Beralih ke Google Maps (memerlukan API key dengan billing aktif)"
-          >
-            <Globe className="h-3.5 w-3.5 text-sky-500" />
-            <span>Peta OSM/Satelit • Coba Google Maps</span>
-          </Button>
-        </div>
-      )}
+      {/* Top-right OSM Map Style Switcher */}
+      <div className="absolute top-3 right-3 z-[400] pointer-events-auto flex items-center gap-1 bg-background/85 backdrop-blur-md border border-border/60 rounded-lg p-1 shadow-md max-w-[calc(100%-1.5rem)] overflow-x-auto">
+        {OSM_MAP_STYLES.map((style) => {
+          const isActive = mapStyle === style.id;
+          const IconComponent =
+            style.icon === 'moon'
+              ? Moon
+              : style.icon === 'compass'
+              ? Compass
+              : style.icon === 'sun'
+              ? Sun
+              : style.icon === 'map'
+              ? MapIcon
+              : style.icon === 'mountain'
+              ? Mountain
+              : Satellite;
+          return (
+            <button
+              key={style.id}
+              type="button"
+              onClick={() => setMapStyle(style.id)}
+              title={style.description}
+              className={cn(
+                'flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap',
+                isActive
+                  ? 'bg-amber-500 text-slate-950 font-semibold shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-muted/70'
+              )}
+            >
+              <IconComponent className="h-3 w-3 flex-shrink-0" />
+              <span>{style.label}</span>
+            </button>
+          );
+        })}
+      </div>
 
       {/* Bottom-right Controls */}
       <div className="absolute bottom-4 right-3 z-[400] flex flex-col gap-1.5 pointer-events-auto shadow-lg">
@@ -1305,12 +1393,16 @@ export function LeafletGisMap({
           type="button"
           variant="outline"
           size="icon"
-          onClick={() => setMapStyle(mapStyle === 'roadmap' ? 'hybrid' : 'roadmap')}
+          onClick={() => {
+            const idx = OSM_MAP_STYLES.findIndex((s) => s.id === mapStyle);
+            const next = OSM_MAP_STYLES[(idx + 1) % OSM_MAP_STYLES.length];
+            setMapStyle(next.id);
+          }}
           className={cn(
             'h-9 w-9 bg-background/80 hover:bg-background backdrop-blur-md border-border/60 shadow-md',
-            mapStyle === 'hybrid' && 'bg-amber-500/20 border-amber-500/50 text-amber-500'
+            mapStyle !== 'dark' && 'bg-amber-500/20 border-amber-500/50 text-amber-500'
           )}
-          title={mapStyle === 'roadmap' ? 'Ganti ke Tampilan Satelit' : 'Ganti ke Peta Jalan Gelap (OSM Dark)'}
+          title="Ganti Variasi Tampilan Peta OSM"
         >
           <Layers className="h-4 w-4" />
         </Button>
