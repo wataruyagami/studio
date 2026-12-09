@@ -658,8 +658,15 @@ export function LeafletGisMap({
         }
       ).addTo(map);
     } else {
+      const cartoApiKey =
+        process.env.NEXT_PUBLIC_CARTO_API_KEY ||
+        'eyJhbGciOiJIUzI1NiJ9.eyJhIjoiYWNfczk1enA1ZmoiLCJqdGkiOiI5YjY1ZTI5ZTEyMjY0NzVlMjYwODYzZjNjNzEzZGViYyJ9.pkLQO5ff-GCE9STD6Zifawh8lFXN3EKQ3Hetj4Y5OXE';
+      const cartoUrl = cartoApiKey
+        ? `https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(cartoApiKey)}`
+        : 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+
       baseLayerRef.current = L.tileLayer(
-        'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+        cartoUrl,
         {
           subdomains: 'abcd',
           maxZoom: 20,
