@@ -75,6 +75,7 @@ const navItems = [
   { href: '/lainnya', label: 'Objek Lainnya', icon: Boxes },
   { href: '/laporan-polisi', label: 'Data Perkara', icon: ShieldHalf },
   { href: '/data-iup', label: 'Data IUP', icon: FileSpreadsheet },
+  { href: '/data-hgu', label: 'Data HGU', icon: FileSpreadsheet },
 ];
 
 export function Header() {

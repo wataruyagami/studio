@@ -76,6 +76,7 @@ import { ProtectedAreaLayer } from './protected-area-layer';
 import { WiupLayer } from './wiup-layer';
 import { GoogleWildfireLayer, GoogleWildfireFeature } from './google-wildfire-layer';
 import type { NormalizedFeatureCollection } from '@/lib/iup-geojson';
+import type { HguFilterState } from './leaflet-gis-map';
 
 type MarkerData = {
   id: string;
@@ -220,6 +221,10 @@ type MapComponentProps = {
   filterKabupaten?: string;
   filterJenisIzin?: string;
   filterKomoditas?: string;
+  showHgu?: boolean;
+  hguFilters?: HguFilterState;
+  selectedHguId?: string | null;
+  onHguSelect?: (id: string | null) => void;
   activeConfidenceFilter?: 'all' | 'high' | 'medium' | 'low';
 };
 
@@ -858,6 +863,10 @@ export function MapComponent({
   filterKabupaten = 'ALL',
   filterJenisIzin = 'ALL',
   filterKomoditas = 'ALL',
+  showHgu = false,
+  hguFilters,
+  selectedHguId = null,
+  onHguSelect,
   activeConfidenceFilter = 'all',
 }: MapComponentProps) {
   // Internal state for hotspot InfoWindow popup (independent from dashboard sidebar)
@@ -1252,6 +1261,10 @@ export function MapComponent({
           filterKabupaten={filterKabupaten}
           filterJenisIzin={filterJenisIzin}
           filterKomoditas={filterKomoditas}
+          showHgu={showHgu}
+          hguFilters={hguFilters}
+          selectedHguId={selectedHguId}
+          onHguSelect={onHguSelect}
           onSwitchToGoogle={apiKey ? () => setMapEngine('google') : undefined}
         />
         {!showProtectedArea && !showRealtime && !hideLegend && (

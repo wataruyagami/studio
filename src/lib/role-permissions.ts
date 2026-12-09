@@ -68,8 +68,8 @@ export function isRouteAllowedForUser(pathname: string, user?: Partial<User> | n
     return isAdminOrPimpinan;
   }
 
-  // Data IUP (/data-iup) is ONLY accessible by Admin and Pimpinan
-  if (pathname.startsWith('/data-iup')) {
+  // Data IUP (/data-iup) and Data HGU (/data-hgu) are ONLY accessible by Admin and Pimpinan
+  if (pathname.startsWith('/data-iup') || pathname.startsWith('/data-hgu')) {
     return isAdminOrPimpinan;
   }
 

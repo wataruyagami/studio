@@ -28,6 +28,14 @@ export type LeafletMarkerData = {
   [key: string]: any;
 };
 
+export interface HguFilterState {
+  provinsi: string;
+  kabupaten: string;
+  skema: string;
+  kategori: string;
+  search: string;
+}
+
 interface LeafletGisMapProps {
   markers?: LeafletMarkerData[];
   selectedMarkerId?: string | null;
@@ -45,6 +53,10 @@ interface LeafletGisMapProps {
   filterKabupaten?: string;
   filterJenisIzin?: string;
   filterKomoditas?: string;
+  showHgu?: boolean;
+  hguFilters?: HguFilterState;
+  selectedHguId?: string | null;
+  onHguSelect?: (id: string | null) => void;
   onSwitchToGoogle?: () => void;
 }
 
@@ -287,6 +299,138 @@ function createMarkerPopupElement(
   return wrapper;
 }
 
+function getHguColor(kategori: string, skema: string): string {
+  const kat = (kategori || '').toUpperCase();
+  const sk = (skema || '').toUpperCase();
+  if (kat.includes('NON HGU')) return '#f59e0b';
+  if (kat.includes('NON KELAPA SAWIT')) return '#0ea5e9';
+  if (kat.includes('HGU') || sk.includes('HGU')) return '#10b981';
+  return '#8b5cf6';
+}
+
+function createHguPopupElement(
+  props: Record<string, any> | null,
+  lat: number,
+  lng: number,
+  onCopySuccess: (label: string) => void
+): HTMLElement {
+  const objectid = getRawPropValue(props, ['objectid', 'OBJECTID', 'id']);
+  const prov = getRawPropValue(props, ['wadmpr', 'provinsi']);
+  const kab = getRawPropValue(props, ['wadmkk', 'kabupaten']);
+  const skema = getRawPropValue(props, ['skema']);
+  const tipologi = getRawPropValue(props, ['tipologi']);
+  const kategori = getRawPropValue(props, ['ktgr_ktdsn', 'kategori']);
+  const keterangan = getRawPropValue(props, ['keterangan']);
+  const luas = props?.luas_pitti != null ? Number(props.luas_pitti).toFixed(2) : getRawPropValue(props, ['luas']);
+  const dasarHukum = getRawPropValue(props, ['dsr_hukum', 'dasar_hukum']);
+  const coordStr = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+
+  const wrapper = document.createElement('div');
+  wrapper.innerHTML = `
+    <div style="
+      font-family: system-ui, -apple-system, sans-serif;
+      width: 320px;
+      max-width: 82vw;
+      padding: 14px 16px;
+      background: #0f172a;
+      color: #ffffff;
+      border-radius: 12px;
+      box-shadow: 0 20px 25px -5px rgba(0,0,0,0.6), 0 8px 10px -6px rgba(0,0,0,0.5);
+      border: 1px solid #334155;
+      line-height: 1.4;
+      text-align: left;
+    ">
+      <div style="border-bottom: 1px solid #334155; padding-bottom: 10px; margin-bottom: 10px; padding-right: 22px;">
+        <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px;">
+          <span style="background: #059669; color: #ffffff; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 6px; text-transform: uppercase;">
+            ${escapeHtml(skema)}
+          </span>
+          <span style="background: #1e293b; color: #cbd5e1; border: 1px solid #475569; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 6px;">
+            ID: ${escapeHtml(objectid)}
+          </span>
+        </div>
+        <h3 style="margin: 0; font-size: 13px; font-weight: 700; color: #ffffff; word-break: break-word;">
+          ${escapeHtml(kategori)}
+        </h3>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; font-size: 11px; color: #ffffff; max-height: 220px; overflow-y: auto; padding-right: 2px;">
+        <div>
+          <span style="display: block; font-size: 9px; color: #94a3b8; font-weight: 600; text-transform: uppercase;">Provinsi</span>
+          <span style="font-weight: 500;">${escapeHtml(prov)}</span>
+        </div>
+        <div>
+          <span style="display: block; font-size: 9px; color: #94a3b8; font-weight: 600; text-transform: uppercase;">Kabupaten</span>
+          <span style="font-weight: 500;">${escapeHtml(kab)}</span>
+        </div>
+        <div>
+          <span style="display: block; font-size: 9px; color: #94a3b8; font-weight: 600; text-transform: uppercase;">Luas Wilayah</span>
+          <span style="font-weight: 500;">${luas !== '-' ? `${escapeHtml(luas)} Ha` : '-'}</span>
+        </div>
+        <div>
+          <span style="display: block; font-size: 9px; color: #94a3b8; font-weight: 600; text-transform: uppercase;">Dasar Hukum</span>
+          <span style="font-weight: 500;">${escapeHtml(dasarHukum)}</span>
+        </div>
+        <div style="grid-column: span 2;">
+          <span style="display: block; font-size: 9px; color: #94a3b8; font-weight: 600; text-transform: uppercase;">Tipologi</span>
+          <span style="font-weight: 500; word-break: break-word;">${escapeHtml(tipologi)}</span>
+        </div>
+        <div style="grid-column: span 2;">
+          <span style="display: block; font-size: 9px; color: #94a3b8; font-weight: 600; text-transform: uppercase;">Koordinat (Lat, Lng)</span>
+          <span style="font-family: ui-monospace, monospace; color: #38bdf8;">${escapeHtml(coordStr)}</span>
+        </div>
+        <div style="grid-column: span 2; border-top: 1px solid #334155; padding-top: 6px;">
+          <span style="display: block; font-size: 9px; color: #94a3b8; font-weight: 600; text-transform: uppercase;">Keterangan</span>
+          <span style="font-weight: 500; word-break: break-word;">${escapeHtml(keterangan)}</span>
+        </div>
+      </div>
+
+      <div style="display: flex; gap: 6px; margin-top: 10px; padding-top: 8px; border-top: 1px solid #334155;">
+        <button data-action="copy-coord" type="button" style="flex: 1; padding: 6px 8px; border-radius: 6px; border: 1px solid #475569; background: #1e293b; color: #e2e8f0; font-size: 11px; font-weight: 600; cursor: pointer;">
+          Salin Koordinat
+        </button>
+        <button data-action="copy-info" type="button" style="flex: 1; padding: 6px 8px; border-radius: 6px; border: 1px solid #475569; background: #1e293b; color: #34d399; font-size: 11px; font-weight: 600; cursor: pointer;">
+          Salin Info HGU
+        </button>
+        <button data-action="route" type="button" style="padding: 6px 10px; border-radius: 6px; border: 1px solid #0284c7; background: #0c4a6e; color: #7dd3fc; font-size: 11px; font-weight: 600; cursor: pointer;">
+          Rute
+        </button>
+      </div>
+    </div>
+  `;
+
+  wrapper.querySelector('[data-action="copy-coord"]')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    navigator.clipboard?.writeText(coordStr);
+    onCopySuccess(`Koordinat ${coordStr} disalin ke clipboard.`);
+  });
+
+  wrapper.querySelector('[data-action="copy-info"]')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const summary = [
+      `DATA HGU KALIMANTAN`,
+      `ID: ${objectid}`,
+      `Skema: ${skema}`,
+      `Kategori: ${kategori}`,
+      `Wilayah: ${kab}, ${prov}`,
+      `Luas: ${luas !== '-' ? `${luas} Ha` : '-'}`,
+      `Dasar Hukum: ${dasarHukum}`,
+      `Tipologi: ${tipologi}`,
+      `Keterangan: ${keterangan}`,
+      `Koordinat: ${coordStr}`,
+    ].join('\n');
+    navigator.clipboard?.writeText(summary);
+    onCopySuccess(`Detail HGU ID ${objectid} disalin ke clipboard.`);
+  });
+
+  wrapper.querySelector('[data-action="route"]')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    window.open(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`, '_blank');
+  });
+
+  return wrapper;
+}
+
 function getMarkerColor(subType?: string): string {
   const st = (subType || '').toLowerCase();
   if (st.includes('jetty')) return '#d97706';
@@ -319,6 +463,10 @@ export function LeafletGisMap({
   filterKabupaten = 'ALL',
   filterJenisIzin = 'ALL',
   filterKomoditas = 'ALL',
+  showHgu = false,
+  hguFilters,
+  selectedHguId = null,
+  onHguSelect,
   onSwitchToGoogle,
 }: LeafletGisMapProps) {
   const { toast } = useToast();
@@ -329,6 +477,15 @@ export function LeafletGisMap({
   const labelLayerRef = useRef<LType.TileLayer | null>(null);
   const protectedLayerRef = useRef<LType.TileLayer | null>(null);
   const geoJsonLayerRef = useRef<LType.GeoJSON | null>(null);
+  const hguLayerRef = useRef<LType.GeoJSON | null>(null);
+  const hguFeaturesRef = useRef<any[]>([]);
+  const lastOpenedHguIdRef = useRef<string | null>(null);
+  const onHguSelectRef = useRef(onHguSelect);
+  onHguSelectRef.current = onHguSelect;
+  const selectedHguIdRef = useRef(selectedHguId);
+  selectedHguIdRef.current = selectedHguId;
+  const hguFiltersRef = useRef(hguFilters);
+  hguFiltersRef.current = hguFilters;
   const markersLayerRef = useRef<LType.LayerGroup | null>(null);
   const activePopupRef = useRef<LType.Popup | null>(null);
   const activeCollectionRef = useRef<NormalizedFeatureCollection | null>(null);
@@ -779,6 +936,203 @@ export function LeafletGisMap({
       }
     }
   }, [mapReady, showWiup, selectedFeatureId]);
+
+  // 8b. HGU Viewport Layer & Click/Filter Sync
+  const renderHguLayer = (features: any[]) => {
+    const L = leafletRef.current;
+    const map = mapRef.current;
+    if (!L || !map || !showHgu) return;
+
+    hguFeaturesRef.current = features;
+    if (hguLayerRef.current) {
+      map.removeLayer(hguLayerRef.current);
+      hguLayerRef.current = null;
+    }
+
+    const layer = L.geoJSON(
+      {
+        type: 'FeatureCollection',
+        features,
+      } as any,
+      {
+        style: (feature: any) => {
+          const props = feature?.properties || {};
+          const featId = String(feature?.id ?? props.objectid ?? '');
+          const isSelected = Boolean(
+            selectedHguIdRef.current && featId === String(selectedHguIdRef.current)
+          );
+          return {
+            fillColor: getHguColor(props.ktgr_ktdsn || '', props.skema || ''),
+            fillOpacity: isSelected ? 0.88 : 0.62,
+            color: isSelected ? '#00ffff' : '#ffffff',
+            weight: isSelected ? 3.5 : 1.2,
+          };
+        },
+        onEachFeature: (feature: any, featureLayer: LType.Layer) => {
+          const featId = String(feature?.id ?? feature?.properties?.objectid ?? '');
+          featureLayer.on('click', (e: LType.LeafletMouseEvent) => {
+            L.DomEvent.stopPropagation(e);
+            lastOpenedHguIdRef.current = featId;
+            if (onHguSelectRef.current && featId) {
+              onHguSelectRef.current(featId);
+            }
+            const content = createHguPopupElement(
+              feature?.properties || null,
+              e.latlng.lat,
+              e.latlng.lng,
+              notifyCopy
+            );
+            openStandalonePopup(e.latlng.lat, e.latlng.lng, content);
+          });
+          featureLayer.on('mouseover', () => {
+            if ('setStyle' in featureLayer && typeof (featureLayer as any).setStyle === 'function') {
+              (featureLayer as any).setStyle({ fillOpacity: 0.9, weight: 3 });
+            }
+          });
+          featureLayer.on('mouseout', () => {
+            layer.resetStyle(featureLayer as any);
+          });
+        },
+      }
+    ).addTo(map);
+
+    hguLayerRef.current = layer;
+  };
+
+  useEffect(() => {
+    if (!mapReady || !mapRef.current || !showHgu) return;
+    const map = mapRef.current;
+    let isMounted = true;
+    let debounceTimer: any = null;
+    let activeAbort: AbortController | null = null;
+
+    async function fetchHguViewport() {
+      if (!isMounted || !mapRef.current) return;
+      const b = mapRef.current.getBounds();
+      const sw = b.getSouthWest();
+      const ne = b.getNorthEast();
+      const bboxStr = `${sw.lng.toFixed(4)},${sw.lat.toFixed(4)},${ne.lng.toFixed(4)},${ne.lat.toFixed(4)}`;
+      const f = hguFiltersRef.current;
+      const qs = new URLSearchParams({
+        bbox: bboxStr,
+        provinsi: f?.provinsi || 'ALL',
+        kabupaten: f?.kabupaten || 'ALL',
+        skema: f?.skema || 'ALL',
+        kategori: f?.kategori || 'ALL',
+        search: f?.search || '',
+      });
+
+      if (activeAbort) activeAbort.abort();
+      activeAbort = new AbortController();
+
+      try {
+        const res = await fetch(`/api/hgu?${qs.toString()}`, { signal: activeAbort.signal });
+        if (!res.ok || !isMounted) return;
+        const fc = await res.json();
+        if (!isMounted) return;
+        const feats = Array.isArray(fc?.features) ? fc.features : [];
+        renderHguLayer(feats);
+      } catch (err: any) {
+        if (err?.name !== 'AbortError') {
+          console.warn('HGU viewport fetch failed:', err);
+        }
+      }
+    }
+
+    const scheduleFetch = () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(fetchHguViewport, 220);
+    };
+
+    map.on('moveend', scheduleFetch);
+    fetchHguViewport();
+
+    return () => {
+      isMounted = false;
+      if (debounceTimer) clearTimeout(debounceTimer);
+      if (activeAbort) activeAbort.abort();
+      map.off('moveend', scheduleFetch);
+      if (hguLayerRef.current && mapRef.current) {
+        mapRef.current.removeLayer(hguLayerRef.current);
+        hguLayerRef.current = null;
+      }
+    };
+  }, [
+    mapReady,
+    showHgu,
+    hguFilters?.provinsi,
+    hguFilters?.kabupaten,
+    hguFilters?.skema,
+    hguFilters?.kategori,
+    hguFilters?.search,
+  ]);
+
+  useEffect(() => {
+    if (!mapReady || !mapRef.current || !showHgu) return;
+    const map = mapRef.current;
+
+    if (!selectedHguId) {
+      lastOpenedHguIdRef.current = null;
+      if (activePopupRef.current) {
+        map.closePopup(activePopupRef.current);
+        activePopupRef.current = null;
+      }
+      if (hguFeaturesRef.current.length > 0) {
+        renderHguLayer(hguFeaturesRef.current);
+      }
+      return;
+    }
+
+    const triggeredFromMapClick = lastOpenedHguIdRef.current === String(selectedHguId);
+    lastOpenedHguIdRef.current = String(selectedHguId);
+    if (triggeredFromMapClick) {
+      if (hguFeaturesRef.current.length > 0) renderHguLayer(hguFeaturesRef.current);
+      return;
+    }
+
+    let isMounted = true;
+    async function focusHguFeature() {
+      let target = hguFeaturesRef.current.find((f) => String(f.id) === String(selectedHguId));
+      if (!target) {
+        try {
+          const res = await fetch(`/api/hgu?id=${encodeURIComponent(String(selectedHguId))}`);
+          if (res.ok) {
+            const fc = await res.json();
+            target = fc?.features?.[0];
+          }
+        } catch {
+          // Ignore lookup error
+        }
+      }
+      if (!isMounted || !target || !mapRef.current) return;
+
+      const merged = hguFeaturesRef.current.some((f) => String(f.id) === String(target.id))
+        ? hguFeaturesRef.current
+        : [...hguFeaturesRef.current, target];
+      renderHguLayer(merged);
+
+      const b = computeFeatureBbox(target);
+      const centerLat = b.minLat !== Infinity ? (b.minLat + b.maxLat) / 2 : KUKAR_CENTER[0];
+      const centerLng = b.minLng !== Infinity ? (b.minLng + b.maxLng) / 2 : KUKAR_CENTER[1];
+
+      if (b.minLng !== Infinity) {
+        mapRef.current.fitBounds(
+          [
+            [b.minLat, b.minLng],
+            [b.maxLat, b.maxLng],
+          ],
+          { maxZoom: 13, padding: [40, 40], animate: true }
+        );
+      }
+      const content = createHguPopupElement(target.properties || null, centerLat, centerLng, notifyCopy);
+      openStandalonePopup(centerLat, centerLng, content);
+    }
+
+    focusHguFeature();
+    return () => {
+      isMounted = false;
+    };
+  }, [mapReady, showHgu, selectedHguId]);
 
   // 9. Render Regular Sector Markers (Pertambangan, Perkebunan, Lainnya)
   useEffect(() => {
