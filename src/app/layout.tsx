@@ -3,7 +3,7 @@
 
 import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
-import { Inter, Montserrat, Orbitron } from 'next/font/google';
+import localFont from 'next/font/local';
 import { cn } from '@/lib/utils';
 import { FirebaseClientProvider } from '@/firebase';
 import { usePathname, useRouter } from 'next/navigation';
@@ -13,21 +13,22 @@ import { Footer } from '@/components/footer';
 import { Skeleton } from '@/components/ui/skeleton';
 import React, { useEffect } from 'react';
 
-const inter = Inter({
-  subsets: ['latin'],
+const inter = localFont({
+  src: './fonts/inter-latin.woff2',
   variable: '--font-inter',
+  weight: '100 900',
 });
 
-const montserrat = Montserrat({
-  subsets: ['latin'],
+const montserrat = localFont({
+  src: './fonts/montserrat-latin.woff2',
   variable: '--font-montserrat',
-  weight: ['600', '700', '800'],
+  weight: '600 800',
 });
 
-const orbitron = Orbitron({
-  subsets: ['latin'],
+const orbitron = localFont({
+  src: './fonts/orbitron-latin.woff2',
   variable: '--font-orbitron',
-  weight: ['400', '700', '900'],
+  weight: '400 900',
 });
 
 import { isRouteAllowedForUser, getDefaultRouteForUser } from '@/lib/role-permissions';

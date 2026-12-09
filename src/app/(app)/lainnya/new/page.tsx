@@ -35,7 +35,9 @@ import { useRouter } from 'next/navigation';
 import { useFirebase } from '@/firebase';
 import { useUser } from '@/hooks/use-user';
 import { doc, collection, serverTimestamp, setDoc } from 'firebase/firestore';
-import { getStorage, ref as storageRef, uploadString, getDownloadURL, deleteObject } from 'firebase/storage';
+import { getStorage, ref as storageRef, deleteObject } from 'firebase/storage';
+import { uploadObjectPhotoWithFallback } from '@/lib/photo-upload';
+import { fetchFormattedAddress } from '@/lib/reverse-geocode-client';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import Cropper, { Area } from 'react-easy-crop';
 import { getCroppedImg } from '@/lib/cropImage';
@@ -94,24 +96,14 @@ export default function NewLainnyaPage() {
 
     const getAddressFromCoordinates = useCallback(async (lat: number, lng: number) => {
         try {
-            const apiKey = GOOGLE_MAPS_API_KEY;
-            if (!apiKey) {
-                toast({
-                    variant: 'destructive',
-                    title: 'API Key Error',
-                    description: 'Google Maps API Key tidak ditemukan.',
-                });
-                return;
-            }
-            const response = await fetch(`https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${apiKey}`);
-            const data = await response.json();
-            if (data.status === 'OK' && data.results[0]) {
-                form.setValue('alamat', data.results[0].formatted_address);
+            const addr = await fetchFormattedAddress(lat, lng);
+            if (addr) {
+                form.setValue('alamat', addr);
             } else {
                 toast({
                     variant: 'destructive',
                     title: 'Gagal Mendapatkan Alamat',
-                    description: data.error_message || 'Tidak dapat menemukan alamat untuk koordinat ini.',
+                    description: 'Tidak dapat menemukan alamat untuk koordinat ini.',
                 });
             }
         } catch (error) {
@@ -277,10 +269,12 @@ export default function NewLainnyaPage() {
 
           if (capturedImage) {
             const imagePath = `others/${newLainnyaRef.id}/photo.jpg`;
-            imageStorageRef = storageRef(storage, imagePath);
-            await uploadString(imageStorageRef, capturedImage, 'data_url');
-            imageUploaded = true;
-            imageUrl = await getDownloadURL(imageStorageRef);
+            const uploadRes = await uploadObjectPhotoWithFallback(imagePath, capturedImage);
+            imageUrl = uploadRes.imageUrl;
+            if (uploadRes.storedInStorage && uploadRes.storageRefPath) {
+              imageStorageRef = storageRef(storage, uploadRes.storageRefPath);
+              imageUploaded = true;
+            }
           }
 
           const payload = {

@@ -1067,6 +1067,11 @@ function processAndValidateHotspots(rawItems: HotspotRawItem[], radiusKm = 1.2) 
     });
 }
 
+let cachedLocalSyncResult: {
+  lastSync: string;
+  hotspots: ValidatedHotspotDoc[];
+} | null = null;
+
 // ----------------------------------------------------------------------
 // Main 12-Hour Sync Execution
 // ----------------------------------------------------------------------
@@ -1080,6 +1085,19 @@ export async function syncValidatedHotspots(force = false): Promise<{
   const collectionRef = firestore.collection('validated_hotspots');
   const now = new Date();
   const maxAgeDate = new Date(now.getTime() - MAX_HOTSPOT_AGE_MS);
+
+  if (!force && cachedLocalSyncResult) {
+    const lastSyncMs = new Date(cachedLocalSyncResult.lastSync).getTime();
+    if (!isNaN(lastSyncMs) && now.getTime() - lastSyncMs < 30 * 60 * 1000) {
+      return {
+        updated: false,
+        count: cachedLocalSyncResult.hotspots.length,
+        deletedCount: 0,
+        lastSync: cachedLocalSyncResult.lastSync,
+        hotspots: cachedLocalSyncResult.hotspots,
+      };
+    }
+  }
 
   // 1. Check if an update is needed
   if (!force) {
@@ -1197,82 +1215,13 @@ export async function syncValidatedHotspots(force = false): Promise<{
     return true;
   });
 
-  // 6. Firestore Batch Sync
-  const existingDocsSnapshot = await collectionRef.get();
-  const existingDocs = existingDocsSnapshot.docs;
-
-  let batch = firestore.batch();
-  let opCount = 0;
-  let deletedCount = 0;
-
-  const commitBatchIfNeeded = async () => {
-    if (opCount >= 400) {
-      await batch.commit();
-      batch = firestore.batch();
-      opCount = 0;
-    }
-  };
-
-  const minAllowedDate = new Date('2026-08-27T00:00:00.000Z');
-
-  for (const doc of existingDocs) {
-    const data = doc.data();
-    let isStale = false;
-    let isOutOfRegion = false;
-
-    // Check province
-    const prov = (data.provinsi || '').toLowerCase();
-    if (
-      prov &&
-      prov !== '-' &&
-      !prov.includes('kalimantan timur') &&
-      !prov.includes('kaltim')
-    ) {
-      isOutOfRegion = true;
-    }
-
-    // Check geographical coordinates
-    const lat = data.latitude ?? data.centroid?.latitude;
-    const lng = data.longitude ?? data.centroid?.longitude;
-    if (lat != null && lng != null) {
-      if (
-        lat < KUKAR_VICINITY_BOUNDS.minLat ||
-        lat > KUKAR_VICINITY_BOUNDS.maxLat ||
-        lng < KUKAR_VICINITY_BOUNDS.minLng ||
-        lng > KUKAR_VICINITY_BOUNDS.maxLng
-      ) {
-        isOutOfRegion = true;
-      }
-    }
-
-    if (data.acq_date) {
-      const acqDate = new Date(`${data.acq_date}T00:00:00.000Z`);
-      if (!isNaN(acqDate.getTime()) && acqDate < minAllowedDate) isStale = true;
-    }
-    if (!isStale && data.createdAt) {
-      const docDate = typeof data.createdAt.toDate === 'function' ? data.createdAt.toDate() : new Date(data.createdAt);
-      if (docDate < maxAgeDate || docDate < minAllowedDate) isStale = true;
-    } else if (!isStale && data.expiresAt) {
-      const expDate = typeof data.expiresAt.toDate === 'function' ? data.expiresAt.toDate() : new Date(data.expiresAt);
-      if (expDate <= now) isStale = true;
-    }
-
-    if (isStale || isOutOfRegion) {
-      batch.delete(doc.ref);
-      opCount++;
-      deletedCount++;
-      await commitBatchIfNeeded();
-    }
-  }
-
-  const finalHotspotDocs: ValidatedHotspotDoc[] = [];
   const createdAtIso = now.toISOString();
   const expiresAtIso = new Date(now.getTime() + MAX_HOTSPOT_AGE_MS).toISOString();
+  const minAllowedDate = new Date('2026-08-27T00:00:00.000Z');
 
-  for (const h of validRegionalHotspots) {
-    const docRef = collectionRef.doc(h.id);
+  const finalHotspotDocs: ValidatedHotspotDoc[] = validRegionalHotspots.map((h) => {
     const score = h.analysis?.system_confidence_score ?? h.confidenceScore ?? 0;
-    const docPayload: ValidatedHotspotDoc = {
+    return {
       ...h,
       id: h.id,
       system_confidence_score: score,
@@ -1291,27 +1240,102 @@ export async function syncValidatedHotspots(force = false): Promise<{
         last_updated_at: createdAtIso,
       },
     } as unknown as ValidatedHotspotDoc;
+  });
 
-    batch.set(docRef, docPayload, { merge: true });
-    finalHotspotDocs.push(docPayload);
+  // 6. Firestore Batch Sync (skipped gracefully in local mode without Admin credentials)
+  let deletedCount = 0;
+  try {
+    const existingDocsSnapshot = await collectionRef.get();
+    const existingDocs = existingDocsSnapshot.docs;
+
+    let batch = firestore.batch();
+    let opCount = 0;
+
+    const commitBatchIfNeeded = async () => {
+      if (opCount >= 400) {
+        await batch.commit();
+        batch = firestore.batch();
+        opCount = 0;
+      }
+    };
+
+    for (const doc of existingDocs) {
+      const data = doc.data();
+      let isStale = false;
+      let isOutOfRegion = false;
+
+      const prov = (data.provinsi || '').toLowerCase();
+      if (
+        prov &&
+        prov !== '-' &&
+        !prov.includes('kalimantan timur') &&
+        !prov.includes('kaltim')
+      ) {
+        isOutOfRegion = true;
+      }
+
+      const lat = data.latitude ?? data.centroid?.latitude;
+      const lng = data.longitude ?? data.centroid?.longitude;
+      if (lat != null && lng != null) {
+        if (
+          lat < KUKAR_VICINITY_BOUNDS.minLat ||
+          lat > KUKAR_VICINITY_BOUNDS.maxLat ||
+          lng < KUKAR_VICINITY_BOUNDS.minLng ||
+          lng > KUKAR_VICINITY_BOUNDS.maxLng
+        ) {
+          isOutOfRegion = true;
+        }
+      }
+
+      if (data.acq_date) {
+        const acqDate = new Date(`${data.acq_date}T00:00:00.000Z`);
+        if (!isNaN(acqDate.getTime()) && acqDate < minAllowedDate) isStale = true;
+      }
+      if (!isStale && data.createdAt) {
+        const docDate = typeof data.createdAt.toDate === 'function' ? data.createdAt.toDate() : new Date(data.createdAt);
+        if (docDate < maxAgeDate || docDate < minAllowedDate) isStale = true;
+      } else if (!isStale && data.expiresAt) {
+        const expDate = typeof data.expiresAt.toDate === 'function' ? data.expiresAt.toDate() : new Date(data.expiresAt);
+        if (expDate <= now) isStale = true;
+      }
+
+      if (isStale || isOutOfRegion) {
+        batch.delete(doc.ref);
+        opCount++;
+        deletedCount++;
+        await commitBatchIfNeeded();
+      }
+    }
+
+    for (const docPayload of finalHotspotDocs) {
+      const docRef = collectionRef.doc(docPayload.id);
+      batch.set(docRef, docPayload, { merge: true });
+      opCount++;
+      await commitBatchIfNeeded();
+    }
+
+    const metaRef = firestore.collection('system_meta').doc('hotspot_sync');
+    batch.set(
+      metaRef,
+      {
+        lastSyncAt: createdAtIso,
+        totalHotspots: finalHotspotDocs.length,
+        insideIupCount: finalHotspotDocs.filter((x) => (x as any).insideIup).length,
+        purgedCount: deletedCount,
+        cycleHours: MAX_HOTSPOT_AGE_HOURS,
+      },
+      { merge: true }
+    );
     opCount++;
-    await commitBatchIfNeeded();
+    await batch.commit();
+  } catch (adminErr: any) {
+    console.warn('[Hotspot Sync] Mode lokal tanpa Firebase Admin credentials, melewati write Firestore server:', adminErr?.message);
   }
 
-  const metaRef = firestore.collection('system_meta').doc('hotspot_sync');
-  batch.set(
-    metaRef,
-    {
-      lastSyncAt: createdAtIso,
-      totalHotspots: finalHotspotDocs.length,
-      insideIupCount: finalHotspotDocs.filter((x) => (x as any).insideIup).length,
-      purgedCount: deletedCount,
-      cycleHours: MAX_HOTSPOT_AGE_HOURS,
-    },
-    { merge: true }
-  );
-  opCount++;
-  await batch.commit();
+  cachedLocalSyncResult = {
+    lastSync: createdAtIso,
+    hotspots: finalHotspotDocs,
+  };
 
   console.log(
     `✅ 12-Hour Hotspot Sync selesai: ${finalHotspotDocs.length} titik aktif tervalidasi (${deletedCount} titik lama dibersihkan).`

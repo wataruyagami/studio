@@ -3,8 +3,21 @@
 import { GOOGLE_MAPS_API_KEY } from '@/firebase/config';
 
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import { cachedFetch } from '@/lib/data-cache';
 import { useCookieState } from '@/lib/cookie-utils';
+
+const LeafletGisMap = dynamic(
+  () => import('./leaflet-gis-map').then((m) => m.LeafletGisMap),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="w-full h-full min-h-[250px] flex items-center justify-center bg-slate-900 text-slate-300 text-xs">
+        Memuat Peta GIS...
+      </div>
+    ),
+  }
+);
 
 type GeoLocationData = {
   jalan: string;
@@ -907,6 +920,34 @@ export function MapComponent({
   }, []);
 
   const [isPanLocked, setIsPanLocked] = useState(false);
+  const [mapEngine, setMapEngine] = useCookieState<'osm' | 'google'>('app_map_engine', 'osm');
+  const googleContainerRef = useRef<HTMLDivElement | null>(null);
+
+  // Auto-fallback to OSM/Leaflet if Google Maps triggers auth/billing failure
+  useEffect(() => {
+    if (mapEngine !== 'google' || typeof window === 'undefined') return;
+    const prevHandler = (window as any).gm_authFailure;
+    (window as any).gm_authFailure = () => {
+      setMapEngine('osm');
+      toast({
+        variant: 'destructive',
+        title: 'Google Maps Gagal Dimuat',
+        description: 'Beralih otomatis ke Peta GIS OSM/Satelit lokal.',
+      });
+    };
+
+    const timer = setInterval(() => {
+      if (googleContainerRef.current?.querySelector('.gm-err-container')) {
+        setMapEngine('osm');
+        clearInterval(timer);
+      }
+    }, 1000);
+
+    return () => {
+      clearInterval(timer);
+      (window as any).gm_authFailure = prevHandler;
+    };
+  }, [mapEngine, setMapEngine, toast]);
 
   const validMarkers = useMemo(
     () => markers.filter((m: MarkerData) => m.lat != null && m.lng != null),
@@ -1140,24 +1181,6 @@ export function MapComponent({
   };
 
 
-  if (!apiKey) {
-    return (
-      <Card className="h-full flex flex-col">
-        <CardContent className="flex-1 flex flex-col items-center justify-center bg-muted/50 rounded-lg">
-          <div className="text-center p-4">
-            <MapIcon className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
-            <p className="text-sm text-muted-foreground">
-              Google Maps API Key tidak ditemukan.
-            </p>
-            <p className="text-xs text-muted-foreground mt-1">
-              Mohon konfigurasikan NEXT_PUBLIC_GOOGLE_MAPS_API_KEY di file .env
-            </p>
-          </div>
-        </CardContent>
-      </Card>
-    );
-  }
-
   const isMarkerVisible = useCallback((m: MarkerData) => {
     if (!isHotspotMarker(m)) return true;
     return showRealtime;
@@ -1209,8 +1232,50 @@ export function MapComponent({
     return enhancedMarkers.filter(m => !isHotspotMarker(m));
   }, [enhancedMarkers, isHotspotMarker]);
 
+  if (mapEngine === 'osm' || !apiKey) {
+    return (
+      <Card className="h-full relative overflow-hidden">
+        <LeafletGisMap
+          markers={regularMarkers}
+          selectedMarkerId={selectedMarkerId}
+          onMarkerClick={onMarkerClick}
+          center={internalCenter}
+          zoom={internalZoom}
+          showProtectedArea={showProtectedArea}
+          showWiup={showWiup}
+          wiupGeoJson={wiupGeoJson}
+          wiupFitBoundsKey={wiupFitBoundsKey}
+          filteredWiupIds={filteredWiupIds}
+          selectedFeatureId={selectedFeatureId}
+          onFeatureSelect={onFeatureSelect}
+          filterProvinsi={filterProvinsi}
+          filterKabupaten={filterKabupaten}
+          filterJenisIzin={filterJenisIzin}
+          filterKomoditas={filterKomoditas}
+          onSwitchToGoogle={apiKey ? () => setMapEngine('google') : undefined}
+        />
+        {!showProtectedArea && !showRealtime && !hideLegend && (
+          <SectorLegend markers={regularMarkers} />
+        )}
+      </Card>
+    );
+  }
+
   return (
-    <Card className="h-full relative">
+    <Card className="h-full relative" ref={googleContainerRef}>
+      <div className="absolute top-3 right-3 z-20 pointer-events-auto">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setMapEngine('osm')}
+          className="h-7 px-2.5 text-[11px] gap-1.5 bg-background/85 backdrop-blur-md border-border/60 shadow-md"
+          title="Gunakan Peta OSM/Satelit (bebas kuota & watermark)"
+        >
+          <MapIcon className="h-3.5 w-3.5 text-emerald-500" />
+          <span>Pakai Peta OSM/Satelit</span>
+        </Button>
+      </div>
       <APIProvider apiKey={apiKey}>
         <style dangerouslySetInnerHTML={{__html: `
           .gm-style .gm-style-iw-c {
