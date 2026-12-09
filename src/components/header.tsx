@@ -18,7 +18,6 @@ import {
   Maximize,
   Minimize,
   FileSpreadsheet,
-  Flame,
 } from 'lucide-react';
 import {
   Sheet,
@@ -188,19 +187,6 @@ export function Header() {
 
   const { data: othersAttentionCases } = useCollection<SectorObject>(othersAttentionQuery);
 
-  // --- Listener for CRITICAL 100% CONFIDENCE HOTSPOTS IN KUKAR ---
-  const critical100HotspotsQuery = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return query(
-      collection(firestore, 'validated_hotspots'),
-      where('system_confidence_score', '>=', 100),
-      orderBy('system_confidence_score', 'desc'),
-      limit(5)
-    );
-  }, [firestore, user]);
-
-  const { data: critical100Hotspots } = useCollection<any>(critical100HotspotsQuery);
-
 
   // Effect for Attention Notifications (Laporan Polisi)
   useEffect(() => {
@@ -312,55 +298,6 @@ export function Header() {
       }
     }
   }, [othersAttentionCases]);
-
-
-  // Effect for Critical 100% Confidence Hotspot Notifications in Kukar
-  useEffect(() => {
-    if (isInitialLoad.current) return;
-    if (critical100Hotspots && critical100Hotspots.length > 0) {
-      const kukar100 = critical100Hotspots.filter(c => {
-        const lat = c.latitude;
-        const lng = c.longitude;
-        const isCoordinateInKukar = lat >= -1.25 && lat <= 1.05 && lng >= 115.50 && lng <= 117.70;
-        const isCoordinateInVicinity = lat >= -1.40 && lat <= 1.25 && lng >= 115.30 && lng <= 117.85;
-
-        const kab = (c.kabupaten || '').toLowerCase();
-        const prov = (c.provinsi || '').toLowerCase();
-        const isOtherProvince =
-          prov &&
-          prov !== '-' &&
-          !prov.includes('kalimantan timur') &&
-          !prov.includes('kaltim');
-
-        return (
-          !isOtherProvince &&
-          (kab.includes('kutai kartanegara') ||
-            kab.includes('kukar') ||
-            isCoordinateInKukar ||
-            (isCoordinateInVicinity && !kab.includes('luar')))
-        );
-      });
-
-      if (kukar100.length > 0) {
-        const newNotifs: Notification[] = kukar100.map(c => ({
-          id: `${c.id}-hotspot-100`,
-          title: `🚨 DARURAT (100%): Titik Api di Kukar!`,
-          subtitle: `Lokasi: ${c.desa && c.desa !== '-' ? `Desa ${c.desa}, ` : ''}${c.kecamatan && c.kecamatan !== '-' ? `Kec. ${c.kecamatan}` : c.location || 'Kukar'} - Sensor: ${c.source_detections?.length || 2} Satelit (NASA FIRMS)`,
-          timestamp: c.createdAt || new Date().toISOString(),
-          type: 'attention',
-          targetUrl: `/dashboard?lat=${c.latitude}&lng=${c.longitude}`,
-        }));
-
-        setNotifications(prev => {
-          const existingIds = new Set(prev.map(n => n.id));
-          const filteredNew = newNotifs.filter(n => !existingIds.has(n.id));
-          if (filteredNew.length === 0) return prev;
-          setNotificationCount(cnt => cnt + filteredNew.length);
-          return [...filteredNew, ...prev].slice(0, 15);
-        });
-      }
-    }
-  }, [critical100Hotspots]);
 
   // Handle initial load
   useEffect(() => {
@@ -577,19 +514,6 @@ export function Header() {
                       key={notif.id}
                       onSelect={() => {
                         if (notif.targetUrl) {
-                          if (notif.targetUrl.startsWith('/dashboard')) {
-                            const urlParams = new URLSearchParams(notif.targetUrl.split('?')[1] || '');
-                            const lat = parseFloat(urlParams.get('lat') || '');
-                            const lng = parseFloat(urlParams.get('lng') || '');
-                            const hotspotId = urlParams.get('hotspotId') || '';
-                            if (!isNaN(lat) && !isNaN(lng)) {
-                              window.dispatchEvent(
-                                new CustomEvent('sentinel:focus-hotspot', {
-                                  detail: { lat, lng, id: hotspotId },
-                                })
-                              );
-                            }
-                          }
                           router.push(notif.targetUrl);
                         } else {
                           router.push('/laporan-polisi');

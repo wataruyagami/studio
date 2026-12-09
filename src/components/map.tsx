@@ -19,21 +19,12 @@ const LeafletGisMap = dynamic(
   }
 );
 
-type GeoLocationData = {
-  jalan: string;
-  desa: string;
-  kecamatan: string;
-  kabupaten: string;
-  provinsi: string;
-  isLoading: boolean;
-};
 import {
   APIProvider,
   Map,
   AdvancedMarker,
   useMap,
   InfoWindow,
-  useMapsLibrary,
   ControlPosition,
 } from '@vis.gl/react-google-maps';
 type BBox = [number, number, number, number];
@@ -51,7 +42,6 @@ import {
   Factory,
   TreePine,
   Navigation,
-  Flame,
   Layers,
   Plus,
   Minus,
@@ -59,22 +49,16 @@ import {
   ChevronUp,
   Minimize2,
   Maximize2,
-  ShieldCheck,
   Trees,
   Hand,
   Lock,
   Share2,
-  Clock,
-  Cpu,
-  Satellite,
-  AlertTriangle,
 } from 'lucide-react';
 import {Button} from './ui/button';
 import {useToast} from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { ProtectedAreaLayer } from './protected-area-layer';
 import { WiupLayer } from './wiup-layer';
-import { GoogleWildfireLayer, GoogleWildfireFeature } from './google-wildfire-layer';
 import type { NormalizedFeatureCollection } from '@/lib/iup-geojson';
 import type { HguFilterState } from './leaflet-gis-map';
 
@@ -85,120 +69,7 @@ type MarkerData = {
   name?: string;
   subType?: string;
   location?: string;
-  isHotspot?: boolean;
-  isWfs?: boolean;
-  centroid?: { latitude: number; longitude: number; radius_meters: number };
-  source_detections?: any[];
-  isDualValidated?: boolean;
-  dualValidationInfo?: {
-    source?: string;
-    distanceMeters?: number;
-    matchedSatellite?: string;
-    matchedFrp?: number | null;
-  };
   [key: string]: any;
-};
-
-const getSpatialDistanceKm = (lat1: number, lon1: number, lat2: number, lon2: number) => {
-  const R = 6371;
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLon = ((lon2 - lon1) * Math.PI) / 180;
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLon / 2) *
-      Math.sin(dLon / 2);
-  return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
-};
-
-const formatIsoToWITA = (isoStr?: string) => {
-  if (!isoStr) return '-';
-  const d = new Date(isoStr);
-  if (isNaN(d.getTime())) return isoStr;
-  return (
-    new Intl.DateTimeFormat('id-ID', {
-      timeZone: 'Asia/Makassar',
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: false,
-    }).format(d) + ' WITA'
-  );
-};
-
-const formatToWITA = (dateStr?: string, timeStr?: string) => {
-  if (!dateStr) return '-';
-  if (!timeStr) return dateStr;
-  
-  let hh = parseInt(timeStr.slice(0, 2), 10);
-  let mm = parseInt(timeStr.slice(2, 4), 10);
-  if (timeStr.includes(':')) {
-    const parts = timeStr.split(':');
-    hh = parseInt(parts[0], 10);
-    mm = parseInt(parts[1], 10);
-  }
-  
-  const d = new Date(`${dateStr}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00Z`);
-  if (isNaN(d.getTime())) return `${dateStr} ${timeStr} UTC`;
-  
-  return new Intl.DateTimeFormat('id-ID', {
-    timeZone: 'Asia/Makassar',
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false
-  }).format(d) + ' WITA';
-};
-
-const formatTimeRange = (firstIso?: string, lastIso?: string, acqDate?: string, acqTime?: string) => {
-  // Fallback to legacy acqDate/acqTime if ISO strings are not available
-  if (!firstIso || !lastIso) {
-    return formatToWITA(acqDate, acqTime);
-  }
-
-  const formatter = new Intl.DateTimeFormat('id-ID', {
-    timeZone: 'Asia/Makassar',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false
-  });
-  
-  const dateFormatter = new Intl.DateTimeFormat('id-ID', {
-    timeZone: 'Asia/Makassar',
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
-
-  const d1 = new Date(firstIso);
-  const d2 = new Date(lastIso);
-
-  if (isNaN(d1.getTime()) || isNaN(d2.getTime())) {
-    return formatToWITA(acqDate, acqTime);
-  }
-
-  const dateStr1 = dateFormatter.format(d1);
-  const dateStr2 = dateFormatter.format(d2);
-  const timeStr1 = formatter.format(d1);
-  const timeStr2 = formatter.format(d2);
-
-  if (d1.getTime() === d2.getTime()) {
-    return `${dateStr1} ${timeStr1} WITA`;
-  }
-  
-  // If same date, show "Date Time1 - Time2 WITA"
-  if (dateStr1 === dateStr2) {
-    return `${dateStr1} ${timeStr1} - ${timeStr2} WITA`;
-  }
-
-  // If different dates, show full range
-  return `${dateStr1} ${timeStr1} - ${dateStr2} ${timeStr2} WITA`;
 };
 
 type MapComponentProps = {
@@ -208,8 +79,6 @@ type MapComponentProps = {
   center?: {lat: number; lng: number};
   zoom?: number;
   showProtectedArea?: boolean;
-  showGoogleWildfires?: boolean;
-  showRealtime?: boolean;
   hideLegend?: boolean;
   showWiup?: boolean;
   wiupGeoJson?: NormalizedFeatureCollection | null;
@@ -225,7 +94,6 @@ type MapComponentProps = {
   hguFilters?: HguFilterState;
   selectedHguId?: string | null;
   onHguSelect?: (id: string | null) => void;
-  activeConfidenceFilter?: 'all' | 'high' | 'medium' | 'low';
 };
 
 
@@ -456,138 +324,6 @@ function MapControl({
   return null;
 }
 
-const HotspotCircles = ({ markers }: { markers: MarkerData[] }) => {
-  const map = useMap();
-  const [circles, setCircles] = useState<google.maps.Circle[]>([]);
-
-  useEffect(() => {
-    if (!map) return;
-
-    circles.forEach(c => c.setMap(null));
-    const newCircles: google.maps.Circle[] = [];
-
-    markers.forEach(marker => {
-      const radius = (marker as any).centroid?.radius_meters;
-      if (radius && marker.lat && marker.lng) {
-        const score = (marker as any).system_confidence_score || (marker as any).confidenceScore || 0;
-        const circle = new google.maps.Circle({
-          strokeColor: score >= 90 ? "#DC2626" : "#EA580C",
-          strokeOpacity: 0.8,
-          strokeWeight: 1.5,
-          fillColor: score >= 90 ? "#EF4444" : "#F97316",
-          fillOpacity: 0.25,
-          map,
-          center: { lat: marker.lat, lng: marker.lng },
-          radius: radius
-        });
-        newCircles.push(circle);
-      }
-    });
-
-    setCircles(newCircles);
-
-    return () => {
-      newCircles.forEach(c => c.setMap(null));
-    };
-  }, [map, markers]);
-
-  return null;
-};
-
-/**
- * Lightweight Google Maps Hotspot Pin
- * Optimized for high performance, zero continuous CSS animations,
- * clear severity distinction, and fast GPU/CPU rendering.
- */
-const GoogleMapsWildfireMarker = ({
-  score = 0,
-  isSelected = false,
-  statusLabel = '',
-  insideIup = false,
-  confidence = '',
-}: {
-  score?: number;
-  isSelected?: boolean;
-  statusLabel?: string;
-  insideIup?: boolean;
-  confidence?: string;
-}) => {
-  const isHigh = score >= 90 || (score === 0 && (confidence.toLowerCase() === 'high' || confidence.toLowerCase() === 'h'));
-  const isMedium = (score >= 50 && score < 90) || (score === 0 && (confidence.toLowerCase() === 'medium' || confidence.toLowerCase() === 'nominal'));
-
-  return (
-    <div
-      className={cn(
-        "cursor-pointer transition-transform duration-150 transform-gpu flex items-center justify-center",
-        isSelected ? "scale-125 z-50" : "hover:scale-110"
-      )}
-      title={`🔥 Hotspot • ${statusLabel || (isHigh ? 'Tinggi' : isMedium ? 'Sedang' : 'Rendah')} (${score > 0 ? `Skor: ${score}%` : 'Terdeteksi'}${insideIup ? ' • Kawasan IUP' : ''})`}
-    >
-      <div
-        className={cn(
-          "flex items-center justify-center rounded-full border border-white/90 shadow-md",
-          isHigh
-            ? "w-7 h-7 bg-red-600 text-white shadow-red-950/50"
-            : isMedium
-            ? "w-6 h-6 bg-amber-500 text-white shadow-amber-950/40"
-            : "w-5 h-5 bg-yellow-500 text-slate-950 shadow-yellow-950/30",
-          insideIup && "ring-2 ring-amber-300",
-          isSelected && "ring-3 ring-white ring-offset-1 ring-offset-slate-900 shadow-xl"
-        )}
-      >
-        <Flame
-          className={cn(
-            "fill-current",
-            isHigh ? "w-4 h-4 text-white" : isMedium ? "w-3.5 h-3.5 text-white" : "w-3 h-3 text-slate-900"
-          )}
-        />
-      </div>
-    </div>
-  );
-};
-
-const ClusteredHotspotMarkers = ({ 
-  markers, 
-  selectedMarkerId, 
-  onMarkerClick 
-}: { 
-  markers: MarkerData[]; 
-  selectedMarkerId?: string | null; 
-  onMarkerClick?: (id: string) => void;
-}) => {
-  return (
-    <>
-      <HotspotCircles markers={markers} />
-      {markers.map((marker) => {
-        const markerId = marker.id;
-        const score = (marker as any).system_confidence_score || (marker as any).confidenceScore || 0;
-        const isSelected = selectedMarkerId === markerId;
-        const statusLabel = (marker as any).validation_status || (marker as any).statusLabel || '';
-        const insideIup = Boolean((marker as any).insideIup);
-        const confidence = (marker as any).confidence || '';
-
-        return (
-          <AdvancedMarker
-            key={markerId}
-            position={{ lat: marker.lat!, lng: marker.lng! }}
-            clickable={true}
-            onClick={() => onMarkerClick && onMarkerClick(markerId)}
-            zIndex={isSelected ? 999 : 900}
-          >
-            <GoogleMapsWildfireMarker
-              score={score}
-              isSelected={isSelected}
-              statusLabel={statusLabel}
-              insideIup={insideIup}
-              confidence={confidence}
-            />
-          </AdvancedMarker>
-        );
-      })}
-    </>
-  );
-};
-
 const ClusteredRegularMarkers = ({ 
   markers, 
   selectedMarkerId, 
@@ -611,7 +347,7 @@ const ClusteredRegularMarkers = ({
             clickable={true}
             onClick={() => onMarkerClick && onMarkerClick(markerId)}
           >
-            <CustomMarkerIcon subType={subType} isSelected={selectedMarkerId === markerId} isHotspot={marker.isHotspot} />
+            <CustomMarkerIcon subType={subType} isSelected={selectedMarkerId === markerId} />
           </AdvancedMarker>
         );
       })}
@@ -619,39 +355,8 @@ const ClusteredRegularMarkers = ({
   );
 };
 
-const getCategoryStyle = (subType: string, isSelected: boolean, isHotspot?: boolean) => {
+const getCategoryStyle = (subType: string, isSelected: boolean) => {
   const st = (subType || "").toLowerCase();
-  
-  // Hotspots
-  if (isHotspot || st.includes('confidence') || st.includes('hotspot') || st.includes('titik panas') || st.includes('wfs')) {
-    const isHigh = st.includes('high') || st.includes(': h') || (st.includes('verified') && !st.includes('unverified')) || st === 'true';
-    const isLow = st.includes('low') || st.includes(': l') || st.includes('unverified') || st === 'false';
-
-    if (isHigh) {
-      return {
-        icon: <Flame className="h-3.5 w-3.5 text-red-500" />,
-        className: isSelected 
-          ? 'w-8 h-8 bg-red-100/90 text-red-600 border-red-500 shadow-lg z-50 ring-2 ring-red-400 opacity-90' 
-          : 'w-6 h-6 bg-red-50/70 border-red-300/80 shadow-md hover:scale-110 opacity-70'
-      };
-    }
-    if (isLow) {
-      // Low confidence -> Yellow
-      return {
-        icon: <Flame className="h-3.5 w-3.5 text-yellow-500" />,
-        className: isSelected 
-          ? 'w-8 h-8 bg-yellow-100/90 text-yellow-600 border-yellow-500 shadow-lg z-50 ring-2 ring-yellow-400 opacity-90' 
-          : 'w-6 h-6 bg-yellow-50/70 border-yellow-300/80 shadow-sm hover:scale-110 opacity-70'
-      };
-    }
-    // Medium / Nominal -> Orange
-    return {
-      icon: <Flame className="h-3.5 w-3.5 text-orange-500" />,
-      className: isSelected 
-        ? 'w-8 h-8 bg-orange-100/90 text-orange-600 border-orange-500 shadow-lg z-50 ring-2 ring-orange-400 opacity-90' 
-        : 'w-6 h-6 bg-orange-50/70 border-orange-300/80 shadow-sm hover:scale-110 opacity-70'
-    };
-  }
 
   // Pertambangan
   if (st.includes('jetty')) {
@@ -765,8 +470,8 @@ const getCategoryStyle = (subType: string, isSelected: boolean, isHotspot?: bool
   };
 };
 
-const CustomMarkerIcon = ({ subType, isSelected, isHotspot }: { subType: string, isSelected: boolean, isHotspot?: boolean }) => {
-  const style = getCategoryStyle(subType, isSelected, isHotspot);
+const CustomMarkerIcon = ({ subType, isSelected }: { subType: string, isSelected: boolean }) => {
+  const style = getCategoryStyle(subType, isSelected);
   return (
     <div className={cn("flex items-center justify-center rounded-full border-2 transition-all duration-300", style.className)}>
       {style.icon}
@@ -780,7 +485,7 @@ function SectorLegend({ markers }: { markers: MarkerData[] }) {
   const uniqueSubTypes = useMemo(() => {
     const set = new Set<string>();
     markers.forEach(m => {
-      if (m.subType && !m.subType.toLowerCase().includes('confidence')) {
+      if (m.subType) {
         set.add(m.subType);
       }
     });
@@ -834,15 +539,6 @@ function SectorLegend({ markers }: { markers: MarkerData[] }) {
   );
 }
 
-/**
- * HeatmapLayer legacy wrapper.
- * Note: google.maps.visualization.HeatmapLayer is no longer available in Google Maps API v3.65+.
- * Hotspot density & location clustering is handled natively via ClusteredHotspotMarkers.
- */
-function HeatmapLayer({ data }: { data: MarkerData[] }) {
-  return null;
-}
-
 export function MapComponent({
   markers = [],
   selectedMarkerId,
@@ -850,8 +546,6 @@ export function MapComponent({
   center,
   zoom,
   showProtectedArea = true,
-  showGoogleWildfires = true,
-  showRealtime = true,
   hideLegend = false,
   showWiup = false,
   wiupGeoJson = null,
@@ -867,19 +561,7 @@ export function MapComponent({
   hguFilters,
   selectedHguId = null,
   onHguSelect,
-  activeConfidenceFilter = 'all',
 }: MapComponentProps) {
-  // Internal state for hotspot InfoWindow popup (independent from dashboard sidebar)
-  const [selectedHotspot, setSelectedHotspot] = useState<MarkerData | null>(null);
-
-  // Standalone state for Google Wildfires layer
-  const [googleWildfires, setGoogleWildfires] = useState<GoogleWildfireFeature[]>([]);
-  const [selectedGoogleWildfire, setSelectedGoogleWildfire] = useState<GoogleWildfireFeature | null>(null);
-
-  const handleGoogleWildfiresLoaded = useCallback((features: GoogleWildfireFeature[]) => {
-    setGoogleWildfires(features);
-  }, []);
-  
   // Dynamic camera center and zoom controller
   const [internalCenter, setInternalCenter] = useState<{ lat: number; lng: number }>(
     center || { lat: -0.4439, lng: 116.9856 }
@@ -895,38 +577,8 @@ export function MapComponent({
     if (zoom !== undefined) setInternalZoom(zoom);
   }, [zoom]);
 
-  // Reverse geocoding data for selected hotspot
-  const [geoLocationData, setGeoLocationData] = useState<GeoLocationData>({
-    jalan: '-', desa: '-', kecamatan: '-', kabupaten: '-', provinsi: '-', isLoading: false,
-  });
-  // Cache for reverse geocode results to avoid refetching
-  const geoCache = useRef<Record<string, Omit<GeoLocationData, 'isLoading' & { fullAddress?: string }>>>({});
-
-  // Reset loading state when a new hotspot is selected
-  useEffect(() => {
-    if (!selectedHotspot || selectedHotspot.lat == null || selectedHotspot.lng == null) {
-      return;
-    }
-    const cacheKey = `${selectedHotspot.lat.toFixed(4)}_${selectedHotspot.lng.toFixed(4)}`;
-    const cached = geoCache.current[cacheKey];
-    if (cached) {
-      setGeoLocationData({ ...cached, isLoading: false });
-    } else {
-      setGeoLocationData({ jalan: '-', desa: '-', kecamatan: '-', kabupaten: '-', provinsi: '-', isLoading: true });
-    }
-  }, [selectedHotspot]);
-
   const apiKey = GOOGLE_MAPS_API_KEY;
   const { toast } = useToast();
-
-  const isHotspotMarker = useCallback((m: MarkerData) => {
-    if ((m as any).isWfs || (m as any).isHotspot) return true;
-    if ((m as any).category === 'Hotspot') return true;
-    if ((m as any).satellite || (m as any).instrument || (m as any).confidence) return true;
-    const subType = (m.subType || "").toLowerCase();
-    const name = (m.name || "").toLowerCase();
-    return subType.includes('confidence') || name.includes('titik panas') || name.includes('hotspot') || name.includes('wfs');
-  }, []);
 
   const [isPanLocked, setIsPanLocked] = useState(false);
   const [mapEngine, setMapEngine] = useCookieState<'osm' | 'google'>('app_map_engine', 'osm');
@@ -963,190 +615,25 @@ export function MapComponent({
     [markers]
   );
 
-  // Cross-validation: Corroborate high-confidence spots with Google Wildfires overlay
-  const enhancedMarkers = useMemo(() => {
-    return validMarkers.map((m) => {
-      if (!isHotspotMarker(m) || m.lat == null || m.lng == null) {
-        return m;
-      }
-
-      const score = (m as any).system_confidence_score || (m as any).confidenceScore || 0;
-      const isHighConfidence = score >= 80 || (m as any).confidence === 'High';
-
-      // Check matching Google Wildfires within 1.8 km
-      let matchedGw: GoogleWildfireFeature | null = null;
-      let minDistanceKm = 999;
-
-      if (googleWildfires.length > 0) {
-        for (const gw of googleWildfires) {
-          const dist = getSpatialDistanceKm(m.lat, m.lng, gw.latitude, gw.longitude);
-          if (dist <= 1.8 && dist < minDistanceKm) {
-            minDistanceKm = dist;
-            matchedGw = gw;
-          }
-        }
-      }
-
-      // If high confidence in our app AND matched with Google Wildfires -> 100% CONFIRMED ACTIVE WILDFIRE
-      if (isHighConfidence && matchedGw) {
-        return {
-          ...m,
-          system_confidence_score: 100,
-          confidenceScore: 100,
-          isDualValidated: true,
-          validation_status: 'TERKONFIRMASI 100% AKTIF (VALIDASI GANDA NASA & GOOGLE WILDFIRES)',
-          statusLabel: 'CONFIRMED ACTIVE WILDFIRE (DUAL-VALIDATED)',
-          dualValidationInfo: {
-            source: 'Sensor Satelit NASA + Google Wildfires Layer',
-            distanceMeters: Math.round(minDistanceKm * 1000),
-            matchedSatellite: matchedGw.satellite,
-            matchedFrp: matchedGw.frp,
-          },
-        };
-      }
-
-      return m;
-    });
-  }, [validMarkers, googleWildfires, isHotspotMarker]);
-
-  const hotspotsData = useMemo(() => {
-    if (!showRealtime) return [];
-    return enhancedMarkers.filter(isHotspotMarker);
-  }, [enhancedMarkers, showRealtime, isHotspotMarker]);
-
-  // Handle marker clicks: hotspots open popup internally, non-hotspots propagate to dashboard
+  // Handle marker clicks
   const handleMarkerClick = useCallback((markerId: string) => {
-    const marker = enhancedMarkers.find(m => m.id === markerId);
-    if (!marker) return;
+    onMarkerClick && onMarkerClick(markerId);
+  }, [onMarkerClick]);
 
-    setSelectedGoogleWildfire(null);
-
-    if (isHotspotMarker(marker)) {
-      // Toggle hotspot popup internally
-      setSelectedHotspot(prev => prev?.id === markerId ? null : marker);
-    } else {
-      // Close any open hotspot popup, then propagate to dashboard sidebar
-      setSelectedHotspot(null);
-      onMarkerClick && onMarkerClick(markerId);
+  const handleShare = async (data: any) => {
+    let shareText = `📍 INFORMASI ${data.subType?.toUpperCase() || 'LOKASI'} 📍\n\n`;
+    shareText += `Nama: ${data.name}\n`;
+    shareText += `Kategori: ${data.subType}\n`;
+    shareText += `Koordinat: ${data.lat?.toFixed(5)}, ${data.lng?.toFixed(5)}\n`;
+    if (data.location) {
+      shareText += `Lokasi: ${data.location}\n`;
     }
-  }, [enhancedMarkers, isHotspotMarker, onMarkerClick]);
-
-  // Focus and open hotspot InfoWindow when clicking a notification or entering via URL params
-  useEffect(() => {
-    const handleFocusHotspotEvent = (e: any) => {
-      const detail = e.detail || e;
-      if (!detail) return;
-      const lat = typeof detail.lat === 'number' ? detail.lat : parseFloat(detail.lat);
-      const lng = typeof detail.lng === 'number' ? detail.lng : parseFloat(detail.lng);
-      if (isNaN(lat) || isNaN(lng)) return;
-
-      // Pan & Zoom directly to the hotspot location with smooth camera move
-      setInternalCenter({ lat, lng });
-      setInternalZoom(15);
-
-      // Find the matching marker in validMarkers or synthesize one
-      const matchingMarker = validMarkers.find(
-        (m) =>
-          (detail.id && m.id === detail.id) ||
-          (Math.abs((m.lat ?? 0) - lat) < 0.001 && Math.abs((m.lng ?? 0) - lng) < 0.001)
-      );
-
-      if (matchingMarker) {
-        setSelectedHotspot(matchingMarker);
-      } else {
-        setSelectedHotspot({
-          id: detail.id || `spot_${lat.toFixed(4)}_${lng.toFixed(4)}`,
-          name: detail.name || 'Titik Api Terverifikasi',
-          lat,
-          lng,
-          isHotspot: true,
-          system_confidence_score: detail.system_confidence_score || detail.confidenceScore || 100,
-          confidenceScore: detail.confidenceScore || 100,
-          statusLabel: detail.statusLabel || 'HIGH / VERIFIED HOTSPOT',
-          insideIup: detail.insideIup ?? false,
-          concessionType: detail.concessionType,
-          iupName: detail.iupName,
-          iupKomoditas: detail.iupKomoditas,
-          iupTahapan: detail.iupTahapan,
-          total_frp_mw: detail.total_frp_mw || detail.frp,
-          max_brightness_kelvin: detail.max_brightness_kelvin || detail.brightness,
-          time_span_hours: detail.time_span_hours,
-          desa: detail.desa || '-',
-          kecamatan: detail.kecamatan || '-',
-          kabupaten: detail.kabupaten || 'Kutai Kartanegara',
-          provinsi: detail.provinsi || 'Kalimantan Timur',
-          source_detections: detail.source_detections || [],
-          first_detected: detail.first_detected,
-          last_detected: detail.last_detected,
-          acq_date: detail.acq_date,
-          acq_time: detail.acq_time,
-          createdAt: detail.createdAt,
-          location: detail.location || `Lat: ${lat.toFixed(4)}, Lng: ${lng.toFixed(4)}`,
-        });
-      }
-    };
-
-    window.addEventListener('sentinel:focus-hotspot', handleFocusHotspotEvent);
-
-    // Also check URL parameters on mount / refresh
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      const urlLat = parseFloat(params.get('lat') || params.get('focusLat') || '');
-      const urlLng = parseFloat(params.get('lng') || params.get('focusLng') || '');
-      const urlId = params.get('hotspotId') || params.get('focusId') || '';
-      if (!isNaN(urlLat) && !isNaN(urlLng)) {
-        setTimeout(() => {
-          handleFocusHotspotEvent({ lat: urlLat, lng: urlLng, id: urlId });
-        }, 400);
-      }
-    }
-
-    return () => {
-      window.removeEventListener('sentinel:focus-hotspot', handleFocusHotspotEvent);
-    };
-  }, [validMarkers]);
-
-  const handleShare = async (data: any, type: 'hotspot' | 'regular') => {
-    let shareText = '';
-    
-    if (type === 'hotspot') {
-      shareText = `🚨 INFORMASI HOTSPOT (TITIK API) 🚨\n\n`;
-      shareText += `Status: ${data.validation_status || data.analysis?.status || 'Terdeteksi'}\n`;
-      shareText += `Confidence: ${data.system_confidence_score || data.analysis?.system_confidence_score || '-'}%\n`;
-      shareText += `Koordinat: ${data.lat?.toFixed(5)}, ${data.lng?.toFixed(5)}\n`;
-      shareText += `Radius Area: ± ${Math.round(data.centroid?.radius_meters || 1100)} meter\n`;
-      shareText += `Waktu: ${formatTimeRange(
-                          data.first_detected,
-                          data.last_detected,
-                          data.acq_date,
-                          data.acq_time
-                        )}\n`;
-      const jalan = geoLocationData.jalan !== '-' && !geoLocationData.isLoading ? geoLocationData.jalan : (data.jalan || '-');
-      const desa = geoLocationData.desa !== '-' && !geoLocationData.isLoading ? geoLocationData.desa : (data.desa || '-');
-      const kecamatan = geoLocationData.kecamatan !== '-' && !geoLocationData.isLoading ? geoLocationData.kecamatan : (data.kecamatan || '-');
-      const kab = geoLocationData.kabupaten !== '-' && !geoLocationData.isLoading ? geoLocationData.kabupaten : (data.kabupaten || 'Kutai Kartanegara');
-      shareText += `Lokasi: ${jalan !== '-' ? `Jl. ${jalan}, ` : ''}Desa ${desa}, Kec. ${kecamatan}, ${kab}\n\n`;
-      if (data.source_detections && data.source_detections.length > 0) {
-        shareText += `Terdeteksi oleh ${data.source_detections.length} satelit.`;
-      } else {
-        shareText += `Sumber: ${data.satellite || 'Satelit NASA'} ${data.instrument ? `(${data.instrument})` : ''}`;
-      }
-    } else {
-      shareText = `📍 INFORMASI ${data.subType?.toUpperCase() || 'LOKASI'} 📍\n\n`;
-      shareText += `Nama: ${data.name}\n`;
-      shareText += `Kategori: ${data.subType}\n`;
-      shareText += `Koordinat: ${data.lat?.toFixed(5)}, ${data.lng?.toFixed(5)}\n`;
-      if (data.location) {
-        shareText += `Lokasi: ${data.location}\n`;
-      }
-    }
-    
-    shareText += `\n\nDibagikan dari Sistem Peta Karhutla Reskukar`;
+    shareText += `\n\nDibagikan dari Sistem Peta GIS Reskukar`;
 
     try {
       if (navigator.share) {
         await navigator.share({
-          title: type === 'hotspot' ? 'Info Hotspot' : 'Info Lokasi',
+          title: 'Info Lokasi',
           text: shareText,
         });
       } else {
@@ -1190,56 +677,14 @@ export function MapComponent({
   };
 
 
-  const isMarkerVisible = useCallback((m: MarkerData) => {
-    if (!isHotspotMarker(m)) return true;
-    return showRealtime;
-  }, [showRealtime, isHotspotMarker]);
-
   const selectedMarker = useMemo(() => {
-    const marker = validMarkers.find(m => m.id === selectedMarkerId);
-    if (marker && isMarkerVisible(marker)) return marker;
-    return null;
-  }, [validMarkers, selectedMarkerId, isMarkerVisible]);
+    return validMarkers.find(m => m.id === selectedMarkerId) || null;
+  }, [validMarkers, selectedMarkerId]);
 
   const currentCenter = center || KUTAI_KARTANEGARA_CENTER;
   const currentZoom = zoom || 8;
 
-  const hotspotMarkers = useMemo(() => {
-    if (!showRealtime) return [];
-    return enhancedMarkers.filter(m => {
-      if (!isHotspotMarker(m) || !isMarkerVisible(m)) return false;
-
-      // Exclude markers from other provinces or outside Kukar & Kaltim vicinity
-      const prov = ((m as any).provinsi || '').toLowerCase();
-      if (prov && prov !== '-' && !prov.includes('kalimantan timur') && !prov.includes('kaltim')) {
-        return false;
-      }
-      const lat = m.lat ?? (m as any).latitude;
-      const lng = m.lng ?? (m as any).longitude;
-      if (lat != null && lng != null) {
-        if (lat < -1.40 || lat > 1.25 || lng < 115.30 || lng > 117.85) {
-          return false;
-        }
-      }
-
-      const score = m.system_confidence_score || m.confidenceScore || 0;
-      
-      // Filter by single active confidence (Google Wildfires is NOT filtered here as it has its own independent layer toggle!)
-      if (activeConfidenceFilter === 'high') {
-        if (score < 90) return false;
-      } else if (activeConfidenceFilter === 'medium') {
-        if (score < 50 || score >= 90) return false;
-      } else if (activeConfidenceFilter === 'low') {
-        if (score >= 50) return false;
-      }
-      
-      return true;
-    });
-  }, [enhancedMarkers, showRealtime, isHotspotMarker, isMarkerVisible, activeConfidenceFilter]);
-
-  const regularMarkers = useMemo(() => {
-    return enhancedMarkers.filter(m => !isHotspotMarker(m));
-  }, [enhancedMarkers, isHotspotMarker]);
+  const regularMarkers = validMarkers;
 
   if (mapEngine === 'osm' || !apiKey) {
     return (
@@ -1267,7 +712,7 @@ export function MapComponent({
           onHguSelect={onHguSelect}
           onSwitchToGoogle={apiKey ? () => setMapEngine('google') : undefined}
         />
-        {!showProtectedArea && !showRealtime && !hideLegend && (
+        {!showProtectedArea && !hideLegend && (
           <SectorLegend markers={regularMarkers} />
         )}
       </Card>
@@ -1339,340 +784,14 @@ export function MapComponent({
             filterKomoditas={filterKomoditas}
           />
 
-          <GoogleWildfireLayer
-            visible={showGoogleWildfires}
-            selectedWildfireId={selectedGoogleWildfire?.id}
-            onWildfireClick={(wf) => {
-              setSelectedGoogleWildfire(wf);
-              setSelectedHotspot(null);
-            }}
-            onDataLoaded={handleGoogleWildfiresLoaded}
-          />
-
-          {hotspotsData.length > 0 && <HeatmapLayer data={hotspotsData} />}
-
-          <ClusteredHotspotMarkers 
-            markers={hotspotMarkers} 
-            selectedMarkerId={selectedHotspot?.id || null} 
-            onMarkerClick={handleMarkerClick} 
-          />
-
           <ClusteredRegularMarkers
             markers={regularMarkers}
             selectedMarkerId={selectedMarkerId}
             onMarkerClick={handleMarkerClick}
           />
 
-          {/* Client-side Geocoding for selected hotspot */}
-          {selectedHotspot && !geoCache.current[`${selectedHotspot.lat?.toFixed(4)}_${selectedHotspot.lng?.toFixed(4)}`] && (
-            <HotspotGeocoder
-              lat={selectedHotspot.lat!}
-              lng={selectedHotspot.lng!}
-              onResult={(res) => {
-                const cacheKey = `${selectedHotspot.lat?.toFixed(4)}_${selectedHotspot.lng?.toFixed(4)}`;
-                if (res) {
-                  geoCache.current[cacheKey] = res;
-                  setGeoLocationData({ ...res, isLoading: false });
-                } else {
-                  const fallback = {
-                    jalan: selectedHotspot.jalan || '-',
-                    desa: selectedHotspot.desa || '-',
-                    kecamatan: selectedHotspot.kecamatan || '-',
-                    kabupaten: selectedHotspot.kabupaten || 'Kutai Kartanegara',
-                    provinsi: selectedHotspot.provinsi || 'Kalimantan Timur',
-                  };
-                  geoCache.current[cacheKey] = fallback;
-                  setGeoLocationData({ ...fallback, isLoading: false });
-                }
-              }}
-            />
-          )}
-
-          {/* Standalone Google Wildfires InfoWindow popup */}
-          {selectedGoogleWildfire && (
-            <InfoWindow
-              position={{ lat: selectedGoogleWildfire.latitude, lng: selectedGoogleWildfire.longitude }}
-              pixelOffset={[0, -40]}
-              onCloseClick={() => setSelectedGoogleWildfire(null)}
-            >
-              <div className="p-3.5 w-80 sm:w-96 text-white bg-slate-900 rounded-xl shadow-2xl border border-orange-500/80">
-                <div className="flex items-center justify-between border-b border-slate-700 pb-2 mb-2">
-                  <div className="flex items-center gap-2">
-                    <div className="p-1.5 rounded-full bg-orange-500/20 border border-orange-500/50 text-orange-400">
-                      <Flame className="w-4 h-4 fill-current animate-pulse" />
-                    </div>
-                    <div>
-                      <h4 className="text-sm font-bold text-white">Google Maps Wildfire</h4>
-                      <p className="text-[10px] text-orange-300">Crisis Layer • Realtime Perimeter</p>
-                    </div>
-                  </div>
-                  <span className="px-2 py-0.5 rounded text-[10px] font-black bg-orange-600 text-white">
-                    OVERLAY GOOGLE
-                  </span>
-                </div>
-                <div className="space-y-1.5 text-xs text-slate-200 bg-slate-800/90 p-2.5 rounded-lg border border-slate-700">
-                  <p><strong className="text-white font-semibold">Koordinat:</strong> {selectedGoogleWildfire.latitude.toFixed(5)}, {selectedGoogleWildfire.longitude.toFixed(5)}</p>
-                  <p><strong className="text-white font-semibold">Platform Satelit:</strong> {selectedGoogleWildfire.satellite || 'VIIRS / MODIS'}</p>
-                  {selectedGoogleWildfire.frp != null && (
-                    <p><strong className="text-white font-semibold">Total FRP:</strong> {selectedGoogleWildfire.frp} MW</p>
-                  )}
-                  {selectedGoogleWildfire.brightness != null && (
-                    <p><strong className="text-white font-semibold">Kecerahan Termal:</strong> {selectedGoogleWildfire.brightness} K</p>
-                  )}
-                  <p><strong className="text-white font-semibold">Waktu Observasi:</strong> {formatToWITA(selectedGoogleWildfire.acq_date || '', selectedGoogleWildfire.acq_time || '')}</p>
-                </div>
-                <div className="flex gap-2 mt-2.5">
-                  <Button 
-                      variant="outline" 
-                      size="sm" 
-                      className="flex-1 h-7 border-slate-600 bg-slate-800 text-white hover:bg-slate-700 hover:text-white font-medium text-xs"
-                      onClick={() => handleGetDirections(selectedGoogleWildfire.latitude, selectedGoogleWildfire.longitude)}
-                  >
-                      <Navigation className="mr-1.5 h-3 w-3 text-sky-400"/>
-                      Rute Peta
-                  </Button>
-                </div>
-                <p className="mt-2 text-[10px] text-amber-300/90 italic">
-                  * Lapisan pemantauan krisis kebakaran hutan Google Maps (Overlay Independen).
-                </p>
-              </div>
-            </InfoWindow>
-          )}
-
-          {/* Hotspot InfoWindow popup (managed internally) */}
-          {selectedHotspot && (
-            <InfoWindow
-              position={{lat: selectedHotspot.lat!, lng: selectedHotspot.lng!}}
-              pixelOffset={[0, -50]}
-              onCloseClick={() => setSelectedHotspot(null)}
-            >
-              <div className="p-4 w-84 sm:w-[420px] text-white bg-slate-900 rounded-xl shadow-2xl border border-slate-700">
-                <h4 className="font-bold text-base text-white flex flex-col gap-1.5 border-b border-slate-700 pb-2.5 mb-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <div className="p-1.5 rounded-full bg-red-500/20 border border-red-500/40 text-red-400">
-                        <Flame className="h-4 w-4 fill-current animate-pulse text-amber-400" />
-                      </div>
-                      <div className="flex flex-col">
-                        <span className="text-sm font-bold text-white tracking-wide">
-                          {selectedHotspot.insideIup ? 'Peringatan Karhutla Konsesi' : 'Peringatan Karhutla'}
-                        </span>
-                        <span className="text-[10px] font-medium text-amber-400/90">Google Maps • Multi-Sensor Realtime</span>
-                      </div>
-                    </div>
-                    <span className="text-xs font-normal text-slate-300 text-right">
-                      {selectedHotspot.acq_date ? formatToWITA(selectedHotspot.acq_date, selectedHotspot.acq_time) : formatTimeRange(
-                        (selectedHotspot as any).first_detected,
-                        (selectedHotspot as any).last_detected,
-                        selectedHotspot.acq_date,
-                        selectedHotspot.acq_time
-                      )}
-                    </span>
-                  </div>
-                  {selectedHotspot.system_confidence_score != null && (
-                    <div className="flex items-center gap-2 mt-1">
-                      <span className={cn(
-                        "px-2 py-0.5 rounded text-xs font-black shadow-sm",
-                        selectedHotspot.system_confidence_score >= 90 ? "bg-red-600 text-white border border-red-400/80" :
-                        selectedHotspot.system_confidence_score >= 50 ? "bg-orange-600 text-white border border-orange-400/80" :
-                        "bg-yellow-600 text-white border border-yellow-400/80"
-                      )}>
-                        Validitas: {selectedHotspot.system_confidence_score}%
-                      </span>
-                      <span className="text-xs font-semibold text-slate-200 truncate">
-                        {selectedHotspot.statusLabel || selectedHotspot.validation_status || (selectedHotspot.system_confidence_score >= 90 ? 'HIGH / VERIFIED HOTSPOT' : 'MODERATE CONFIDENCE')}
-                      </span>
-                    </div>
-                  )}
-                </h4>
-
-                {/* Prominent Dual Validation Badge (NASA Satellite + Google Wildfires) */}
-                {(selectedHotspot.isDualValidated || (selectedHotspot.dualValidationInfo && selectedHotspot.system_confidence_score === 100)) && (
-                  <div className="mb-3 p-2.5 rounded-xl bg-gradient-to-r from-emerald-950/95 via-slate-900/95 to-slate-900/95 border-2 border-emerald-500/90 text-white shadow-xl flex items-start gap-2.5">
-                    <div className="p-1 rounded-lg bg-emerald-500/20 text-emerald-400 mt-0.5 shrink-0">
-                      <ShieldCheck className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-1.5 font-black text-xs text-emerald-300 tracking-wide">
-                        <span>TERKONFIRMASI 100% API AKTIF (DUAL-VALIDATED)</span>
-                      </div>
-                      <p className="text-[10px] text-slate-200 mt-0.5 leading-snug">
-                        Titik api ini telah <strong>dipastikan 100% sebagai kobaran api aktif</strong> karena terdeteksi secara bersamaan oleh <strong>Sensor Satelit NASA</strong> dan <strong>Google Wildfires Crisis Layer</strong> pada titik koordinat yang sama.
-                      </p>
-                    </div>
-                  </div>
-                )}
-                
-                {/* Detailed Concession Warning Section (HGU / IUP) */}
-                {selectedHotspot.insideIup && (
-                  <div className="mb-3 p-3 rounded-xl bg-gradient-to-br from-red-950/95 to-slate-900/95 border-2 border-red-500/80 text-white shadow-xl">
-                    <div className="flex items-center justify-between gap-1.5 border-b border-red-800/70 pb-2 mb-2">
-                      <div className="flex items-center gap-1.5 text-xs font-extrabold text-red-300 tracking-wide uppercase">
-                        <AlertTriangle className="w-4 h-4 text-red-400 animate-pulse shrink-0" />
-                        <span>Kawasan Konsesi Berizin</span>
-                      </div>
-                      <span className="px-2 py-0.5 rounded text-[10px] font-black bg-red-600/90 text-white border border-red-400">
-                        {selectedHotspot.concessionType === 'HGU' ? 'HGU PERKEBUNAN' : 'IUP PERTAMBANGAN'}
-                      </span>
-                    </div>
-
-                    <div className="space-y-1.5 text-xs">
-                      <div className="flex justify-between items-start gap-2">
-                        <span className="text-slate-400 text-[11px]">Nama Perusahaan:</span>
-                        <span className="font-bold text-amber-300 text-right text-xs">
-                          {selectedHotspot.iupName || 'Konsesi Berizin'}
-                        </span>
-                      </div>
-                      <div className="flex justify-between items-center gap-2">
-                        <span className="text-slate-400 text-[11px]">Komoditas Izin:</span>
-                        <span className="font-semibold text-slate-200 text-right text-[11px]">
-                          {selectedHotspot.iupKomoditas || '-'}
-                        </span>
-                      </div>
-                      <div className="flex justify-between items-center gap-2">
-                        <span className="text-slate-400 text-[11px]">Status Legalitas:</span>
-                        <span className="font-semibold text-slate-200 text-right text-[11px]">
-                          {selectedHotspot.iupTahapan || 'Aktif Berizin'}
-                        </span>
-                      </div>
-                      <div className="pt-2 border-t border-red-900/60 mt-1.5 text-[10px] text-amber-200/90 leading-relaxed bg-red-950/40 p-2 rounded-lg border border-red-800/40">
-                        <p className="font-semibold text-red-300 mb-0.5">⚠️ Catatan Penyelidikan Unit Tipidter Sat Reskrim:</p>
-                        <p>Pemegang izin memiliki tanggung jawab hukum mutlak atas karhutla di areal konsesi (UU No. 39/2014 & UU Kehutanan). Wajib menyiagakan regu damkar (KTPA), menara pantau, & embung air.</p>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* Hotspot Full Telemetry Section */}
-                <div className="text-xs space-y-2 bg-slate-800/90 p-3 rounded-lg border border-slate-700 text-white max-h-[42vh] overflow-y-auto">
-                  <div className="grid grid-cols-2 gap-2 text-[11px] bg-slate-900/60 p-2 rounded-lg border border-slate-700/60">
-                    <div>
-                      <span className="text-slate-400 block">Koordinat Geodesi:</span>
-                      <strong className="text-slate-100">{selectedHotspot.lat?.toFixed(5) ?? '-'}, {selectedHotspot.lng?.toFixed(5) ?? '-'}</strong>
-                    </div>
-                    <div>
-                      <span className="text-slate-400 block">Radius Sebaran Api:</span>
-                      <strong className="text-amber-300">± {selectedHotspot.centroid?.radius_meters ? Math.round(selectedHotspot.centroid.radius_meters) : 1100} meter</strong>
-                    </div>
-                    <div>
-                      <span className="text-slate-400 block">Energi Termal (FRP):</span>
-                      <strong className="text-orange-400">{selectedHotspot.total_frp_mw || (selectedHotspot as any).frp || '-'} MW</strong>
-                    </div>
-                    <div>
-                      <span className="text-slate-400 block">Temperatur Maksimal:</span>
-                      <strong className="text-red-400">
-                        {selectedHotspot.max_brightness_kelvin || (selectedHotspot as any).brightness || '-'} K
-                        {selectedHotspot.max_brightness_kelvin || (selectedHotspot as any).brightness ? ` (${Math.round((Number(selectedHotspot.max_brightness_kelvin || (selectedHotspot as any).brightness) - 273.15))}°C)` : ''}
-                      </strong>
-                    </div>
-                  </div>
-
-                  <p className="text-[11px] leading-relaxed"><strong className="text-white font-semibold">Alamat Wilayah:</strong> {geoLocationData.isLoading ? <span className="text-slate-300 italic">Memuat...</span> : (
-                    (() => {
-                      const displayJalan = geoLocationData.jalan !== '-' ? geoLocationData.jalan : (selectedHotspot.jalan || '-');
-                      const displayDesa = geoLocationData.desa !== '-' ? geoLocationData.desa : (selectedHotspot.desa || '-');
-                      const displayKec = geoLocationData.kecamatan !== '-' ? geoLocationData.kecamatan : (selectedHotspot.kecamatan || '-');
-                      const displayKab = geoLocationData.kabupaten !== '-' ? geoLocationData.kabupaten : (selectedHotspot.kabupaten || 'Kutai Kartanegara');
-                      
-                      if (displayDesa === '-' && displayKec === '-') {
-                         const rawLoc = (geoLocationData as any).fullAddress || selectedHotspot.location;
-                         if (rawLoc && !rawLoc.startsWith('Lat:')) {
-                            return <>{rawLoc}</>;
-                         }
-                      }
-                      
-                      return (
-                        <>{displayJalan !== '-' ? `Jl. ${displayJalan}, ` : ''}Desa ${displayDesa}, Kec. {displayKec}, Kab. {displayKab}</>
-                      );
-                    })()
-                  )}</p>
-                  
-                  {selectedHotspot.source_detections && selectedHotspot.source_detections.length > 0 && (
-                    <div className="pt-2 mt-2 border-t border-slate-700">
-                      <strong className="text-white font-semibold block mb-1.5 text-[11px]">
-                        Sensor Satelit Pengonfirmasi ({selectedHotspot.source_detections.length} pass):
-                      </strong>
-                      <div className="space-y-1.5 max-h-28 overflow-y-auto pr-1">
-                        {selectedHotspot.source_detections.map((sat: any, idx: number) => (
-                          <div key={idx} className="bg-slate-900/80 p-2 rounded border border-slate-700/70 text-[11px]">
-                            <div className="flex justify-between items-center">
-                              <span className="text-orange-300 font-bold">{sat.platform || sat.satellite} ({sat.resolution || '375m'})</span>
-                              <span className="text-slate-300 text-[10px]">{formatToWITA(sat.acq_time.split(' ')[0], sat.acq_time.split(' ')[1])}</span>
-                            </div>
-                            <div className="flex gap-2.5 mt-1 text-[10px] text-slate-400">
-                              {sat.frp != null && <span>FRP: <strong className="text-slate-200">{sat.frp} MW</strong></span>}
-                              {sat.brightness != null && <span>Temp: <strong className="text-slate-200">{sat.brightness}K</strong></span>}
-                              <span>Conf: <strong className="text-slate-200">{sat.confidence}</strong></span>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Detail Waktu Observasi & Pengolahan Sistem */}
-                  <div className="pt-2 mt-2 border-t border-slate-700 bg-slate-900/90 p-2.5 rounded-lg border border-slate-700/70 space-y-1 text-[11px]">
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="flex items-center gap-1 text-slate-400 font-medium">
-                        <Satellite className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-                        <span>Observasi Satelit:</span>
-                      </span>
-                      <span className="font-semibold text-slate-200 text-right">
-                        {selectedHotspot.acq_date
-                          ? formatToWITA(selectedHotspot.acq_date, selectedHotspot.acq_time)
-                          : formatTimeRange(
-                              (selectedHotspot as any).first_detected,
-                              (selectedHotspot as any).last_detected,
-                              selectedHotspot.acq_date,
-                              selectedHotspot.acq_time
-                            )}
-                      </span>
-                    </div>
-
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="flex items-center gap-1 text-amber-400 font-medium">
-                        <Cpu className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                        <span>Diolah Sistem (WITA):</span>
-                      </span>
-                      <span className="font-bold text-amber-300 text-right">
-                        {formatIsoToWITA(
-                          selectedHotspot.createdAt ||
-                            selectedHotspot.syncedAt ||
-                            selectedHotspot.analysis?.last_updated_at ||
-                            (selectedHotspot as any).last_updated ||
-                            (selectedHotspot as any).first_detected
-                        )}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex gap-2 mt-3">
-                  <Button 
-                      variant="outline" 
-                      size="sm" 
-                      className="flex-1 h-8 border-slate-600 bg-slate-800 text-white hover:bg-slate-700 hover:text-white font-medium text-xs"
-                      onClick={() => handleGetDirections(selectedHotspot.lat!, selectedHotspot.lng!)}
-                  >
-                      <Navigation className="mr-1.5 h-3.5 w-3.5 text-sky-400"/>
-                      Rute Peta
-                  </Button>
-                  <Button 
-                      variant="outline" 
-                      size="sm" 
-                      className="flex-1 h-8 border-slate-600 bg-slate-800 text-white hover:bg-slate-700 hover:text-white font-medium text-xs"
-                      onClick={() => handleShare(selectedHotspot, 'hotspot')}
-                  >
-                      <Share2 className="mr-1.5 h-3.5 w-3.5 text-emerald-400"/>
-                      Bagikan Info
-                  </Button>
-                </div>
-              </div>
-            </InfoWindow>
-          )}
-
-          {/* Non-hotspot InfoWindow popup (managed by dashboard sidebar) */}
-          {selectedMarker && !isHotspotMarker(selectedMarker) && (
+          {/* Regular InfoWindow popup (managed by dashboard sidebar) */}
+          {selectedMarker && (
             <InfoWindow
               position={{lat: selectedMarker.lat!, lng: selectedMarker.lng!}}
               pixelOffset={[0, -50]}
@@ -1707,7 +826,7 @@ export function MapComponent({
                       variant="outline" 
                       size="sm" 
                       className="flex-1 h-8 border-slate-600 bg-slate-800 text-white hover:bg-slate-700 hover:text-white font-medium"
-                      onClick={() => handleShare(selectedMarker, 'regular')}
+                      onClick={() => handleShare(selectedMarker)}
                   >
                       <Share2 className="mr-2 h-3.5 w-3.5 text-emerald-400"/>
                       Bagikan
@@ -1718,7 +837,7 @@ export function MapComponent({
           )}
           <CustomRightMapControls isPanLocked={isPanLocked} onTogglePan={() => setIsPanLocked(!isPanLocked)} />
         </Map>
-        {!showProtectedArea && !showRealtime && !hideLegend && (
+        {!showProtectedArea && !hideLegend && (
           <SectorLegend markers={regularMarkers} />
         )}
       </APIProvider>
@@ -1726,34 +845,3 @@ export function MapComponent({
   );
 
 }
-
-const HotspotGeocoder = ({ lat, lng, onResult }: { lat: number, lng: number, onResult: (res: any) => void }) => {
-  const geocodingLibrary = useMapsLibrary('geocoding');
-  
-  useEffect(() => {
-    if (!geocodingLibrary || lat == null || lng == null) return;
-    
-    const geocoder = new geocodingLibrary.Geocoder();
-    geocoder.geocode({ location: { lat, lng }, language: 'id' }, (results, status) => {
-      if (status === 'OK' && results && results.length > 0) {
-        const result = results[0];
-        let jalan = '-', desa = '-', kecamatan = '-', kabupaten = '-', provinsi = '-';
-        for (const component of result.address_components) {
-            const types = component.types;
-            if (types.includes('route')) jalan = component.long_name;
-            if (types.includes('administrative_area_level_4') || types.includes('locality') || types.includes('sublocality_level_1') || types.includes('sublocality')) {
-                desa = component.long_name;
-            }
-            if (types.includes('administrative_area_level_3')) kecamatan = component.long_name;
-            if (types.includes('administrative_area_level_2')) kabupaten = component.long_name;
-            if (types.includes('administrative_area_level_1')) provinsi = component.long_name;
-        }
-        onResult({ jalan, desa, kecamatan, kabupaten, provinsi, fullAddress: result.formatted_address });
-      } else {
-        onResult(null);
-      }
-    });
-  }, [geocodingLibrary, lat, lng, onResult]);
-  
-  return null;
-};

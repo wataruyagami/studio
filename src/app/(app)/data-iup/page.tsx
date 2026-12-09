@@ -357,8 +357,6 @@ export default function DataIUPPage() {
               markers={mapMarkers}
               selectedMarkerId={selectedMarkerId}
               onMarkerClick={(id) => setSelectedMarkerId((prev) => (prev === id ? undefined : id))}
-              showRealtime={false}
-              showGoogleWildfires={false}
               showProtectedArea={false}
               hideLegend={true}
               showWiup={true}

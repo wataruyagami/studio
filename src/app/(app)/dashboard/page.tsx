@@ -2,13 +2,12 @@
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Landmark, GanttChartSquare, FolderGit2, CheckCircle, List, FileText, ShieldHalf, AlertTriangle, Flame, Trees, ShieldCheck, RefreshCw, Loader2, Maximize2, Minimize2 } from "lucide-react";
+import { Landmark, GanttChartSquare, FolderGit2, CheckCircle, List, FileText, ShieldHalf, AlertTriangle, Trees, ShieldCheck, Loader2, Maximize2, Minimize2 } from "lucide-react";
 import { MapComponent } from "@/components/map";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { useToast } from "@/hooks/use-toast";
 import { useCollection, useMemoFirebase } from "@/firebase";
 import { collection, query, orderBy, limit, getCountFromServer, where } from "firebase/firestore";
 import type { SectorObject, CriminalCase } from "@/lib/types";
@@ -29,23 +28,16 @@ import { LaporanPolisiDetail } from "@/components/laporan-polisi/laporan-polisi-
 import { Badge } from "@/components/ui/badge";
 import { ObjectBarChart } from "@/components/dashboard/object-bar-chart";
 import { CaseStatusLineChart } from "@/components/dashboard/case-status-line-chart";
-import { HotspotKukarWidget } from "@/components/dashboard/hotspot-kukar-widget";
 
 
 import { cachedFetch } from '@/lib/data-cache';
 import { useCookieState } from '@/lib/cookie-utils';
-import { cleanupOldHotspotsDirectly, autoCleanHotspotsBeyond48Hours, purgeOutOfRegionHotspots } from '@/lib/firestore-hotspot-cleaner';
 
 function AdminDashboard() {
   const { firestore } = useFirebase();
   const { user } = useUser();
   const [selectedItem, setSelectedItem] = useState<any | null>(null);
-  const [hotspotTimeRange, setHotspotTimeRange] = useCookieState<number>('app_hotspot_time_range', 24);
-  const [rawHotspotArea, setHotspotArea] = useCookieState<string>('app_hotspot_area', 'kukar');
-  const hotspotArea = useMemo(() => (rawHotspotArea === 'kaltim' ? 'kaltim' : 'kukar'), [rawHotspotArea]);
   const [showProtectedArea, setShowProtectedArea] = useCookieState<boolean>('app_show_protected_area', true);
-  const [showGoogleWildfires, setShowGoogleWildfires] = useCookieState<boolean>('app_show_google_wildfires', true);
-  const [activeConfidenceFilter, setActiveConfidenceFilter] = useState<'all' | 'high' | 'medium' | 'low'>('all');
   const [isMapFullscreen, setIsMapFullscreen] = useState(false);
   
   const [listTypeFilter, setListTypeFilter] = useCookieState<string>('app_dashboard_list_filter', 'all');
@@ -115,185 +107,7 @@ function AdminDashboard() {
     if (!firestore) return null;
     return query(collection(firestore, 'criminal_cases'), orderBy('createdAt', 'desc'), limit(100));
   }, [firestore]);
-
-  const { toast } = useToast();
-  const [hotspots, setHotspots] = useState<any[]>([]);
-  const [isLoadingHotspots, setIsLoadingHotspots] = useState(true);
-  const [isSyncingHotspots, setIsSyncingHotspots] = useState(false);
-  const [lastSyncTime, setLastSyncTime] = useState<string | null>(null);
-
-  // Fetch hotspots directly from API and auto-refresh every 60 minutes
-  const fetchLiveHotspots = useCallback(async (force = false) => {
-    if (force) setIsSyncingHotspots(true);
-    else setIsLoadingHotspots(true);
-
-    try {
-      const url = force
-        ? `/api/hotspots?force=true&area=${encodeURIComponent(hotspotArea)}`
-        : `/api/hotspots?days=2&area=${encodeURIComponent(hotspotArea)}`;
-
-      const res = await fetch(url, { method: force ? 'POST' : 'GET', cache: 'no-store' });
-      if (res.ok) {
-        const data = await res.json();
-        if (data && Array.isArray(data.hotspots)) {
-          setHotspots(data.hotspots);
-          if (data.lastSync) setLastSyncTime(data.lastSync);
-          if (force) {
-            toast({
-              title: 'Sinkronisasi Satelit Selesai',
-              description: `Berhasil memproses ${data.count || data.hotspots.length} titik panas tervalidasi. (${data.deletedCount || 0} data lama dibersihkan)`,
-            });
-          }
-        }
-      }
-    } catch (err: any) {
-      console.error("Failed to fetch/sync live hotspots:", err);
-      if (force) {
-        toast({
-          variant: 'destructive',
-          title: 'Gagal Sinkronisasi Satelit',
-          description: err.message || 'Terjadi kesalahan saat memproses data NASA FIRMS.',
-        });
-      }
-    } finally {
-      setIsLoadingHotspots(false);
-      setIsSyncingHotspots(false);
-    }
-  }, [hotspotArea, toast]);
-
-  useEffect(() => {
-    fetchLiveHotspots(false);
-    // Auto-refresh hotspot data every 60 minutes
-    const intervalId = setInterval(() => fetchLiveHotspots(false), 60 * 60 * 1000);
-    return () => clearInterval(intervalId);
-  }, [fetchLiveHotspots]);
-
-  // Auto-clean Firestore database: Purge documents older than 2x24 hours (48h) & before 27 Aug 2026
-  useEffect(() => {
-    if (!firestore) return;
-
-    const runAutoClean = async () => {
-      try {
-        // 1. Purge legacy data before 27 Aug 2026
-        await cleanupOldHotspotsDirectly(firestore, '2026-08-27');
-        // 2. Purge out-of-region hotspots (outside Kutai Kartanegara & surrounding Kaltim)
-        const purgeRegionRes = await purgeOutOfRegionHotspots(firestore);
-        if (purgeRegionRes.deletedCount > 0) {
-          console.log(`[Geographic Purge] Menghapus ${purgeRegionRes.deletedCount} titik api luar wilayah dari Firestore.`);
-        }
-        // 3. Auto-clean rolling 2x24 hours (48 hours)
-        const autoCleanRes = await autoCleanHotspotsBeyond48Hours(firestore, 48);
-        if (autoCleanRes.deletedCount > 0) {
-          console.log(`[Auto-Clean 2x24h] Menghapus ${autoCleanRes.deletedCount} dokumen kadaluarsa (> 48 jam) dari Firestore.`);
-          toast({
-            title: 'Auto-Cleaning Database 2x24 Jam',
-            description: `${autoCleanRes.deletedCount} data hotspot yang telah melewati 2x24 jam telah dibersihkan otomatis dari database.`,
-          });
-        }
-      } catch (err) {
-        console.warn('[Database Auto-Clean] Warning:', err);
-      }
-    };
-
-    runAutoClean();
-    // Run auto-clean periodically every 30 minutes
-    const cleanInterval = setInterval(runAutoClean, 30 * 60 * 1000);
-    return () => clearInterval(cleanInterval);
-  }, [firestore, toast]);
   
-  // Filter hotspots based on the selected time range, minimum date (>= 27 August 2026), and geographic region (Kukar & sekitarnya)
-  const filteredHotspotsByTime = useMemo(() => {
-    if (!hotspots || hotspots.length === 0) return [];
-
-    // Filter strictly to exclude any historical data before 27 August 2026 and outside target region
-    const minCutoffMs = new Date('2026-08-27T00:00:00.000Z').getTime();
-    const validDateHotspots = hotspots.filter(h => {
-      // Exclude hotspots from other provinces
-      const prov = (h.provinsi || '').toLowerCase();
-      if (prov && prov !== '-' && !prov.includes('kalimantan timur') && !prov.includes('kaltim')) {
-        return false;
-      }
-
-      // Coordinate bounds for Kutai Kartanegara & immediate Kaltim border vicinity
-      const lat = h.latitude ?? (h as any).centroid?.latitude;
-      const lng = h.longitude ?? (h as any).centroid?.longitude;
-      if (lat != null && lng != null) {
-        if (lat < -1.40 || lat > 1.25 || lng < 115.30 || lng > 117.85) {
-          return false;
-        }
-      }
-
-      if (h.acq_date) {
-        const d = new Date(`${h.acq_date}T00:00:00.000Z`).getTime();
-        if (!isNaN(d) && d < minCutoffMs) return false;
-      }
-      if (h.createdAt) {
-        const d = new Date(h.createdAt).getTime();
-        if (!isNaN(d) && d < minCutoffMs) return false;
-      }
-      return true;
-    });
-
-    if (!hotspotTimeRange || hotspotTimeRange === 0) return validDateHotspots;
-    
-    // Parse timestamps for all hotspots
-    const hotspotsWithTime = validDateHotspots.map(h => {
-      let timeMs: number | null = null;
-      if (h.createdAt) {
-        const t = new Date(h.createdAt).getTime();
-        if (!isNaN(t)) timeMs = t;
-      }
-      if (!timeMs && h.acq_date) {
-        const paddedTime = String(h.acq_time || '0000').padStart(4, '0');
-        const timeStr = `${paddedTime.slice(0, 2)}:${paddedTime.slice(2, 4)}:00Z`;
-        const t = new Date(`${h.acq_date}T${timeStr}`).getTime();
-        if (!isNaN(t)) timeMs = t;
-      }
-      return { ...h, timeMs };
-    });
-
-    const validTimes = hotspotsWithTime.map(h => h.timeMs).filter((t): t is number => t !== null);
-    const now = Date.now();
-    const reasonableValidTimes = validTimes.filter(t => t <= now + 12 * 60 * 60 * 1000); // Allow max 12 hours into the future (due to timezone offsets/bad data)
-    const maxTime = reasonableValidTimes.length > 0 ? Math.max(...reasonableValidTimes) : now;
-    const cutoffTime = maxTime - hotspotTimeRange * 60 * 60 * 1000;
-
-    return hotspotsWithTime
-      .filter(h => h.timeMs ? h.timeMs >= cutoffTime : true)
-      .map(({ timeMs, ...h }) => h);
-  }, [hotspots, hotspotTimeRange]);
-
-  const kukarHotspotStats = useMemo(() => {
-    const kukarHotspots = (filteredHotspotsByTime || []).filter(h => {
-      const lat = h.latitude ?? (h as any).centroid?.latitude;
-      const lng = h.longitude ?? (h as any).centroid?.longitude;
-      const isCoordinateInKukar = lat != null && lng != null && lat >= -1.25 && lat <= 1.05 && lng >= 115.50 && lng <= 117.70;
-      const isCoordinateInVicinity = lat != null && lng != null && lat >= -1.40 && lat <= 1.25 && lng >= 115.30 && lng <= 117.85;
-
-      const kab = (h.kabupaten || '').toLowerCase();
-      const prov = (h.provinsi || '').toLowerCase();
-      const isOtherProvince = prov && prov !== '-' && !prov.includes('kalimantan timur') && !prov.includes('kaltim');
-
-      return (
-        !isOtherProvince &&
-        (kab.includes('kutai kartanegara') ||
-          kab.includes('kukar') ||
-          isCoordinateInKukar ||
-          (isCoordinateInVicinity && !kab.includes('luar')))
-      );
-    });
-
-    let high = 0, medium = 0, low = 0;
-    kukarHotspots.forEach(h => {
-      const score = h.system_confidence_score || h.confidenceScore || 0;
-      if (score >= 90) high++;
-      else if (score >= 50) medium++;
-      else low++;
-    });
-
-    return { highCount: high, mediumCount: medium, lowCount: low };
-  }, [filteredHotspotsByTime]);
-
   const { data: minings, isLoading: isLoadingMinings } = useCollection<SectorObject>(miningQuery);
   const { data: plantations, isLoading: isLoadingPlantations } = useCollection<SectorObject>(plantationQuery);
   const { data: others, isLoading: isLoadingOthers } = useCollection<SectorObject>(lainnyaQuery);
@@ -341,42 +155,24 @@ function AdminDashboard() {
   }, [minings, plantations, others, criminalCases]);
 
   const mapMarkers = useMemo(() => {
-    const filteredHotspots = filteredHotspotsByTime || [];
-
     return (minings || [])
       .concat(plantations || [])
       .concat(others || [])
-      .concat(filteredHotspots)
       .map(d => ({
         lat: d.latitude ?? null,
         lng: d.longitude ?? null,
         id: d.id,
         name: d.name,
-        subType: d.subType || ((d as any).confidence ? `Confidence: ${(d as any).confidence}` : ""),
+        subType: d.subType || "",
         location: d.location,
         desa: (d as any).desa,
         kecamatan: (d as any).kecamatan,
         kabupaten: (d as any).kabupaten || "Kutai Kartanegara",
         provinsi: (d as any).provinsi || "Kalimantan Timur",
-        brightness: (d as any).brightness,
-        confidence: (d as any).confidence,
-        acq_date: (d as any).acq_date,
-        acq_time: (d as any).acq_time,
-        satellite: (d as any).satellite,
-        instrument: (d as any).instrument,
-        frp: (d as any).frp,
-        daynight: (d as any).daynight,
         hasKmz: (d as any).hasKmz,
         hasSatellite: (d as any).hasSatellite,
-        isHotspot: (d as any).isHotspot ?? ((d as any).category === 'Hotspot' || (d as any).isWfs || Boolean((d as any).confidence)),
-        isWfs: (d as any).isWfs ?? false,
-        system_confidence_score: (d as any).system_confidence_score,
-        detected_by_satellites: (d as any).detected_by_satellites,
-        validation_status: (d as any).validation_status,
-        first_detected: (d as any).first_detected,
-        last_detected: (d as any).last_detected,
       }));
-  }, [minings, plantations, others, filteredHotspotsByTime]);
+  }, [minings, plantations, others]);
 
   
   const recentActivityData = useMemo(() => {
@@ -391,9 +187,8 @@ function AdminDashboard() {
             name: (item as any).name,
             itemType: item.itemType,
             location: (item as any).location,
-            date: item.itemType === 'Hotspot NASA' ? (item as any).date : (item.createdAt || (item as any).date),
+            date: item.createdAt || (item as any).date,
             status_perkara: (item as CriminalCase).status_perkara,
-            score: (item as any).system_confidence_score,
         }))
         .sort((a, b) => {
             const timeA = typeof a.date?.toDate === 'function' ? a.date.toDate().getTime() : (a.date ? new Date((a.date as any).seconds ? (a.date as any).seconds * 1000 : a.date as any).getTime() : 0);
@@ -447,20 +242,6 @@ function AdminDashboard() {
                   </CardContent>
               </Card>
             )}
-            <Card className="flex-1 bg-muted/30 hidden md:flex flex-col">
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-base">Hotspot Kutai Kartanegara</CardTitle>
-                </CardHeader>
-                <CardContent className="flex-1 -mt-4 pb-2">
-                    <HotspotKukarWidget
-                      highCount={kukarHotspotStats.highCount}
-                      mediumCount={kukarHotspotStats.mediumCount}
-                      lowCount={kukarHotspotStats.lowCount}
-                      activeFilter={activeConfidenceFilter}
-                      onFilterChange={setActiveConfidenceFilter}
-                    />
-                </CardContent>
-            </Card>
             <div className="md:hidden flex flex-col items-center justify-center p-6 text-center text-muted-foreground space-y-2">
               <List className="h-8 w-8 opacity-50" />
               <p className="text-sm font-medium">Pilih salah satu objek atau aktivitas untuk melihat detail informasi.</p>
@@ -478,49 +259,6 @@ function AdminDashboard() {
         return <ObjectDetailLainnya object={selectedItem} data={others || []} hoveredObject={null} />;
       case 'Perkara':
         return <LaporanPolisiDetail caseData={selectedItem} data={criminalCases || []} />;
-      case 'Hotspot NASA':
-        return (
-          <div className="p-4 sm:p-6 space-y-4">
-            <div className="flex items-start gap-3">
-              <div className="p-2.5 bg-rose-100 dark:bg-rose-900/30 rounded-xl text-rose-600 dark:text-rose-400">
-                <Flame className="w-6 h-6" />
-              </div>
-              <div>
-                <h3 className="font-bold text-lg text-foreground">{selectedItem.name}</h3>
-                <p className="text-sm text-muted-foreground mt-1">{selectedItem.location}</p>
-              </div>
-            </div>
-            
-            <div className="bg-muted/50 rounded-xl p-4 border space-y-3 mt-6">
-              <div className="grid grid-cols-2 gap-4 text-sm">
-                <div>
-                  <div className="font-medium text-muted-foreground mb-1">Confidence Score</div>
-                  <div className="font-semibold text-foreground flex items-center gap-1.5">
-                    {selectedItem.system_confidence_score} 
-                    <Badge variant="outline" className={cn(
-                      "text-[10px] ml-1",
-                      (selectedItem.system_confidence_score >= 90 || selectedItem.confidence === 'High') ? "border-rose-500 text-rose-600 bg-rose-50 dark:bg-rose-950/30" : 
-                      (selectedItem.system_confidence_score >= 50 || selectedItem.confidence === 'Medium') ? "border-amber-500 text-amber-600 bg-amber-50 dark:bg-amber-950/30" : 
-                      "border-yellow-500 text-yellow-600 bg-yellow-50 dark:bg-yellow-950/30"
-                    )}>
-                      {selectedItem.confidence || (selectedItem.system_confidence_score >= 90 ? 'High' : selectedItem.system_confidence_score >= 50 ? 'Medium' : 'Low')}
-                    </Badge>
-                  </div>
-                </div>
-                <div>
-                  <div className="font-medium text-muted-foreground mb-1">Total FRP</div>
-                  <div className="font-semibold text-foreground">{selectedItem.total_frp || selectedItem.frp || '-'} MW</div>
-                </div>
-              </div>
-              <div className="pt-2 mt-2 border-t border-border/50">
-                <div className="font-medium text-muted-foreground mb-1 text-xs">Informasi Tambahan</div>
-                <p className="text-xs text-muted-foreground italic">
-                  Klik titik ini pada Peta Digital untuk melihat informasi lebih detail, termasuk alamat administratif, instrumen satelit, serta rentang waktu deteksi.
-                </p>
-              </div>
-            </div>
-          </div>
-        );
       default:
         return null;
     }
@@ -567,82 +305,11 @@ function AdminDashboard() {
           )}
         </Button>
       </div>
-      {/* Tombol Sinkronisasi Satelit Manual & Pembersihan Database */}
-      <div className="bg-background/65 backdrop-blur-md hover:bg-background/85 transition-all duration-300 rounded-md shadow-md border border-border/50 flex items-center h-9">
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={isSyncingHotspots}
-          onClick={() => {
-            fetchLiveHotspots(true);
-            if (firestore) {
-              cleanupOldHotspotsDirectly(firestore, '2026-08-27').catch(() => {});
-            }
-          }}
-          className="h-9 px-2.5 text-xs gap-1.5 hover:text-amber-500 font-medium"
-          title={
-            lastSyncTime
-              ? `Terakhir disinkronkan: ${formatDistanceToNow(new Date(lastSyncTime), { addSuffix: true, locale: id })}`
-              : "Sinkronkan data satelit NASA FIRMS dan bersihkan data lama di database Firestore"
-          }
-        >
-          <RefreshCw className={cn("w-3.5 h-3.5 text-amber-500", isSyncingHotspots && "animate-spin")} />
-          <span className="hidden xs:inline">{isSyncingHotspots ? "Menyinkronkan..." : "Sync Satelit"}</span>
-          {lastSyncTime && !isSyncingHotspots && (
-            <span className="hidden lg:inline text-[10px] text-muted-foreground ml-1">
-              ({formatDistanceToNow(new Date(lastSyncTime), { addSuffix: true, locale: id })})
-            </span>
-          )}
-        </Button>
-      </div>
       <div className="bg-background/65 backdrop-blur-md hover:bg-background/85 transition-all duration-300 rounded-md shadow-md border border-border/50 px-2 flex items-center gap-2 h-9">
         <Label htmlFor="protected-area-toggle" className="text-[11px] cursor-pointer text-muted-foreground font-semibold uppercase tracking-wider flex items-center gap-1">
           <Trees className="w-3.5 h-3.5 text-emerald-500" /> Kawasan Lindung
         </Label>
         <Switch checked={showProtectedArea} onCheckedChange={setShowProtectedArea} id="protected-area-toggle" className="scale-75 data-[state=checked]:bg-emerald-600" />
-      </div>
-      <div className="bg-background/65 backdrop-blur-md hover:bg-background/85 transition-all duration-300 rounded-md shadow-md border border-border/50 px-2 flex items-center gap-2 h-9">
-        <Label htmlFor="google-wildfires-toggle" className="text-[11px] cursor-pointer text-muted-foreground font-semibold uppercase tracking-wider flex items-center gap-1">
-          <Flame className="w-3.5 h-3.5 text-orange-500" /> Google Wildfires
-        </Label>
-        <Switch checked={showGoogleWildfires} onCheckedChange={setShowGoogleWildfires} id="google-wildfires-toggle" className="scale-75 data-[state=checked]:bg-orange-600" />
-      </div>
-      <div className="bg-background/65 backdrop-blur-md hover:bg-background/85 transition-all duration-300 rounded-md shadow-md border border-border/50">
-        <Select value={hotspotArea} onValueChange={(v) => setHotspotArea(v)}>
-          <SelectTrigger className="w-[130px] h-9 text-xs bg-transparent border-0">
-            <SelectValue placeholder="Cakupan Wilayah" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="kukar">Kutai Kartanegara</SelectItem>
-            <SelectItem value="kaltim">Kaltim (Provinsi)</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-      <div className="bg-background/65 backdrop-blur-md hover:bg-background/85 transition-all duration-300 rounded-md shadow-md border border-border/50">
-        <Select value={hotspotTimeRange.toString()} onValueChange={(v) => setHotspotTimeRange(Number(v))}>
-          <SelectTrigger className="w-[140px] h-9 text-xs bg-transparent border-0">
-            <SelectValue placeholder="Waktu Hotspot" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="12">12 Jam Terakhir</SelectItem>
-            <SelectItem value="24">24 Jam Terakhir</SelectItem>
-            <SelectItem value="48">48 Jam Terakhir</SelectItem>
-            <SelectItem value="0">Semua Waktu</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-      <div className="bg-background/65 backdrop-blur-md hover:bg-background/85 transition-all duration-300 rounded-md shadow-md border border-border/50">
-        <Select value={activeConfidenceFilter} onValueChange={(v: any) => setActiveConfidenceFilter(v)}>
-          <SelectTrigger className="w-[140px] h-9 text-xs bg-transparent border-0">
-            <SelectValue placeholder="Confidence Hotspot" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Semua Confidence</SelectItem>
-            <SelectItem value="high">High Confidence</SelectItem>
-            <SelectItem value="medium">Medium Confidence</SelectItem>
-            <SelectItem value="low">Low Confidence</SelectItem>
-          </SelectContent>
-        </Select>
       </div>
     </div>
   );
@@ -904,11 +571,8 @@ function AdminDashboard() {
               selectedMarkerId={selectedItem?.id}
               onMarkerClick={handleItemClick}
               showProtectedArea={showProtectedArea}
-              showGoogleWildfires={showGoogleWildfires}
-              showRealtime={true}
               center={selectedItem?.latitude && selectedItem?.longitude ? { lat: selectedItem.latitude, lng: selectedItem.longitude } : undefined}
               zoom={selectedItem ? 14 : undefined}
-              activeConfidenceFilter={activeConfidenceFilter}
             />
         </div>
         <Card className="lg:col-span-1 flex flex-col overflow-hidden h-full max-h-[calc(100vh-13rem)]">
@@ -933,11 +597,8 @@ function AdminDashboard() {
               selectedMarkerId={selectedItem?.id}
               onMarkerClick={handleItemClick}
               showProtectedArea={showProtectedArea}
-              showGoogleWildfires={showGoogleWildfires}
-              showRealtime={true}
               center={selectedItem?.latitude && selectedItem?.longitude ? { lat: selectedItem.latitude, lng: selectedItem.longitude } : undefined}
               zoom={selectedItem ? 14 : undefined}
-              activeConfidenceFilter={activeConfidenceFilter}
             />
           </div>
         )}
@@ -984,7 +645,7 @@ function AdminDashboard() {
                   ) : (
                       <div className="space-y-1 p-2">
                           {recentActivityData.map(item => {
-                              const Icon = item.itemType === 'Pertambangan' ? Landmark : item.itemType === 'Perkebunan' ? GanttChartSquare : item.itemType === 'Lainnya' ? FolderGit2 : item.itemType === 'Hotspot NASA' ? Flame : ShieldHalf;
+                              const Icon = item.itemType === 'Pertambangan' ? Landmark : item.itemType === 'Perkebunan' ? GanttChartSquare : item.itemType === 'Lainnya' ? FolderGit2 : ShieldHalf;
                               const date = item.date ? (typeof (item.date as any).toDate === 'function' ? (item.date as any).toDate() : new Date((item.date as any).seconds ? (item.date as any).seconds * 1000 : item.date as any)) : undefined;
                               const isSelected = selectedItem?.id === item.id;
                               return (

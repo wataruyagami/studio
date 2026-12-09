@@ -35,8 +35,6 @@ import { isRouteAllowedForUser, getDefaultRouteForUser } from '@/lib/role-permis
 
 const PUBLIC_ROUTES = ['/login', '/register'];
 
-import { EmergencyWildfireAlert } from '@/components/emergency-wildfire-alert';
-
 function AppBody({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -99,7 +97,6 @@ function AppBody({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex flex-col min-h-screen lg:h-screen">
       <Header />
-      <EmergencyWildfireAlert />
       <main className="flex-1 overflow-y-auto lg:overflow-hidden pb-2 mb-1">
         <div className="h-full m-0.5">{children}</div>
       </main>
