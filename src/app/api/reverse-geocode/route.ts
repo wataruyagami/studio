@@ -58,6 +58,54 @@ async function fetchNominatim(lat: string, lng: string): Promise<ReverseGeoResul
   }
 }
 
+async function fetchOpnaviReverseGeocode(lat: string, lng: string): Promise<ReverseGeoResult | null> {
+  const opnaviKey =
+    process.env.OPNAVI_WEB_SERVICE_KEY || '02473889e262cbd4a895540d9b89a57c';
+  if (!opnaviKey) return null;
+
+  try {
+    const res = await fetch(
+      `https://sg-restapi.opnavi.com/v3/geocode/regeo?key=${encodeURIComponent(opnaviKey)}&location=${encodeURIComponent(`${lng},${lat}`)}&extensions=all&output=json`,
+      { cache: 'no-store' }
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (data?.status !== '1' || !data?.regeocode) return null;
+
+    const comp = data.regeocode.addressComponent || {};
+    const strOrDash = (val: any) =>
+      typeof val === 'string' && val.trim() !== '' ? val.trim() : '-';
+
+    const street = strOrDash(comp.streetNumber?.street);
+    const township = strOrDash(comp.township);
+    const desa = township !== '-' ? township : street;
+    const kecamatan = strOrDash(comp.district);
+    const kabupaten = strOrDash(comp.city);
+    const provinsi = strOrDash(comp.province);
+    const formatted =
+      typeof data.regeocode.formatted_address === 'string' &&
+      data.regeocode.formatted_address.trim() !== ''
+        ? data.regeocode.formatted_address.trim()
+        : [street !== '-' ? street : '', kecamatan !== '-' ? kecamatan : '', kabupaten !== '-' ? kabupaten : '', provinsi !== '-' ? provinsi : '']
+            .filter(Boolean)
+            .join(', ');
+
+    if (desa === '-' && kecamatan === '-' && kabupaten === '-' && provinsi === '-') {
+      return null;
+    }
+
+    return {
+      desa,
+      kecamatan,
+      kabupaten,
+      provinsi,
+      displayName: formatted || undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const lat = searchParams.get('lat');
@@ -74,9 +122,12 @@ export async function GET(request: Request) {
 
   let result: ReverseGeoResult | null = null;
 
-  // 1. Try Google Geocoding API if not known blocked
+  // 1. Primary: Opnavi / AMAP International Web Service API
+  result = await fetchOpnaviReverseGeocode(lat, lng);
+
+  // 2. Fallback: Google Geocoding API if configured and not blocked
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || process.env.GOOGLE_MAPS_API_KEY;
-  if (apiKey && !googleGeocodingBlocked) {
+  if (!result && apiKey && !googleGeocodingBlocked) {
     try {
       const res = await fetch(
         `https://maps.googleapis.com/maps/api/geocode/json?latlng=${encodeURIComponent(lat)},${encodeURIComponent(lng)}&key=${apiKey}&language=id`,

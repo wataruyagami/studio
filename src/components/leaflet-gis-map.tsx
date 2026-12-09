@@ -5,7 +5,13 @@ import 'leaflet/dist/leaflet.css';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type LType from 'leaflet';
 import { Button } from './ui/button';
-import { Layers, LocateFixed, Lock, Hand, Plus, Minus, Moon, Sun, Compass, Map as MapIcon, Mountain, Satellite } from 'lucide-react';
+import { Layers, LocateFixed, Lock, Hand, Plus, Minus, Moon, Sun, Compass, Map as MapIcon, Mountain, Satellite, Search, X, Box } from 'lucide-react';
+import dynamic from 'next/dynamic';
+
+const OpnaviMapOverlay = dynamic(
+  () => import('./opnavi-map-overlay').then((m) => m.OpnaviMapOverlay),
+  { ssr: false }
+);
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { useCookieState } from '@/lib/cookie-utils';
@@ -60,20 +66,21 @@ interface LeafletGisMapProps {
   onHguSelect?: (id: string | null) => void;
 }
 
-export type OsmMapStyle = 'dark' | 'voyager' | 'light' | 'osm' | 'topo' | 'satellite';
+export type OsmMapStyle = 'dark' | 'voyager' | 'light' | 'osm' | 'topo' | 'satellite' | 'opnavi';
 
 const OSM_MAP_STYLES: Array<{
   id: OsmMapStyle;
   label: string;
   description: string;
-  icon: 'moon' | 'compass' | 'sun' | 'map' | 'mountain' | 'satellite';
+  icon: 'moon' | 'compass' | 'sun' | 'map' | 'mountain' | 'satellite' | 'box';
 }> = [
+  { id: 'voyager', label: 'Voyager', description: 'CARTO Voyager Vector', icon: 'compass' },
   { id: 'dark', label: 'Dark', description: 'CARTO Dark Matter', icon: 'moon' },
-  { id: 'voyager', label: 'Voyager', description: 'CARTO Voyager', icon: 'compass' },
   { id: 'light', label: 'Light', description: 'CARTO Positron', icon: 'sun' },
   { id: 'osm', label: 'OSM', description: 'OpenStreetMap Standar', icon: 'map' },
   { id: 'topo', label: 'Topo', description: 'OpenTopoMap Kontur', icon: 'mountain' },
   { id: 'satellite', label: 'Satelit', description: 'Esri World Imagery + Batas', icon: 'satellite' },
+  { id: 'opnavi', label: '3D Opnavi', description: 'Opnavi AMAP 3D Vector', icon: 'box' },
 ];
 
 function normalizeOsmStyle(val: string): OsmMapStyle {
@@ -521,6 +528,50 @@ export function LeafletGisMap({
   const [rawMapStyle, setMapStyle] = useCookieState<string>('app_map_type_id', 'voyager');
   const mapStyle = normalizeOsmStyle(rawMapStyle);
   const [mapReady, setMapReady] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [placeQuery, setPlaceQuery] = useState('');
+  const [placeResults, setPlaceResults] = useState<Array<{ id: string; name: string; address: string; lat: number; lng: number }>>([]);
+  const [isSearchingPlace, setIsSearchingPlace] = useState(false);
+  const [opnaviView, setOpnaviView] = useState<{ center: { lat: number; lng: number }; zoom: number }>({
+    center: center || { lat: KUKAR_CENTER[0], lng: KUKAR_CENTER[1] },
+    zoom: zoom || 8,
+  });
+
+  useEffect(() => {
+    if (center) {
+      setOpnaviView((prev) => ({ center, zoom: zoom ?? prev.zoom }));
+    } else if (zoom !== undefined) {
+      setOpnaviView((prev) => ({ ...prev, zoom }));
+    }
+  }, [center?.lat, center?.lng, zoom]);
+
+  useEffect(() => {
+    const q = placeQuery.trim();
+    if (!searchOpen || q.length < 2) {
+      setPlaceResults([]);
+      return;
+    }
+    let active = true;
+    const timer = setTimeout(async () => {
+      setIsSearchingPlace(true);
+      try {
+        const res = await fetch(`/api/opnavi-search?q=${encodeURIComponent(q)}`);
+        if (res.ok && active) {
+          const data = await res.json();
+          setPlaceResults(Array.isArray(data?.results) ? data.results : []);
+        }
+      } catch {
+        if (active) setPlaceResults([]);
+      } finally {
+        if (active) setIsSearchingPlace(false);
+      }
+    }, 300);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [placeQuery, searchOpen]);
 
   const onFeatureSelectRef = useRef(onFeatureSelect);
   onFeatureSelectRef.current = onFeatureSelect;
@@ -1333,42 +1384,127 @@ export function LeafletGisMap({
           }
         `
       }} />
-      <div ref={containerRef} className="w-full h-full min-h-[250px]" />
+      <div ref={containerRef} className={cn('w-full h-full min-h-[250px]', mapStyle === 'opnavi' && 'hidden')} />
+      {mapStyle === 'opnavi' && (
+        <div className="w-full h-full min-h-[250px]">
+          <OpnaviMapOverlay
+            center={opnaviView.center}
+            zoom={opnaviView.zoom}
+            markers={markers}
+            selectedMarkerId={selectedMarkerId}
+            onMarkerClick={onMarkerClick}
+            isPanLocked={isPanLocked}
+          />
+        </div>
+      )}
 
-      {/* Top-right OSM Map Style Switcher */}
-      <div className="absolute top-3 right-3 z-[400] pointer-events-auto flex items-center gap-1 bg-background/85 backdrop-blur-md border border-border/60 rounded-lg p-1 shadow-md max-w-[calc(100%-1.5rem)] overflow-x-auto">
-        {OSM_MAP_STYLES.map((style) => {
-          const isActive = mapStyle === style.id;
-          const IconComponent =
-            style.icon === 'moon'
-              ? Moon
-              : style.icon === 'compass'
-              ? Compass
-              : style.icon === 'sun'
-              ? Sun
-              : style.icon === 'map'
-              ? MapIcon
-              : style.icon === 'mountain'
-              ? Mountain
-              : Satellite;
-          return (
-            <button
-              key={style.id}
-              type="button"
-              onClick={() => setMapStyle(style.id)}
-              title={style.description}
-              className={cn(
-                'flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap',
-                isActive
-                  ? 'bg-amber-500 text-slate-950 font-semibold shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-muted/70'
+      {/* Top-right Map Style Switcher & Opnavi Place Search */}
+      <div className="absolute top-3 right-3 z-[400] pointer-events-auto flex flex-col items-end gap-1.5 max-w-[calc(100%-1.5rem)]">
+        <div className="flex items-center gap-1 bg-background/85 backdrop-blur-md border border-border/60 rounded-lg p-1 shadow-md max-w-full overflow-x-auto">
+          <button
+            type="button"
+            onClick={() => setSearchOpen((o) => !o)}
+            title="Cari Lokasi / Alamat (Opnavi API)"
+            className={cn(
+              'flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap',
+              searchOpen
+                ? 'bg-sky-500 text-white font-semibold shadow-sm'
+                : 'text-muted-foreground hover:text-foreground hover:bg-muted/70'
+            )}
+          >
+            <Search className="h-3 w-3 flex-shrink-0" />
+            <span className="hidden sm:inline">Cari</span>
+          </button>
+          <span className="h-4 w-px bg-border/60 mx-0.5 flex-shrink-0" />
+          {OSM_MAP_STYLES.map((style) => {
+            const isActive = mapStyle === style.id;
+            const IconComponent =
+              style.icon === 'moon'
+                ? Moon
+                : style.icon === 'compass'
+                ? Compass
+                : style.icon === 'sun'
+                ? Sun
+                : style.icon === 'map'
+                ? MapIcon
+                : style.icon === 'mountain'
+                ? Mountain
+                : style.icon === 'box'
+                ? Box
+                : Satellite;
+            return (
+              <button
+                key={style.id}
+                type="button"
+                onClick={() => setMapStyle(style.id)}
+                title={style.description}
+                className={cn(
+                  'flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap',
+                  isActive
+                    ? 'bg-amber-500 text-slate-950 font-semibold shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/70'
+                )}
+              >
+                <IconComponent className="h-3 w-3 flex-shrink-0" />
+                <span>{style.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {searchOpen && (
+          <div className="w-64 sm:w-72 bg-background/95 backdrop-blur-md border border-border/70 rounded-lg shadow-xl p-2 space-y-1.5">
+            <div className="flex items-center gap-1.5">
+              <Search className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
+              <input
+                type="text"
+                value={placeQuery}
+                onChange={(e) => setPlaceQuery(e.target.value)}
+                placeholder="Cari lokasi, desa, kecamatan..."
+                className="w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
+                autoFocus
+              />
+              {placeQuery && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPlaceQuery('');
+                    setPlaceResults([]);
+                  }}
+                  className="text-muted-foreground hover:text-foreground"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
               )}
-            >
-              <IconComponent className="h-3 w-3 flex-shrink-0" />
-              <span>{style.label}</span>
-            </button>
-          );
-        })}
+            </div>
+            {isSearchingPlace && (
+              <div className="text-[11px] text-muted-foreground px-1 py-1">Mencari lokasi...</div>
+            )}
+            {placeResults.length > 0 && (
+              <div className="max-h-48 overflow-y-auto divide-y divide-border/40 border-t border-border/40 pt-1">
+                {placeResults.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      mapRef.current?.setView([item.lat, item.lng], 14, { animate: true });
+                      setOpnaviView({ center: { lat: item.lat, lng: item.lng }, zoom: 14 });
+                      setSearchOpen(false);
+                      toastRef.current({
+                        title: item.name,
+                        description: item.address,
+                      });
+                    }}
+                    className="w-full text-left px-1.5 py-1.5 hover:bg-muted/70 rounded transition-colors"
+                  >
+                    <div className="text-xs font-medium text-foreground truncate">{item.name}</div>
+                    <div className="text-[10px] text-muted-foreground truncate">{item.address}</div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Bottom-right Controls */}
@@ -1418,7 +1554,13 @@ export function LeafletGisMap({
             type="button"
             variant="ghost"
             size="icon"
-            onClick={() => mapRef.current?.zoomIn()}
+            onClick={() => {
+              if (mapStyle === 'opnavi') {
+                setOpnaviView((prev) => ({ ...prev, zoom: Math.min(19, prev.zoom + 1) }));
+              } else {
+                mapRef.current?.zoomIn();
+              }
+            }}
             className="h-9 w-9 rounded-none hover:bg-muted/80 text-foreground"
             title="Perbesar"
           >
@@ -1428,7 +1570,13 @@ export function LeafletGisMap({
             type="button"
             variant="ghost"
             size="icon"
-            onClick={() => mapRef.current?.zoomOut()}
+            onClick={() => {
+              if (mapStyle === 'opnavi') {
+                setOpnaviView((prev) => ({ ...prev, zoom: Math.max(3, prev.zoom - 1) }));
+              } else {
+                mapRef.current?.zoomOut();
+              }
+            }}
             className="h-9 w-9 rounded-none hover:bg-muted/80 text-foreground"
             title="Perkecil"
           >
