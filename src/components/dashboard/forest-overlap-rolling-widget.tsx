@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { Badge } from '@/components/ui/badge';
 import { Trees, AlertTriangle, Pause, Play, MapPin } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -10,6 +9,8 @@ export interface ForestOverlapItem {
   type: 'IUP' | 'HGU';
   id: string;
   name: string;
+  badanUsaha?: string;
+  alamat?: string;
   izin: string;
   komoditas: string;
   kabupaten: string;
@@ -28,13 +29,12 @@ interface ForestOverlapSummary {
 }
 
 interface ForestOverlapRollingWidgetProps {
-  onFocusCoordinate?: (lat: number, lng: number) => void;
+  onSelectOverlap?: (item: ForestOverlapItem) => void;
 }
 
 export function ForestOverlapRollingWidget({
-  onFocusCoordinate,
+  onSelectOverlap,
 }: ForestOverlapRollingWidgetProps) {
-  const router = useRouter();
   const [summary, setSummary] = useState<ForestOverlapSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isPaused, setIsPaused] = useState(false);
@@ -143,11 +143,7 @@ export function ForestOverlapRollingWidget({
               key={`${item.type}-${item.id}-${idx}`}
               type="button"
               onClick={() => {
-                const targetBase = item.type === 'IUP' ? '/data-iup' : '/data-hgu';
-                router.push(`${targetBase}?focusId=${encodeURIComponent(item.id)}&forestOverlay=1`);
-                if (onFocusCoordinate && item.center?.length === 2) {
-                  onFocusCoordinate(item.center[0], item.center[1]);
-                }
+                onSelectOverlap?.(item);
               }}
               className={cn(
                 'w-full text-left rounded-md border px-2 py-1.5 transition-all duration-300 flex items-start gap-2',
@@ -155,7 +151,7 @@ export function ForestOverlapRollingWidget({
                   ? 'bg-amber-500/10 border-amber-500/50 shadow-sm'
                   : 'bg-background/50 border-border/50 hover:bg-muted/60 opacity-90'
               )}
-              title="Klik untuk fokus ke lokasi irisan di peta"
+              title="Klik untuk tampilkan overlay IUP/HGU & detail AI di Dashboard"
             >
               <span
                 className={cn(
@@ -192,7 +188,7 @@ export function ForestOverlapRollingWidget({
         <span>
           Menampilkan {activeIndex + 1} / {items.length} data terdeteksi
         </span>
-        <span className="text-emerald-400/90">Klik baris untuk fokus peta</span>
+        <span className="text-emerald-400/90">Klik baris untuk fokus overlay &amp; detail AI</span>
       </div>
     </div>
   );

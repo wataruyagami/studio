@@ -58,7 +58,7 @@ type MapComponentProps = {
   wiupFitBoundsKey?: number;
   filteredWiupIds?: Set<string> | null;
   selectedFeatureId?: string | null;
-  onFeatureSelect?: (id: string | null) => void;
+  onFeatureSelect?: (id: string | null, feature?: any) => void;
   filterProvinsi?: string;
   filterKabupaten?: string;
   filterJenisIzin?: string;
@@ -66,8 +66,10 @@ type MapComponentProps = {
   showHgu?: boolean;
   hguFilters?: HguFilterState;
   selectedHguId?: string | null;
-  onHguSelect?: (id: string | null) => void;
+  onHguSelect?: (id: string | null, feature?: any) => void;
   initialForestHatch?: boolean;
+  showForestHatch?: boolean;
+  onForestHatchChange?: (value: boolean) => void;
 };
 
 
@@ -272,6 +274,8 @@ export function MapComponent({
   selectedHguId = null,
   onHguSelect,
   initialForestHatch = false,
+  showForestHatch,
+  onForestHatchChange,
 }: MapComponentProps) {
   const [internalCenter, setInternalCenter] = useState<{ lat: number; lng: number }>(
     center || KUTAI_KARTANEGARA_CENTER
@@ -315,6 +319,8 @@ export function MapComponent({
         selectedHguId={selectedHguId}
         onHguSelect={onHguSelect}
         initialForestHatch={initialForestHatch}
+        showForestHatch={showForestHatch}
+        onForestHatchChange={onForestHatchChange}
       />
       {!showProtectedArea && !hideLegend && (
         <SectorLegend markers={validMarkers} />

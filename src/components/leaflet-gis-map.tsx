@@ -49,7 +49,7 @@ interface LeafletGisMapProps {
   wiupFitBoundsKey?: number;
   filteredWiupIds?: Set<string> | null;
   selectedFeatureId?: string | null;
-  onFeatureSelect?: (id: string | null) => void;
+  onFeatureSelect?: (id: string | null, feature?: any) => void;
   filterProvinsi?: string;
   filterKabupaten?: string;
   filterJenisIzin?: string;
@@ -57,8 +57,10 @@ interface LeafletGisMapProps {
   showHgu?: boolean;
   hguFilters?: HguFilterState;
   selectedHguId?: string | null;
-  onHguSelect?: (id: string | null) => void;
+  onHguSelect?: (id: string | null, feature?: any) => void;
   initialForestHatch?: boolean;
+  showForestHatch?: boolean;
+  onForestHatchChange?: (value: boolean) => void;
 }
 
 export type OsmMapStyle = 'dark' | 'light';
@@ -486,6 +488,8 @@ export function LeafletGisMap({
   selectedHguId = null,
   onHguSelect,
   initialForestHatch = false,
+  showForestHatch: controlledForestHatch,
+  onForestHatchChange,
 }: LeafletGisMapProps) {
   const { toast } = useToast();
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -503,6 +507,7 @@ export function LeafletGisMap({
   const geoJsonLayerRef = useRef<LType.GeoJSON | null>(null);
   const hguLayerRef = useRef<LType.GeoJSON | null>(null);
   const hguFeaturesRef = useRef<any[]>([]);
+  const selectedHguFeatureRef = useRef<any | null>(null);
   const lastOpenedHguIdRef = useRef<string | null>(null);
   const onHguSelectRef = useRef(onHguSelect);
   onHguSelectRef.current = onHguSelect;
@@ -521,7 +526,15 @@ export function LeafletGisMap({
 
   const [showProvinces, setShowProvinces] = useCookieState<boolean>('app_show_osm_provinces', true);
   const [focusedProvinceId, setFocusedProvinceId] = useState<string | null>(null);
-  const [showForestHatch, setShowForestHatch] = useCookieState<boolean>('app_show_forest_hatch', false);
+  const [internalForestHatch, setInternalForestHatch] = useCookieState<boolean>('app_show_forest_hatch', false);
+  const showForestHatch = controlledForestHatch !== undefined ? controlledForestHatch : internalForestHatch;
+  const setShowForestHatch = React.useCallback(
+    (val: boolean) => {
+      setInternalForestHatch(val);
+      onForestHatchChange?.(val);
+    },
+    [setInternalForestHatch, onForestHatchChange]
+  );
 
   useEffect(() => {
     if (initialForestHatch) {
@@ -757,6 +770,10 @@ export function LeafletGisMap({
           // Ignore teardown errors
         }
       }
+      hatchedRendererRef.current = null;
+      forestHatchLayerRef.current = null;
+      geoJsonLayerRef.current = null;
+      hguLayerRef.current = null;
       setMapReady(false);
     };
   }, []);
@@ -764,9 +781,13 @@ export function LeafletGisMap({
   // 2. Sync external center & zoom
   useEffect(() => {
     if (!mapReady || !isMapAlive(mapRef.current) || !center) return;
-    mapRef.current.setView([center.lat, center.lng], zoom || mapRef.current.getZoom(), {
-      animate: false,
-    });
+    try {
+      mapRef.current.setView([center.lat, center.lng], zoom || mapRef.current.getZoom(), {
+        animate: false,
+      });
+    } catch {
+      // Ignore transient setView errors during unmount
+    }
   }, [mapReady, center?.lat, center?.lng, zoom]);
 
   // 3. Sync Base Tile Layer (OSM & CARTO style variations)
@@ -937,7 +958,10 @@ export function LeafletGisMap({
       const HatchedCanvas = (L.Canvas as any).extend({
         _fillStroke: function (ctx: CanvasRenderingContext2D, layer: any) {
           (L.Canvas.prototype as any)._fillStroke.call(this, ctx, layer);
-          if (layer?.options?.hatchColor && !layer._empty()) {
+          if (!ctx || !layer?.options?.hatchColor) return;
+          const isEmpty = typeof layer._empty === 'function' ? layer._empty() : false;
+          if (isEmpty) return;
+          try {
             if (!this._hatchPatterns) this._hatchPatterns = new Map();
             const hatchKey = layer.options.hatchColor;
             let pattern = this._hatchPatterns.get(hatchKey);
@@ -965,6 +989,8 @@ export function LeafletGisMap({
               ctx.fill(layer.options.fillRule || 'evenodd');
               ctx.restore();
             }
+          } catch {
+            // Ignore transient canvas hatch redraw errors
           }
         },
       });
@@ -1149,7 +1175,7 @@ export function LeafletGisMap({
     const L = leafletRef.current;
     const map = mapRef.current;
     const collection = activeCollectionRef.current;
-    if (!L || !map || !collection || !showWiup) return;
+    if (!L || !isMapAlive(map) || !collection || !showWiup) return;
 
     const matching = collection.features.filter(matchesFilters);
     let featuresToRender = matching;
@@ -1214,7 +1240,7 @@ export function LeafletGisMap({
             const clickLng = e.latlng.lng;
             lastOpenedFeatureIdRef.current = featId;
             if (onFeatureSelectRef.current && featId) {
-              onFeatureSelectRef.current(featId);
+              onFeatureSelectRef.current(featId, feature);
             }
             const content = createIupPopupElement(feature?.properties || null, clickLat, clickLng, notifyCopy);
             openStandalonePopup(clickLat, clickLng, content);
@@ -1393,7 +1419,7 @@ export function LeafletGisMap({
   const renderHguLayer = (features: any[]) => {
     const L = leafletRef.current;
     const map = mapRef.current;
-    if (!L || !map || !showHgu) return;
+    if (!L || !isMapAlive(map) || !showHgu) return;
 
     hguFeaturesRef.current = features;
     if (hguLayerRef.current) {
@@ -1426,7 +1452,7 @@ export function LeafletGisMap({
             L.DomEvent.stopPropagation(e);
             lastOpenedHguIdRef.current = featId;
             if (onHguSelectRef.current && featId) {
-              onHguSelectRef.current(featId);
+              onHguSelectRef.current(featId, feature);
             }
             const content = createHguPopupElement(
               feature?.properties || null,
@@ -1483,7 +1509,15 @@ export function LeafletGisMap({
         const fc = await res.json();
         if (!isMounted) return;
         const feats = Array.isArray(fc?.features) ? fc.features : [];
-        renderHguLayer(feats);
+        const selFeat = selectedHguFeatureRef.current;
+        const mergedFeats =
+          selFeat &&
+          selectedHguIdRef.current &&
+          String(selFeat.id ?? selFeat.properties?.objectid ?? '') === String(selectedHguIdRef.current) &&
+          !feats.some((f: any) => String(f.id ?? f.properties?.objectid ?? '') === String(selectedHguIdRef.current))
+            ? [...feats, selFeat]
+            : feats;
+        renderHguLayer(mergedFeats);
       } catch (err: any) {
         if (err?.name !== 'AbortError') {
           console.warn('HGU viewport fetch failed:', err);
@@ -1525,6 +1559,7 @@ export function LeafletGisMap({
 
     if (!selectedHguId) {
       lastOpenedHguIdRef.current = null;
+      selectedHguFeatureRef.current = null;
       if (activePopupRef.current) {
         map.closePopup(activePopupRef.current);
         activePopupRef.current = null;
@@ -1558,6 +1593,7 @@ export function LeafletGisMap({
       }
       if (!isMounted || !target || !mapRef.current) return;
 
+      selectedHguFeatureRef.current = target;
       const merged = hguFeaturesRef.current.some((f) => String(f.id) === String(target.id))
         ? hguFeaturesRef.current
         : [...hguFeaturesRef.current, target];

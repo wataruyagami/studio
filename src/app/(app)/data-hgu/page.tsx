@@ -221,7 +221,7 @@ export default function DataHGUPage() {
 
   const selectedItem = useMemo(() => {
     if (!selectedFeatureId) return null;
-    return hguItems.find((d) => d.id === selectedFeatureId) || null;
+    return hguItems.find((d) => String(d.id) === String(selectedFeatureId)) || null;
   }, [hguItems, selectedFeatureId]);
 
   return (
@@ -361,7 +361,7 @@ export default function DataHGUPage() {
             />
 
             {/* Compact HGU Polygon Color Legend */}
-            <div className="absolute bottom-3 left-3 z-10 bg-background/85 backdrop-blur-md rounded-lg border border-border/60 shadow-md px-2.5 py-2 max-w-[240px] pointer-events-auto">
+            <div className="absolute bottom-3 left-3 z-[400] bg-background/85 backdrop-blur-md rounded-lg border border-border/60 shadow-md px-2.5 py-2 max-w-[240px] pointer-events-auto">
               <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
                 <Layers className="h-3 w-3 text-emerald-500" />
                 <span>Legenda Poligon HGU</span>

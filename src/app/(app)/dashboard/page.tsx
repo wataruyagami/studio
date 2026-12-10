@@ -2,7 +2,7 @@
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Landmark, GanttChartSquare, FolderGit2, CheckCircle, List, FileText, ShieldHalf, AlertTriangle, Trees, ShieldCheck, Loader2, Maximize2, Minimize2 } from "lucide-react";
+import { Landmark, GanttChartSquare, FolderGit2, CheckCircle, List, FileText, ShieldHalf, AlertTriangle, Trees, ShieldCheck, Maximize2, Minimize2, Layers, X, ExternalLink, MapPin, Building2, Scale } from "lucide-react";
 import { MapComponent } from "@/components/map";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
@@ -28,10 +28,26 @@ import { LaporanPolisiDetail } from "@/components/laporan-polisi/laporan-polisi-
 import { Badge } from "@/components/ui/badge";
 import { ObjectBarChart } from "@/components/dashboard/object-bar-chart";
 import { CaseStatusLineChart } from "@/components/dashboard/case-status-line-chart";
-import { ForestOverlapRollingWidget } from "@/components/dashboard/forest-overlap-rolling-widget";
+import { ForestOverlapRollingWidget, type ForestOverlapItem } from "@/components/dashboard/forest-overlap-rolling-widget";
+import { ForestOverlapAiBox } from "@/components/shared/forest-overlap-ai-box";
 
 
 import { useCookieState } from '@/lib/cookie-utils';
+
+interface SelectedSpatialOverlay {
+  type: 'IUP' | 'HGU';
+  id: string;
+  name: string;
+  badanUsaha?: string;
+  alamat?: string;
+  izin?: string;
+  komoditas?: string;
+  kabupaten?: string;
+  provinsi?: string;
+  luas?: string;
+  koordinat?: string;
+  forestSkema?: string;
+}
 
 function StatusBadge({ status }: { status: CriminalCase['status_perkara'] }) {
   const variant: 'default' | 'secondary' | 'destructive' | 'outline' =
@@ -61,8 +77,12 @@ function AdminDashboard() {
   const { firestore } = useFirebase();
   const { user } = useUser();
   const [selectedItem, setSelectedItem] = useState<any | null>(null);
+  const [selectedSpatial, setSelectedSpatial] = useState<SelectedSpatialOverlay | null>(null);
   const [focusCoord, setFocusCoord] = useState<{ lat: number; lng: number } | null>(null);
   const [showProtectedArea, setShowProtectedArea] = useCookieState<boolean>('app_show_protected_area', true);
+  const [showIupOverlay, setShowIupOverlay] = useCookieState<boolean>('app_dashboard_show_iup', false);
+  const [showHguOverlay, setShowHguOverlay] = useCookieState<boolean>('app_dashboard_show_hgu', false);
+  const [showForestHatch, setShowForestHatch] = useCookieState<boolean>('app_dashboard_show_forest_hatch', false);
   const [isMapFullscreen, setIsMapFullscreen] = useState(false);
   
   const [listTypeFilter, setListTypeFilter] = useCookieState<string>('app_dashboard_list_filter', 'all');
@@ -235,10 +255,97 @@ function AdminDashboard() {
     }
     const item = combinedData.find(d => d.id === itemId);
     if (item) {
+      setSelectedSpatial(null);
       setSelectedItem((prev: any) => prev?.id === itemId ? null : item);
       setMobileTab('detail');
     }
-  }, [combinedData]);
+  }, [combinedData, setMobileTab]);
+
+  const handleSelectOverlap = useCallback((item: ForestOverlapItem) => {
+    setSelectedItem(null);
+    setSelectedSpatial({
+      type: item.type,
+      id: item.id,
+      name: item.name,
+      badanUsaha: item.badanUsaha,
+      alamat: item.alamat,
+      izin: item.izin,
+      komoditas: item.komoditas,
+      kabupaten: item.kabupaten,
+      provinsi: item.provinsi,
+      luas: item.luasTotalHa != null ? String(item.luasTotalHa) : undefined,
+      koordinat: item.center?.length === 2 ? `${item.center[0].toFixed(5)}, ${item.center[1].toFixed(5)}` : undefined,
+      forestSkema: item.forestSkema,
+    });
+    if (item.type === 'IUP') {
+      setShowIupOverlay(true);
+    } else {
+      setShowHguOverlay(true);
+    }
+    setShowForestHatch(true);
+    if (item.center?.length === 2) {
+      setFocusCoord({ lat: item.center[0], lng: item.center[1] });
+    }
+  }, [setShowIupOverlay, setShowHguOverlay, setShowForestHatch]);
+
+  const handleDashboardIupSelect = useCallback((id: string | null, feature?: any) => {
+    if (!id) {
+      setSelectedSpatial((prev) => (prev?.type === 'IUP' ? null : prev));
+      return;
+    }
+    const p = feature?.properties || {};
+    setSelectedItem(null);
+    setSelectedSpatial({
+      type: 'IUP',
+      id: String(id),
+      name: String(p.nama_usaha || p.NAMA_USAHA || p.nama_perusahaan || `IUP #${id}`),
+      badanUsaha: p.badan_usah || p.badan_usaha || undefined,
+      alamat: p.alamat || p.lokasi || undefined,
+      izin: p.jenis_izin || p.JENIS_IZIN || undefined,
+      komoditas: p.komoditas || p.KOMODITAS || undefined,
+      kabupaten: p.nama_kab || p.kabupaten || undefined,
+      provinsi: p.nama_prov || p.provinsi || undefined,
+      luas: p.luas_sk != null ? String(p.luas_sk) : p.luas != null ? String(p.luas) : undefined,
+      koordinat: p.koordinat || undefined,
+    });
+  }, []);
+
+  const handleDashboardHguSelect = useCallback((id: string | null, feature?: any) => {
+    if (!id) {
+      setSelectedSpatial((prev) => (prev?.type === 'HGU' ? null : prev));
+      return;
+    }
+    const p = feature?.properties || {};
+    setSelectedItem(null);
+    setSelectedSpatial({
+      type: 'HGU',
+      id: String(id),
+      name: String(p.keterangan || p.ktgr_ktdsn || p.skema || `HGU #${id}`),
+      badanUsaha: 'Konsesi HGU / Perkebunan',
+      alamat: [p.kab_kota || p.kabupaten, p.provinsi].filter(Boolean).join(', ') || undefined,
+      izin: p.ktgr_ktdsn || p.kategori || undefined,
+      komoditas: p.skema || undefined,
+      kabupaten: p.kab_kota || p.kabupaten || undefined,
+      provinsi: p.provinsi || undefined,
+      luas: p.luas != null ? String(p.luas) : undefined,
+      koordinat: p.koordinat || undefined,
+      forestSkema: p.skema || undefined,
+    });
+  }, []);
+
+  const handleToggleIupOverlay = useCallback((checked: boolean) => {
+    setShowIupOverlay(checked);
+    if (!checked) {
+      setSelectedSpatial((prev) => (prev?.type === 'IUP' ? null : prev));
+    }
+  }, [setShowIupOverlay]);
+
+  const handleToggleHguOverlay = useCallback((checked: boolean) => {
+    setShowHguOverlay(checked);
+    if (!checked) {
+      setSelectedSpatial((prev) => (prev?.type === 'HGU' ? null : prev));
+    }
+  }, [setShowHguOverlay]);
 
   useEffect(() => {
     if (selectedItem) {
@@ -250,6 +357,120 @@ function AdminDashboard() {
   }, [selectedItem, combinedData]);
   
   const renderDetailView = () => {
+    if (selectedSpatial) {
+      const targetUrl =
+        selectedSpatial.type === 'IUP'
+          ? `/data-iup?focusId=${encodeURIComponent(selectedSpatial.id)}&forestOverlay=1`
+          : `/data-hgu?focusId=${encodeURIComponent(selectedSpatial.id)}&forestOverlay=1`;
+
+      return (
+        <div className="p-3.5 space-y-3">
+          <div className="flex items-start justify-between gap-2 pb-2 border-b border-border/60">
+            <div className="min-w-0 space-y-1">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <Badge
+                  variant="outline"
+                  className={cn(
+                    'text-[10px] font-bold uppercase tracking-wider px-1.5 py-0',
+                    selectedSpatial.type === 'IUP'
+                      ? 'border-amber-500/60 bg-amber-500/15 text-amber-300'
+                      : 'border-emerald-500/60 bg-emerald-500/15 text-emerald-300'
+                  )}
+                >
+                  Overlay {selectedSpatial.type}
+                </Badge>
+                {selectedSpatial.izin && (
+                  <Badge variant="secondary" className="text-[10px] px-1.5 py-0 truncate max-w-[160px]">
+                    {selectedSpatial.izin}
+                  </Badge>
+                )}
+              </div>
+              <h3 className="text-sm font-bold leading-snug text-foreground break-words flex items-start gap-1.5">
+                <Building2 className="h-4 w-4 text-amber-400 mt-0.5 flex-shrink-0" />
+                <span>
+                  {selectedSpatial.badanUsaha && !selectedSpatial.name.startsWith(selectedSpatial.badanUsaha)
+                    ? `${selectedSpatial.badanUsaha} ${selectedSpatial.name}`
+                    : selectedSpatial.name}
+                </span>
+              </h3>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 flex-shrink-0"
+              onClick={() => setSelectedSpatial(null)}
+              title="Tutup detail & kembali ke ringkasan"
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            <div className="rounded-md bg-muted/40 border border-border/50 p-2">
+              <div className="text-[10px] text-muted-foreground flex items-center gap-1">
+                <MapPin className="h-3 w-3 text-sky-400" /> Kab / Kota
+              </div>
+              <div className="font-semibold truncate" title={selectedSpatial.kabupaten || '-'}>
+                {selectedSpatial.kabupaten || '-'}
+              </div>
+            </div>
+            <div className="rounded-md bg-muted/40 border border-border/50 p-2">
+              <div className="text-[10px] text-muted-foreground">Provinsi</div>
+              <div className="font-semibold truncate" title={selectedSpatial.provinsi || '-'}>
+                {selectedSpatial.provinsi || '-'}
+              </div>
+            </div>
+            <div className="rounded-md bg-muted/40 border border-border/50 p-2">
+              <div className="text-[10px] text-muted-foreground flex items-center gap-1">
+                <Layers className="h-3 w-3 text-amber-400" /> {selectedSpatial.type === 'IUP' ? 'Komoditas' : 'Skema'}
+              </div>
+              <div className="font-semibold truncate" title={selectedSpatial.komoditas || selectedSpatial.forestSkema || '-'}>
+                {selectedSpatial.komoditas || selectedSpatial.forestSkema || '-'}
+              </div>
+            </div>
+            <div className="rounded-md bg-muted/40 border border-border/50 p-2">
+              <div className="text-[10px] text-muted-foreground flex items-center gap-1">
+                <Scale className="h-3 w-3 text-emerald-400" /> Luas Area
+              </div>
+              <div className="font-semibold truncate">
+                {selectedSpatial.luas ? `${Number(selectedSpatial.luas).toLocaleString('id-ID')} Ha` : '-'}
+              </div>
+            </div>
+          </div>
+
+          <ForestOverlapAiBox
+            type={selectedSpatial.type}
+            id={selectedSpatial.id}
+            name={selectedSpatial.name}
+            alamat={selectedSpatial.alamat}
+            koordinat={selectedSpatial.koordinat}
+            kabupaten={selectedSpatial.kabupaten}
+            provinsi={selectedSpatial.provinsi}
+            komoditas={selectedSpatial.komoditas}
+          />
+
+          <div className="flex items-center gap-2 pt-2 border-t border-border/60">
+            <Button asChild size="sm" variant="default" className="flex-1 h-8 text-xs gap-1.5">
+              <Link href={targetUrl}>
+                <ExternalLink className="h-3.5 w-3.5" />
+                Buka Laman Data {selectedSpatial.type}
+              </Link>
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-8 text-xs"
+              onClick={() => setSelectedSpatial(null)}
+            >
+              Ringkasan
+            </Button>
+          </div>
+        </div>
+      );
+    }
+
     if (!selectedItem) {
       return (
         <div className="flex flex-col h-full p-4 space-y-4">
@@ -276,10 +497,7 @@ function AdminDashboard() {
                 </CardHeader>
                 <CardContent className="flex-1 -mt-3 pb-3">
                     <ForestOverlapRollingWidget
-                      onFocusCoordinate={(lat, lng) => {
-                        setSelectedItem(null);
-                        setFocusCoord({ lat, lng });
-                      }}
+                      onSelectOverlap={handleSelectOverlap}
                     />
                 </CardContent>
             </Card>
@@ -302,34 +520,72 @@ function AdminDashboard() {
   };
 
   const mapControlsElement = (
-    <div className="absolute top-2 right-14 z-10 flex flex-wrap justify-end gap-2 pointer-events-auto">
+    <div className="absolute top-3 left-3 z-[400] flex flex-wrap items-center gap-1.5 max-w-[calc(100%-14rem)] pointer-events-auto">
       {/* Tombol Fullscreen Maps */}
-      <div className="bg-background/65 backdrop-blur-md hover:bg-background/85 transition-all duration-300 rounded-md shadow-md border border-border/50 flex items-center h-9">
+      <div className="bg-background/85 backdrop-blur-md hover:bg-background transition-all duration-200 rounded-md shadow-md border border-border/60 flex items-center h-8">
         <Button
           variant="ghost"
           size="sm"
           onClick={() => setIsMapFullscreen(!isMapFullscreen)}
-          className="h-9 px-2.5 text-xs gap-1.5 hover:text-primary font-medium"
+          className="h-8 px-2 text-[11px] gap-1 hover:text-primary font-medium"
           title={isMapFullscreen ? "Keluar Fullscreen (Esc)" : "Fullscreen Peta"}
         >
           {isMapFullscreen ? (
             <>
               <Minimize2 className="w-3.5 h-3.5 text-rose-500" />
-              <span className="hidden xs:inline">Keluar</span>
+              <span className="hidden sm:inline">Keluar</span>
             </>
           ) : (
             <>
               <Maximize2 className="w-3.5 h-3.5 text-primary" />
-              <span className="hidden xs:inline">Fullscreen</span>
+              <span className="hidden sm:inline">Fullscreen</span>
             </>
           )}
         </Button>
       </div>
-      <div className="bg-background/65 backdrop-blur-md hover:bg-background/85 transition-all duration-300 rounded-md shadow-md border border-border/50 px-2 flex items-center gap-2 h-9">
-        <Label htmlFor="protected-area-toggle" className="text-[11px] cursor-pointer text-muted-foreground font-semibold uppercase tracking-wider flex items-center gap-1">
-          <Trees className="w-3.5 h-3.5 text-emerald-500" /> Kawasan Lindung
+
+      {/* Toggle Overlay IUP */}
+      <div className={cn(
+        "bg-background/85 backdrop-blur-md hover:bg-background transition-all duration-200 rounded-md shadow-md border px-2 flex items-center gap-1.5 h-8",
+        showIupOverlay ? "border-amber-500/70 bg-amber-500/15" : "border-border/60"
+      )}>
+        <Label htmlFor="dashboard-iup-toggle" className="text-[10px] cursor-pointer text-foreground font-semibold uppercase tracking-wider flex items-center gap-1 whitespace-nowrap">
+          <Landmark className="w-3 h-3 text-amber-400" /> IUP
         </Label>
-        <Switch checked={showProtectedArea} onCheckedChange={setShowProtectedArea} id="protected-area-toggle" className="scale-75 data-[state=checked]:bg-emerald-600" />
+        <Switch checked={showIupOverlay} onCheckedChange={handleToggleIupOverlay} id="dashboard-iup-toggle" className="scale-75 data-[state=checked]:bg-amber-500" />
+      </div>
+
+      {/* Toggle Overlay HGU */}
+      <div className={cn(
+        "bg-background/85 backdrop-blur-md hover:bg-background transition-all duration-200 rounded-md shadow-md border px-2 flex items-center gap-1.5 h-8",
+        showHguOverlay ? "border-emerald-500/70 bg-emerald-500/15" : "border-border/60"
+      )}>
+        <Label htmlFor="dashboard-hgu-toggle" className="text-[10px] cursor-pointer text-foreground font-semibold uppercase tracking-wider flex items-center gap-1 whitespace-nowrap">
+          <GanttChartSquare className="w-3 h-3 text-emerald-400" /> HGU
+        </Label>
+        <Switch checked={showHguOverlay} onCheckedChange={handleToggleHguOverlay} id="dashboard-hgu-toggle" className="scale-75 data-[state=checked]:bg-emerald-500" />
+      </div>
+
+      {/* Toggle Arsir Kawasan Hutan */}
+      <div className={cn(
+        "bg-background/85 backdrop-blur-md hover:bg-background transition-all duration-200 rounded-md shadow-md border px-2 flex items-center gap-1.5 h-8",
+        showForestHatch ? "border-green-500/70 bg-green-500/15" : "border-border/60"
+      )}>
+        <Label htmlFor="dashboard-forest-hatch-toggle" className="text-[10px] cursor-pointer text-foreground font-semibold uppercase tracking-wider flex items-center gap-1 whitespace-nowrap">
+          <Trees className="w-3 h-3 text-green-400" /> Arsir Hutan
+        </Label>
+        <Switch checked={showForestHatch} onCheckedChange={setShowForestHatch} id="dashboard-forest-hatch-toggle" className="scale-75 data-[state=checked]:bg-green-600" />
+      </div>
+
+      {/* Toggle Kawasan Lindung (WDPA) */}
+      <div className={cn(
+        "bg-background/85 backdrop-blur-md hover:bg-background transition-all duration-200 rounded-md shadow-md border px-2 flex items-center gap-1.5 h-8",
+        showProtectedArea ? "border-teal-500/60 bg-teal-500/10" : "border-border/60"
+      )}>
+        <Label htmlFor="protected-area-toggle" className="text-[10px] cursor-pointer text-foreground font-semibold uppercase tracking-wider flex items-center gap-1 whitespace-nowrap">
+          <ShieldCheck className="w-3 h-3 text-teal-400" /> Lindung
+        </Label>
+        <Switch checked={showProtectedArea} onCheckedChange={setShowProtectedArea} id="protected-area-toggle" className="scale-75 data-[state=checked]:bg-teal-600" />
       </div>
     </div>
   );
@@ -489,7 +745,7 @@ function AdminDashboard() {
         >
           <FileText className="h-3.5 w-3.5" />
           Detail
-          {selectedItem && (
+          {(selectedItem || selectedSpatial) && (
             <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse ml-0.5" />
           )}
         </button>
@@ -591,6 +847,14 @@ function AdminDashboard() {
               selectedMarkerId={selectedItem?.id}
               onMarkerClick={handleItemClick}
               showProtectedArea={showProtectedArea}
+              showWiup={showIupOverlay}
+              selectedFeatureId={selectedSpatial?.type === 'IUP' ? selectedSpatial.id : null}
+              onFeatureSelect={handleDashboardIupSelect}
+              showHgu={showHguOverlay}
+              selectedHguId={selectedSpatial?.type === 'HGU' ? selectedSpatial.id : null}
+              onHguSelect={handleDashboardHguSelect}
+              showForestHatch={showForestHatch}
+              onForestHatchChange={setShowForestHatch}
               center={
                 selectedItem?.latitude && selectedItem?.longitude
                   ? { lat: selectedItem.latitude, lng: selectedItem.longitude }
@@ -621,6 +885,14 @@ function AdminDashboard() {
               selectedMarkerId={selectedItem?.id}
               onMarkerClick={handleItemClick}
               showProtectedArea={showProtectedArea}
+              showWiup={showIupOverlay}
+              selectedFeatureId={selectedSpatial?.type === 'IUP' ? selectedSpatial.id : null}
+              onFeatureSelect={handleDashboardIupSelect}
+              showHgu={showHguOverlay}
+              selectedHguId={selectedSpatial?.type === 'HGU' ? selectedSpatial.id : null}
+              onHguSelect={handleDashboardHguSelect}
+              showForestHatch={showForestHatch}
+              onForestHatchChange={setShowForestHatch}
               center={
                 selectedItem?.latitude && selectedItem?.longitude
                   ? { lat: selectedItem.latitude, lng: selectedItem.longitude }
