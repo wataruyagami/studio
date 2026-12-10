@@ -10,6 +10,23 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ['192.168.1.2', '192.168.1.2:3000', '192.168.1.2:3001'],
   /* config options here */
   output: 'standalone',
+  async headers() {
+    return [
+      {
+        source: '/sw.js',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'no-cache, no-store, must-revalidate',
+          },
+          {
+            key: 'Service-Worker-Allowed',
+            value: '/',
+          },
+        ],
+      },
+    ];
+  },
   async redirects() {
     return [
       {

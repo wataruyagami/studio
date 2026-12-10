@@ -1,75 +1,63 @@
-const CACHE_NAME = 'sentinel-v1';
-const ASSETS_TO_CACHE = [
-  '/',
-  '/dashboard',
-  '/pertambangan',
-  '/perkebunan',
-  '/lainnya',
-  '/laporan-polisi',
-  '/staf',
+const CACHE_NAME = 'sentinel-v2';
+const STATIC_ASSETS = [
   '/logo.png',
   '/favicon.ico',
 ];
 
+const isLocalDev = () =>
+  self.location.hostname === 'localhost' ||
+  self.location.hostname === '127.0.0.1' ||
+  self.location.hostname === '[::1]';
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(ASSETS_TO_CACHE).catch((err) => {
-        console.warn('SW install caching error:', err);
-      });
-    })
+    isLocalDev()
+      ? Promise.resolve()
+      : caches.open(CACHE_NAME).then((cache) =>
+          cache.addAll(STATIC_ASSETS).catch((err) => {
+            console.warn('SW install caching error:', err);
+          })
+        )
   );
   self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
-        keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
-      );
-    })
+    caches.keys().then((keys) =>
+      Promise.all(
+        keys
+          .filter((key) => isLocalDev() || key !== CACHE_NAME)
+          .map((key) => caches.delete(key))
+      )
+    )
   );
   self.clients.claim();
 });
 
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
+  // Never intercept in local dev or non-GET requests
+  if (isLocalDev() || event.request.method !== 'GET') return;
+
   const url = new URL(event.request.url);
 
-  // For API calls, try network first, then fallback to cache
-  if (url.pathname.startsWith('/api/')) {
-    event.respondWith(
-      fetch(event.request)
-        .then((response) => {
-          if (response && response.status === 200) {
-            const responseClone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseClone));
-          }
-          return response;
-        })
-        .catch(() => caches.match(event.request))
-    );
+  // Only handle same-origin requests
+  if (url.origin !== self.location.origin) return;
+
+  // NEVER intercept Next.js runtime/chunks/HMR, service worker itself, or API routes.
+  // Caching /_next/ chunks causes stale module factory errors after rebuilds/deployments.
+  if (
+    url.pathname.startsWith('/_next/') ||
+    url.pathname.startsWith('/api/') ||
+    url.pathname === '/sw.js'
+  ) {
     return;
   }
 
-  // For HTML page navigations, try network first, then fallback to cache (prevents Next.js stale HTML hydration reload loops)
-  if (event.request.mode === 'navigate') {
-    event.respondWith(
-      fetch(event.request)
-        .then((response) => {
-          if (response && response.status === 200) {
-            const responseClone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseClone));
-          }
-          return response;
-        })
-        .catch(() => caches.match(event.request))
-    );
-    return;
-  }
+  // Only cache immutable static branding/media assets (images & fonts)
+  const isCacheableStaticAsset = /\.(?:png|jpg|jpeg|webp|svg|ico|woff2?)$/i.test(url.pathname);
+  if (!isCacheableStaticAsset) return;
 
-  // For static page assets (images, fonts, static JS/CSS): cache first, stale-while-revalidate
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
       const fetchPromise = fetch(event.request)
