@@ -219,6 +219,8 @@ export function IUPDetailAndRadarPanel({
             type="IUP"
             id={selectedItem.id}
             name={selectedItem.nama_usaha || 'IUP Pertambangan'}
+            alamat={selectedItem.alamat || selectedItem.lokasi}
+            koordinat={selectedItem.koordinat}
             kabupaten={selectedItem.kabupaten}
             provinsi={selectedItem.provinsi}
             komoditas={selectedItem.komoditas}

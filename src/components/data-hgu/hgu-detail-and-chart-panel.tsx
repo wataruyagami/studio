@@ -183,6 +183,8 @@ export function HGUDetailAndChartPanel({
             type="HGU"
             id={selectedItem.id}
             name={selectedItem.skema || 'HGU Perkebunan'}
+            alamat={selectedItem.keterangan}
+            koordinat={selectedItem.koordinat}
             kabupaten={selectedItem.kabupaten}
             provinsi={selectedItem.provinsi}
             komoditas={selectedItem.kategori}

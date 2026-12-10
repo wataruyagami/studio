@@ -395,8 +395,8 @@ export default function DataIUPPage() {
               filterJenisIzin={filterJenisIzin}
               filterKomoditas={filterKomoditas}
               initialForestHatch={initialForestOverlay}
-              center={KUTAI_KARTANEGARA_CENTER}
-              zoom={8}
+              center={selectedFeatureId ? undefined : KUTAI_KARTANEGARA_CENTER}
+              zoom={selectedFeatureId ? undefined : 8}
             />
 
             {/* Compact IUP Polygon Color Legend */}

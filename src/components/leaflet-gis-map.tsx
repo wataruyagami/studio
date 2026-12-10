@@ -537,6 +537,7 @@ export function LeafletGisMap({
   const [rawMapStyle, setMapStyle] = useCookieState<string>('app_map_type_id', 'dark');
   const mapStyle = normalizeOsmStyle(rawMapStyle);
   const [mapReady, setMapReady] = useState(false);
+  const [wiupLoadedTick, setWiupLoadedTick] = useState(0);
   const [searchOpen, setSearchOpen] = useState(false);
   const [placeQuery, setPlaceQuery] = useState('');
   const [placeResults, setPlaceResults] = useState<Array<{ id: string; name: string; address: string; lat: number; lng: number }>>([]);
@@ -1218,6 +1219,7 @@ export function LeafletGisMap({
       lastViewportKeyRef.current = '';
 
       renderWiupFeatures(true);
+      setWiupLoadedTick((t) => t + 1);
 
       if (wiupFitBoundsKey > 0 && wiupFitBoundsKey !== lastFitBoundsKeyRef.current) {
         lastFitBoundsKeyRef.current = wiupFitBoundsKey;
@@ -1312,7 +1314,7 @@ export function LeafletGisMap({
         openStandalonePopup(centerLat, centerLng, content);
       }
     }
-  }, [mapReady, showWiup, selectedFeatureId]);
+  }, [mapReady, showWiup, selectedFeatureId, wiupLoadedTick]);
 
   // 8b. HGU Viewport Layer & Click/Filter Sync
   const renderHguLayer = (features: any[]) => {
