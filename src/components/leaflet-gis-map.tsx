@@ -603,10 +603,13 @@ export function LeafletGisMap({
     });
   };
 
+  const isMapAlive = (m: LType.Map | null): m is LType.Map =>
+    Boolean(m && (m as any)._mapPane && (m as any)._loaded && (m as any)._container);
+
   const openStandalonePopup = (lat: number, lng: number, content: HTMLElement) => {
     const L = leafletRef.current;
     const map = mapRef.current;
-    if (!L || !map) return;
+    if (!L || !isMapAlive(map)) return;
 
     if (activePopupRef.current) {
       map.closePopup(activePopupRef.current);
@@ -663,6 +666,47 @@ export function LeafletGisMap({
       const L = (await import('leaflet')).default;
       try {
         await import('@maplibre/maplibre-gl-leaflet');
+        const proto = (L as any).MaplibreGL?.prototype;
+        if (proto && !proto.__sentinelSafePatched) {
+          const guardedMethods = ['_update', '_animateZoom', '_zoomEnd', '_transitionEnd', '_pinchZoom', '_resize'];
+          for (const method of guardedMethods) {
+            const orig = proto[method];
+            if (typeof orig === 'function') {
+              proto[method] = function (...args: any[]) {
+                if (!this._map || !this._map._mapPane || !this._glMap) return;
+                try {
+                  return orig.apply(this, args);
+                } catch {
+                  // Ignore transient Leaflet pane teardown races
+                }
+              };
+            }
+          }
+          const origOnRemove = proto.onRemove;
+          if (typeof origOnRemove === 'function') {
+            proto.onRemove = function (m: any) {
+              try {
+                if (this._map && this._map._proxy && this._map.options?.zoomAnimation) {
+                  L.DomEvent.off(this._map._proxy, L.DomUtil.TRANSITION_END, this._transitionEnd, this);
+                }
+                const paneName = this.getPaneName?.();
+                const pane = paneName && m?.getPane?.(paneName);
+                if (pane && this._container && this._container.parentNode === pane) {
+                  pane.removeChild(this._container);
+                }
+              } catch {
+                // Ignore DOM cleanup errors
+              }
+              try {
+                this._glMap?.remove?.();
+              } catch {
+                // Ignore WebGL cleanup errors
+              }
+              this._glMap = null;
+            };
+          }
+          proto.__sentinelSafePatched = true;
+        }
       } catch (err) {
         console.warn('MapLibre GL Leaflet plugin failed to load, will use raster fallback:', err);
       }
@@ -677,6 +721,9 @@ export function LeafletGisMap({
         zoomControl: false,
         attributionControl: true,
         preferCanvas: true,
+        zoomAnimation: false,
+        fadeAnimation: false,
+        markerZoomAnimation: false,
       });
 
       mapRef.current = map;
@@ -688,9 +735,27 @@ export function LeafletGisMap({
 
     return () => {
       isMounted = false;
-      if (mapRef.current) {
-        mapRef.current.remove();
-        mapRef.current = null;
+      const map = mapRef.current;
+      mapRef.current = null;
+      if (map) {
+        try {
+          map.stop();
+        } catch {
+          // Ignore
+        }
+        try {
+          if (baseLayerRef.current) {
+            map.removeLayer(baseLayerRef.current);
+            baseLayerRef.current = null;
+          }
+        } catch {
+          baseLayerRef.current = null;
+        }
+        try {
+          map.remove();
+        } catch {
+          // Ignore teardown errors
+        }
       }
       setMapReady(false);
     };
@@ -698,24 +763,32 @@ export function LeafletGisMap({
 
   // 2. Sync external center & zoom
   useEffect(() => {
-    if (!mapReady || !mapRef.current || !center) return;
+    if (!mapReady || !isMapAlive(mapRef.current) || !center) return;
     mapRef.current.setView([center.lat, center.lng], zoom || mapRef.current.getZoom(), {
-      animate: true,
+      animate: false,
     });
   }, [mapReady, center?.lat, center?.lng, zoom]);
 
   // 3. Sync Base Tile Layer (OSM & CARTO style variations)
   useEffect(() => {
-    if (!mapReady || !mapRef.current || !leafletRef.current) return;
+    if (!mapReady || !isMapAlive(mapRef.current) || !leafletRef.current) return;
     const L = leafletRef.current;
     const map = mapRef.current;
 
     if (baseLayerRef.current) {
-      map.removeLayer(baseLayerRef.current);
+      try {
+        map.removeLayer(baseLayerRef.current);
+      } catch {
+        // Ignore
+      }
       baseLayerRef.current = null;
     }
     if (labelLayerRef.current) {
-      map.removeLayer(labelLayerRef.current);
+      try {
+        map.removeLayer(labelLayerRef.current);
+      } catch {
+        // Ignore
+      }
       labelLayerRef.current = null;
     }
 
@@ -826,8 +899,8 @@ export function LeafletGisMap({
             const fid = String(subLayer?.feature?.id ?? subLayer?.feature?.properties?.id ?? '');
             if (fid === focusedProvinceId && typeof subLayer.getBounds === 'function') {
               const b = subLayer.getBounds();
-              if (b?.isValid()) {
-                map.fitBounds(b, { padding: [24, 24], animate: true });
+              if (b?.isValid() && isMapAlive(map)) {
+                map.fitBounds(b, { padding: [24, 24], animate: false });
               }
             }
           });
@@ -1301,13 +1374,13 @@ export function LeafletGisMap({
       renderWiupFeatures(true);
 
       if (!triggeredFromMapClick) {
-        if (b.minLng !== Infinity) {
+        if (b.minLng !== Infinity && isMapAlive(map)) {
           map.fitBounds(
             [
               [b.minLat, b.minLng],
               [b.maxLat, b.maxLng],
             ],
-            { maxZoom: 13, padding: [40, 40], animate: true }
+            { maxZoom: 13, padding: [40, 40], animate: false }
           );
         }
         const content = createIupPopupElement(rawFeat.properties || null, centerLat, centerLng, notifyCopy);
@@ -1494,13 +1567,13 @@ export function LeafletGisMap({
       const centerLat = b.minLat !== Infinity ? (b.minLat + b.maxLat) / 2 : KUKAR_CENTER[0];
       const centerLng = b.minLng !== Infinity ? (b.minLng + b.maxLng) / 2 : KUKAR_CENTER[1];
 
-      if (b.minLng !== Infinity) {
+      if (b.minLng !== Infinity && isMapAlive(mapRef.current)) {
         mapRef.current.fitBounds(
           [
             [b.minLat, b.minLng],
             [b.maxLat, b.maxLng],
           ],
-          { maxZoom: 13, padding: [40, 40], animate: true }
+          { maxZoom: 13, padding: [40, 40], animate: false }
         );
       }
       const content = createHguPopupElement(target.properties || null, centerLat, centerLng, notifyCopy);
