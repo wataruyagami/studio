@@ -44,7 +44,7 @@ export default function PertambanganPage() {
         title: 'Data Dihapus',
         description: 'Data pertambangan berhasil dihapus.',
       });
-      if (selectedObject?.id === id) setSelectedObject(null);
+      setSelectedObject((prev) => (prev?.id === id ? null : prev));
     } catch (error) {
       console.error("Error deleting document:", error);
       toast({
@@ -53,7 +53,7 @@ export default function PertambanganPage() {
         description: 'Terjadi kesalahan saat menghapus data.',
       });
     }
-  }, [firestore, toast, selectedObject]);
+  }, [firestore, toast]);
 
   const tableColumns = React.useMemo(() => columns({ onDelete: handleDelete }), [handleDelete]);
 

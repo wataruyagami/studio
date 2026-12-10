@@ -1,13 +1,21 @@
 
 'use client';
 
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { DataTable } from '@/components/data-table/data-table';
 import { columns as usersColumns } from '@/components/users/columns';
 import { useFirebase, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, deleteDoc, doc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import type { User } from '@/lib/types';
+
+const EMPTY_USERS: User[] = [];
+const USERS_TOOLBAR_PROPS = {
+  filterColumnId: "name",
+  addHref: "/users/new",
+  addLabel: "Tambah Pengguna",
+  showExport: false,
+};
 
 export default function UsersPage() {
   const { firestore } = useFirebase();
@@ -39,7 +47,7 @@ export default function UsersPage() {
       }
   }, [firestore, toast]);
   
-  const tableColumns = usersColumns({ onDelete: handleDeleteUser });
+  const tableColumns = useMemo(() => usersColumns({ onDelete: handleDeleteUser }), [handleDeleteUser]);
 
   return (
     <div className="space-y-4 h-full flex flex-col p-4 md:p-6">
@@ -53,14 +61,9 @@ export default function UsersPage() {
       </div>
       <DataTable
         columns={tableColumns}
-        data={usersData || []}
+        data={usersData || EMPTY_USERS}
         isLoading={isDataLoading}
-        toolbarProps={{
-          filterColumnId: "name",
-          addHref: "/users/new",
-          addLabel: "Tambah Pengguna",
-          showExport: false,
-        }}
+        toolbarProps={USERS_TOOLBAR_PROPS}
       />
     </div>
   );

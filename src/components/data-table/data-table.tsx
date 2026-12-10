@@ -62,6 +62,8 @@ interface DataTableProps<TData, TValue> {
   onExportPdf?: () => void;
 }
 
+const EMPTY_ATTENTION_IDS = new Set<string>();
+
 export function DataTable<TData, TValue>({
   columns,
   data,
@@ -73,7 +75,7 @@ export function DataTable<TData, TValue>({
   onRowClick,
   selectedRowId,
   onRowHover,
-  attentionRowIds = new Set(),
+  attentionRowIds = EMPTY_ATTENTION_IDS,
   onExport,
   onExportPdf,
 }: DataTableProps<TData, TValue>) {
@@ -84,7 +86,9 @@ export function DataTable<TData, TValue>({
     React.useState<ColumnFiltersState>([]);
   const [sorting, setSorting] = React.useState<SortingState>([]);
 
-  const table = useReactTable({
+  const hasFacetedFilters = Boolean(toolbarProps?.filterColumns?.length);
+
+  const table = useReactTable<TData>({
     data,
     columns,
     initialState: {
@@ -107,8 +111,8 @@ export function DataTable<TData, TValue>({
     getFilteredRowModel: getFilteredRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
     getSortedRowModel: getSortedRowModel(),
-    getFacetedRowModel: getFacetedRowModel(),
-    getFacetedUniqueValues: getFacetedUniqueValues(),
+    getFacetedRowModel: hasFacetedFilters ? getFacetedRowModel() : undefined,
+    getFacetedUniqueValues: hasFacetedFilters ? getFacetedUniqueValues() : undefined,
   });
 
   const selectedRowRef = React.useRef<HTMLTableRowElement | null>(null);

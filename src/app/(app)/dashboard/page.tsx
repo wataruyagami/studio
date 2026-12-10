@@ -31,8 +31,31 @@ import { CaseStatusLineChart } from "@/components/dashboard/case-status-line-cha
 import { ForestOverlapRollingWidget } from "@/components/dashboard/forest-overlap-rolling-widget";
 
 
-import { cachedFetch } from '@/lib/data-cache';
 import { useCookieState } from '@/lib/cookie-utils';
+
+function StatusBadge({ status }: { status: CriminalCase['status_perkara'] }) {
+  const variant: 'default' | 'secondary' | 'destructive' | 'outline' =
+    status === 'P21'
+      ? 'default'
+      : ['Lidik', 'Sidik'].includes(status)
+      ? 'outline'
+      : ['Henti Lidik', 'Henti Sidik'].includes(status)
+      ? 'destructive'
+      : 'secondary';
+
+  const statusColor =
+    status === 'P21'
+      ? 'bg-green-500 hover:bg-green-600'
+      : status === 'Sidik'
+      ? 'border-amber-500 text-amber-500'
+      : '';
+
+  return (
+    <Badge variant={variant} className={cn('whitespace-nowrap text-xs', statusColor)}>
+      {status}
+    </Badge>
+  );
+}
 
 function AdminDashboard() {
   const { firestore } = useFirebase();
@@ -278,24 +301,7 @@ function AdminDashboard() {
     }
   };
 
-  const StatusBadge = ({ status }: { status: CriminalCase['status_perkara'] }) => {
-    const variant: 'default' | 'secondary' | 'destructive' | 'outline' =
-      status === 'P21'
-        ? 'default'
-        : ['Lidik', 'Sidik'].includes(status)
-        ? 'outline'
-        : ['Henti Lidik', 'Henti Sidik'].includes(status)
-        ? 'destructive'
-        : 'secondary';
-    
-    const statusColor = status === 'P21' ? 'bg-green-500 hover:bg-green-600' :
-                        status === 'Sidik' ? 'border-amber-500 text-amber-500' :
-                        '';
-  
-    return <Badge variant={variant} className={cn("whitespace-nowrap text-xs", statusColor)}>{status}</Badge>;
-  };
-
-  const MapControls = () => (
+  const mapControlsElement = (
     <div className="absolute top-2 right-14 z-10 flex flex-wrap justify-end gap-2 pointer-events-auto">
       {/* Tombol Fullscreen Maps */}
       <div className="bg-background/65 backdrop-blur-md hover:bg-background/85 transition-all duration-300 rounded-md shadow-md border border-border/50 flex items-center h-9">
@@ -579,7 +585,7 @@ function AdminDashboard() {
             ? "fixed inset-0 z-[100] w-screen h-screen bg-background rounded-none border-0 m-0 p-0"
             : "lg:col-span-2 h-full min-h-[380px] max-h-[calc(100vh-13rem)] rounded-lg border"
         )}>
-            <MapControls />
+            {mapControlsElement}
             <MapComponent 
               markers={mapMarkers}
               selectedMarkerId={selectedItem?.id}
@@ -609,7 +615,7 @@ function AdminDashboard() {
               ? "fixed inset-0 z-[100] w-screen h-screen bg-background rounded-none border-0 m-0 p-0"
               : "h-[55vh] rounded-lg border"
           )}>
-            <MapControls />
+            {mapControlsElement}
             <MapComponent 
               markers={mapMarkers}
               selectedMarkerId={selectedItem?.id}

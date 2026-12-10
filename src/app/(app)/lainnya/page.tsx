@@ -47,7 +47,7 @@ export default function LainnyaPage() {
         title: 'Data Dihapus',
         description: 'Data objek lainnya berhasil dihapus.',
       });
-      if (selectedObject?.id === id) setSelectedObject(null);
+      setSelectedObject((prev) => (prev?.id === id ? null : prev));
     } catch (error) {
       console.error("Error deleting document:", error);
       toast({
@@ -56,7 +56,7 @@ export default function LainnyaPage() {
         description: 'Terjadi kesalahan saat menghapus data.',
       });
     }
-  }, [firestore, toast, selectedObject]);
+  }, [firestore, toast]);
 
   const tableColumns = React.useMemo(() => columns({ onDelete: handleDelete }), [handleDelete]);
 
