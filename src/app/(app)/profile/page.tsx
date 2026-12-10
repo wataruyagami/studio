@@ -22,6 +22,8 @@ import { KeyRound, Save, Eye, EyeOff } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useState } from 'react';
 import { getNormalizedUserInfo } from '@/lib/role-permissions';
+import { useFirebase } from '@/firebase';
+import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
 
 const profileSchema = z.object({
   name: z.string().min(1, 'Nama harus diisi'),
@@ -48,8 +50,10 @@ const passwordSchema = z.object({
 type PasswordFormValues = z.infer<typeof passwordSchema>;
 
 export default function ProfilePage() {
+  const { auth } = useFirebase();
   const { toast } = useToast();
   const { user, isUserLoading } = useUser();
+  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -81,14 +85,43 @@ export default function ProfilePage() {
     // This form is read-only, so this function is not used for saving.
   }
 
-  function onPasswordSubmit(data: PasswordFormValues) {
-    // Di sini akan ditambahkan logika untuk mengubah password di Firebase Auth
-    console.log('Password change attempt:', data);
-    toast({
-      title: 'Password Diubah',
-      description: 'Password Anda telah berhasil diperbarui.',
-    });
-    passwordForm.reset();
+  async function onPasswordSubmit(data: PasswordFormValues) {
+    const currentUser = auth?.currentUser;
+    if (!currentUser || !currentUser.email) {
+      toast({
+        variant: 'destructive',
+        title: 'Sesi Tidak Valid',
+        description: 'Silakan login ulang sebelum mengubah password.',
+      });
+      return;
+    }
+
+    setIsUpdatingPassword(true);
+    try {
+      const credential = EmailAuthProvider.credential(currentUser.email, data.currentPassword);
+      await reauthenticateWithCredential(currentUser, credential);
+      await updatePassword(currentUser, data.newPassword);
+      toast({
+        title: 'Password Diubah',
+        description: 'Password akun Anda telah berhasil diperbarui di Firebase Auth.',
+      });
+      passwordForm.reset();
+    } catch (err: any) {
+      const code = err?.code || '';
+      const message =
+        code === 'auth/wrong-password' || code === 'auth/invalid-credential'
+          ? 'Password saat ini tidak sesuai.'
+          : code === 'auth/too-many-requests'
+          ? 'Terlalu banyak percobaan. Silakan coba beberapa saat lagi.'
+          : err?.message || 'Gagal memperbarui password.';
+      toast({
+        variant: 'destructive',
+        title: 'Gagal Mengubah Password',
+        description: message,
+      });
+    } finally {
+      setIsUpdatingPassword(false);
+    }
   }
 
   if (isUserLoading || !user) {
@@ -356,9 +389,9 @@ export default function ProfilePage() {
                             )}
                         />
                         <div className="flex justify-end pt-2">
-                            <Button type="submit">
+                            <Button type="submit" disabled={isUpdatingPassword}>
                                 <KeyRound className="mr-2 h-4 w-4" />
-                                Ubah Password
+                                {isUpdatingPassword ? 'Menyimpan...' : 'Ubah Password'}
                             </Button>
                         </div>
                     </form>

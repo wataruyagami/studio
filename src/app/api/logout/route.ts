@@ -12,6 +12,7 @@ export async function POST(request: Request) {
     name: 'session',
     value: '',
     httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
     path: '/',
     maxAge: 0, // Expire immediately
     sameSite: 'strict',

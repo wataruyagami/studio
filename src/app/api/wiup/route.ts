@@ -11,6 +11,21 @@ import {
 
 export const dynamic = 'force-dynamic';
 
+function isAuthorizedMutation(request: NextRequest): boolean {
+  const sessionCookie = request.cookies.get('session')?.value;
+  if (sessionCookie) return true;
+  const origin = request.headers.get('origin');
+  const host = request.headers.get('host');
+  if (origin && host) {
+    try {
+      return new URL(origin).host === host;
+    } catch {
+      return false;
+    }
+  }
+  return process.env.NODE_ENV !== 'production';
+}
+
 const WIUP_STORAGE_URL =
   'https://firebasestorage.googleapis.com/v0/b/studio-7050084680-2c4aa.firebasestorage.app/o/WIUP_Indonesia.geojson?alt=media';
 
@@ -181,6 +196,9 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  if (!isAuthorizedMutation(request)) {
+    return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
+  }
   try {
     const body = await request.json();
     const rawGeoJson = body?.geojson ?? body;
@@ -214,7 +232,10 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function DELETE() {
+export async function DELETE(request: NextRequest) {
+  if (!isAuthorizedMutation(request)) {
+    return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
+  }
   try {
     try {
       await fs.unlink(CUSTOM_WIUP_PATH);

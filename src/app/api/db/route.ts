@@ -3,6 +3,21 @@ import { ensurePgSchema, getPgPool, isValidPgTable } from '@/lib/postgres';
 
 export const dynamic = 'force-dynamic';
 
+function isAuthorizedMutation(request: NextRequest): boolean {
+  const sessionCookie = request.cookies.get('session')?.value;
+  if (sessionCookie) return true;
+  const origin = request.headers.get('origin');
+  const host = request.headers.get('host');
+  if (origin && host) {
+    try {
+      return new URL(origin).host === host;
+    } catch {
+      return false;
+    }
+  }
+  return process.env.NODE_ENV !== 'production';
+}
+
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
@@ -40,6 +55,9 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  if (!isAuthorizedMutation(request)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
   try {
     const body = await request.json();
     const table = String(body?.collection || '');
@@ -75,6 +93,9 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
+  if (!isAuthorizedMutation(request)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
   try {
     const { searchParams } = new URL(request.url);
     const table = searchParams.get('collection') || '';
