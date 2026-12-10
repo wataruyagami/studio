@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Badge } from '@/components/ui/badge';
 import { Trees, AlertTriangle, Pause, Play, MapPin } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -14,6 +15,9 @@ export interface ForestOverlapItem {
   kabupaten: string;
   provinsi: string;
   forestSkema: string;
+  luasTotalHa?: number;
+  luasIrisanHa?: number;
+  persentaseIrisan?: number;
   center: [number, number];
 }
 
@@ -30,6 +34,7 @@ interface ForestOverlapRollingWidgetProps {
 export function ForestOverlapRollingWidget({
   onFocusCoordinate,
 }: ForestOverlapRollingWidgetProps) {
+  const router = useRouter();
   const [summary, setSummary] = useState<ForestOverlapSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isPaused, setIsPaused] = useState(false);
@@ -138,6 +143,8 @@ export function ForestOverlapRollingWidget({
               key={`${item.type}-${item.id}-${idx}`}
               type="button"
               onClick={() => {
+                const targetBase = item.type === 'IUP' ? '/data-iup' : '/data-hgu';
+                router.push(`${targetBase}?focusId=${encodeURIComponent(item.id)}&forestOverlay=1`);
                 if (onFocusCoordinate && item.center?.length === 2) {
                   onFocusCoordinate(item.center[0], item.center[1]);
                 }
@@ -170,6 +177,7 @@ export function ForestOverlapRollingWidget({
                 <div className="text-[10px] text-muted-foreground truncate flex items-center gap-1">
                   <AlertTriangle className="w-2.5 h-2.5 text-amber-400 flex-shrink-0" />
                   <span className="truncate">
+                    {item.luasIrisanHa != null ? `± ${item.luasIrisanHa.toLocaleString('id-ID')} Ha • ` : ''}
                     {item.forestSkema} • {item.kabupaten !== '-' ? item.kabupaten : item.provinsi}
                   </span>
                 </div>

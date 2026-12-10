@@ -47,6 +47,16 @@ export default function DataIUPPage() {
   const deferredSearchQuery = useDeferredValue(searchQuery);
   const [selectedMarkerId, setSelectedMarkerId] = useState<string | undefined>(undefined);
   const [selectedFeatureId, setSelectedFeatureId] = useState<string | null>(null);
+  const [initialForestOverlay, setInitialForestOverlay] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const focusId = params.get('focusId');
+    const forestOverlay = params.get('forestOverlay');
+    if (focusId) setSelectedFeatureId(focusId);
+    if (forestOverlay === '1') setInitialForestOverlay(true);
+  }, []);
   const [wiupGeoJson, setWiupGeoJson] = useState<NormalizedFeatureCollection | null>(null);
   const [geoJsonData, setGeoJsonData] = useState<DataIUPItem[]>([]);
   const [isLoadingGeoJson, setIsLoadingGeoJson] = useState(true);
@@ -384,6 +394,7 @@ export default function DataIUPPage() {
               filterKabupaten={filterKabupaten}
               filterJenisIzin={filterJenisIzin}
               filterKomoditas={filterKomoditas}
+              initialForestHatch={initialForestOverlay}
               center={KUTAI_KARTANEGARA_CENTER}
               zoom={8}
             />

@@ -39,6 +39,16 @@ export default function DataHGUPage() {
   const deferredSearchQuery = useDeferredValue(searchQuery);
   const [selectedMarkerId, setSelectedMarkerId] = useState<string | undefined>(undefined);
   const [selectedFeatureId, setSelectedFeatureId] = useState<string | null>(null);
+  const [initialForestOverlay, setInitialForestOverlay] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const focusId = params.get('focusId');
+    const forestOverlay = params.get('forestOverlay');
+    if (focusId) setSelectedFeatureId(focusId);
+    if (forestOverlay === '1') setInitialForestOverlay(true);
+  }, []);
   const [hguItems, setHguItems] = useState<DataHGUItem[]>([]);
   const [isLoadingHgu, setIsLoadingHgu] = useState(true);
 
@@ -345,6 +355,7 @@ export default function DataHGUPage() {
               hguFilters={hguFilters}
               selectedHguId={selectedFeatureId}
               onHguSelect={(id) => setSelectedFeatureId((prev) => (prev === id ? null : id))}
+              initialForestHatch={initialForestOverlay}
               center={KUTAI_KARTANEGARA_CENTER}
               zoom={8}
             />

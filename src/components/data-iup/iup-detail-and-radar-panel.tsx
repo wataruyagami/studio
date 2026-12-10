@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Building2, X, MapPin, Calendar, Scale, Layers, Award, FileText, Compass, TrendingUp, Navigation, Home } from 'lucide-react';
 import type { DataIUPItem } from './columns';
+import { ForestOverlapAiBox } from '@/components/shared/forest-overlap-ai-box';
 
 interface IUPDetailAndRadarPanelProps {
   selectedItem?: DataIUPItem | null;
@@ -213,6 +214,15 @@ export function IUPDetailAndRadarPanel({
               {selectedItem.alamat || selectedItem.lokasi || '-'}
             </p>
           </div>
+
+          <ForestOverlapAiBox
+            type="IUP"
+            id={selectedItem.id}
+            name={selectedItem.nama_usaha || 'IUP Pertambangan'}
+            kabupaten={selectedItem.kabupaten}
+            provinsi={selectedItem.provinsi}
+            komoditas={selectedItem.komoditas}
+          />
         </CardContent>
       </Card>
     );

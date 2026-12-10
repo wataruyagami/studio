@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { X, MapPin, Scale, Layers, Award, FileText, Compass, TrendingUp, Navigation, Info } from 'lucide-react';
 import type { DataHGUItem } from './columns';
+import { ForestOverlapAiBox } from '@/components/shared/forest-overlap-ai-box';
 
 interface HGUDetailAndChartPanelProps {
   selectedItem?: DataHGUItem | null;
@@ -177,6 +178,15 @@ export function HGUDetailAndChartPanel({
               {selectedItem.keterangan || '-'}
             </p>
           </div>
+
+          <ForestOverlapAiBox
+            type="HGU"
+            id={selectedItem.id}
+            name={selectedItem.skema || 'HGU Perkebunan'}
+            kabupaten={selectedItem.kabupaten}
+            provinsi={selectedItem.provinsi}
+            komoditas={selectedItem.kategori}
+          />
         </CardContent>
       </Card>
     );

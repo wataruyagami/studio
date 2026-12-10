@@ -58,6 +58,7 @@ interface LeafletGisMapProps {
   hguFilters?: HguFilterState;
   selectedHguId?: string | null;
   onHguSelect?: (id: string | null) => void;
+  initialForestHatch?: boolean;
 }
 
 export type OsmMapStyle = 'dark' | 'light';
@@ -484,6 +485,7 @@ export function LeafletGisMap({
   hguFilters,
   selectedHguId = null,
   onHguSelect,
+  initialForestHatch = false,
 }: LeafletGisMapProps) {
   const { toast } = useToast();
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -520,6 +522,12 @@ export function LeafletGisMap({
   const [showProvinces, setShowProvinces] = useCookieState<boolean>('app_show_osm_provinces', true);
   const [focusedProvinceId, setFocusedProvinceId] = useState<string | null>(null);
   const [showForestHatch, setShowForestHatch] = useCookieState<boolean>('app_show_forest_hatch', false);
+
+  useEffect(() => {
+    if (initialForestHatch) {
+      setShowForestHatch(true);
+    }
+  }, [initialForestHatch, setShowForestHatch]);
   const [showKehutanan, setShowKehutanan] = useCookieState<boolean>('app_show_big_kehutanan', false);
   const [showSdaLingkungan, setShowSdaLingkungan] = useCookieState<boolean>('app_show_big_sda', false);
   const [showSatelliteOverlay, setShowSatelliteOverlay] = useCookieState<boolean>('app_show_sat_overlay', false);

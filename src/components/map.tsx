@@ -67,6 +67,7 @@ type MapComponentProps = {
   hguFilters?: HguFilterState;
   selectedHguId?: string | null;
   onHguSelect?: (id: string | null) => void;
+  initialForestHatch?: boolean;
 };
 
 
@@ -270,6 +271,7 @@ export function MapComponent({
   hguFilters,
   selectedHguId = null,
   onHguSelect,
+  initialForestHatch = false,
 }: MapComponentProps) {
   const [internalCenter, setInternalCenter] = useState<{ lat: number; lng: number }>(
     center || KUTAI_KARTANEGARA_CENTER
@@ -312,6 +314,7 @@ export function MapComponent({
         hguFilters={hguFilters}
         selectedHguId={selectedHguId}
         onHguSelect={onHguSelect}
+        initialForestHatch={initialForestHatch}
       />
       {!showProtectedArea && !hideLegend && (
         <SectorLegend markers={validMarkers} />
