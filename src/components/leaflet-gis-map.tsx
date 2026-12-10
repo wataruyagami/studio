@@ -5,13 +5,7 @@ import 'leaflet/dist/leaflet.css';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type LType from 'leaflet';
 import { Button } from './ui/button';
-import { Layers, LocateFixed, Lock, Hand, Plus, Minus, Moon, Sun, Compass, Map as MapIcon, Mountain, Satellite, Search, X, Box } from 'lucide-react';
-import dynamic from 'next/dynamic';
-
-const OpnaviMapOverlay = dynamic(
-  () => import('./opnavi-map-overlay').then((m) => m.OpnaviMapOverlay),
-  { ssr: false }
-);
+import { Layers, LocateFixed, Lock, Hand, Plus, Minus, Moon, Sun, Map as MapIcon, Search, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { useCookieState } from '@/lib/cookie-utils';
@@ -66,28 +60,21 @@ interface LeafletGisMapProps {
   onHguSelect?: (id: string | null) => void;
 }
 
-export type OsmMapStyle = 'dark' | 'voyager' | 'light' | 'osm' | 'topo' | 'satellite' | 'opnavi';
+export type OsmMapStyle = 'dark' | 'light';
 
 const OSM_MAP_STYLES: Array<{
   id: OsmMapStyle;
   label: string;
   description: string;
-  icon: 'moon' | 'compass' | 'sun' | 'map' | 'mountain' | 'satellite' | 'box';
+  icon: 'moon' | 'sun';
 }> = [
-  { id: 'voyager', label: 'Voyager', description: 'CARTO Voyager Vector', icon: 'compass' },
-  { id: 'dark', label: 'Dark', description: 'CARTO Dark Matter', icon: 'moon' },
-  { id: 'light', label: 'Light', description: 'CARTO Positron', icon: 'sun' },
-  { id: 'osm', label: 'OSM', description: 'OpenStreetMap Standar', icon: 'map' },
-  { id: 'topo', label: 'Topo', description: 'OpenTopoMap Kontur', icon: 'mountain' },
-  { id: 'satellite', label: 'Satelit', description: 'Esri World Imagery + Batas', icon: 'satellite' },
-  { id: 'opnavi', label: '3D Opnavi', description: 'Opnavi AMAP 3D Vector', icon: 'box' },
+  { id: 'dark', label: 'OSM Gelap', description: 'Basemap OSM Tema Gelap (CARTO Dark)', icon: 'moon' },
+  { id: 'light', label: 'OSM Terang', description: 'Basemap OSM Tema Terang (CARTO Voyager)', icon: 'sun' },
 ];
 
 function normalizeOsmStyle(val: string): OsmMapStyle {
-  if (val === 'roadmap') return 'voyager';
-  if (val === 'hybrid') return 'satellite';
-  if (OSM_MAP_STYLES.some((s) => s.id === val)) return val as OsmMapStyle;
-  return 'voyager';
+  if (val === 'light' || val === 'voyager' || val === 'osm') return 'light';
+  return 'dark';
 }
 
 const DIRECT_RENDER_THRESHOLD = 3000;
@@ -510,6 +497,7 @@ export function LeafletGisMap({
   const hatchedRendererRef = useRef<LType.Canvas | null>(null);
   const kehutananLayerRef = useRef<LType.GridLayer | null>(null);
   const sdaLayerRef = useRef<LType.GridLayer | null>(null);
+  const satelliteOverlayRef = useRef<LType.TileLayer | null>(null);
   const geoJsonLayerRef = useRef<LType.GeoJSON | null>(null);
   const hguLayerRef = useRef<LType.GeoJSON | null>(null);
   const hguFeaturesRef = useRef<any[]>([]);
@@ -534,27 +522,17 @@ export function LeafletGisMap({
   const [showForestHatch, setShowForestHatch] = useCookieState<boolean>('app_show_forest_hatch', false);
   const [showKehutanan, setShowKehutanan] = useCookieState<boolean>('app_show_big_kehutanan', false);
   const [showSdaLingkungan, setShowSdaLingkungan] = useCookieState<boolean>('app_show_big_sda', false);
+  const [showSatelliteOverlay, setShowSatelliteOverlay] = useCookieState<boolean>('app_show_sat_overlay', false);
+  const [showOpnaviClickInfo, setShowOpnaviClickInfo] = useCookieState<boolean>('app_show_opnavi_click', true);
   const [overlayMenuOpen, setOverlayMenuOpen] = useState(false);
   const [isPanLocked, setIsPanLocked] = useState(false);
-  const [rawMapStyle, setMapStyle] = useCookieState<string>('app_map_type_id', 'voyager');
+  const [rawMapStyle, setMapStyle] = useCookieState<string>('app_map_type_id', 'dark');
   const mapStyle = normalizeOsmStyle(rawMapStyle);
   const [mapReady, setMapReady] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [placeQuery, setPlaceQuery] = useState('');
   const [placeResults, setPlaceResults] = useState<Array<{ id: string; name: string; address: string; lat: number; lng: number }>>([]);
   const [isSearchingPlace, setIsSearchingPlace] = useState(false);
-  const [opnaviView, setOpnaviView] = useState<{ center: { lat: number; lng: number }; zoom: number }>({
-    center: center || { lat: KUKAR_CENTER[0], lng: KUKAR_CENTER[1] },
-    zoom: zoom || 8,
-  });
-
-  useEffect(() => {
-    if (center) {
-      setOpnaviView((prev) => ({ center, zoom: zoom ?? prev.zoom }));
-    } else if (zoom !== undefined) {
-      setOpnaviView((prev) => ({ ...prev, zoom }));
-    }
-  }, [center?.lat, center?.lng, zoom]);
 
   useEffect(() => {
     const q = placeQuery.trim();
@@ -759,56 +737,10 @@ export function LeafletGisMap({
       ).addTo(map);
     };
 
-    switch (mapStyle) {
-      case 'satellite':
-        baseLayerRef.current = L.tileLayer(
-          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-          {
-            maxZoom: 19,
-            attribution: 'Tiles &copy; Esri',
-          }
-        ).addTo(map);
-        labelLayerRef.current = L.tileLayer(
-          'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
-          {
-            maxZoom: 19,
-            pane: 'overlayPane',
-          }
-        ).addTo(map);
-        break;
-
-      case 'voyager':
-        addCartoVectorOrRaster('voyager-gl-style', 'rastertiles/voyager');
-        break;
-
-      case 'light':
-        addCartoVectorOrRaster('positron-gl-style', 'light_all');
-        break;
-
-      case 'osm':
-        baseLayerRef.current = L.tileLayer(
-          'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-          {
-            maxZoom: 19,
-            attribution: '&copy; OpenStreetMap contributors',
-          }
-        ).addTo(map);
-        break;
-
-      case 'topo':
-        baseLayerRef.current = L.tileLayer(
-          'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
-          {
-            maxZoom: 17,
-            attribution: 'Map data: &copy; OpenStreetMap contributors, SRTM | Map style: &copy; OpenTopoMap',
-          }
-        ).addTo(map);
-        break;
-
-      case 'dark':
-      default:
-        addCartoVectorOrRaster('dark-matter-gl-style', 'dark_all');
-        break;
+    if (mapStyle === 'light') {
+      addCartoVectorOrRaster('voyager-gl-style', 'rastertiles/voyager');
+    } else {
+      addCartoVectorOrRaster('dark-matter-gl-style', 'dark_all');
     }
   }, [mapReady, mapStyle]);
 
@@ -887,8 +819,6 @@ export function LeafletGisMap({
               const b = subLayer.getBounds();
               if (b?.isValid()) {
                 map.fitBounds(b, { padding: [24, 24], animate: true });
-                const c = b.getCenter();
-                setOpnaviView((prev) => ({ center: { lat: c.lat, lng: c.lng }, zoom: Math.max(6, map.getZoom()) }));
               }
             }
           });
@@ -1064,7 +994,58 @@ export function LeafletGisMap({
         'https://kspservices.big.go.id/satupeta/rest/services/PUBLIK/SUMBER_DAYA_ALAM_DAN_LINGKUNGAN/MapServer/export'
       ).addTo(map);
     }
-  }, [mapReady, showKehutanan, showForestHatch, showSdaLingkungan]);
+
+    if (satelliteOverlayRef.current) {
+      map.removeLayer(satelliteOverlayRef.current);
+      satelliteOverlayRef.current = null;
+    }
+    if (showSatelliteOverlay) {
+      satelliteOverlayRef.current = L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        {
+          maxZoom: 19,
+          opacity: 0.55,
+          pane: 'overlayPane',
+          attribution: 'Tiles &copy; Esri',
+        }
+      ).addTo(map);
+    }
+  }, [mapReady, showKehutanan, showForestHatch, showSdaLingkungan, showSatelliteOverlay]);
+
+  // 4d. Opnavi Click Reverse-Geocode Info Helper on OSM Map
+  useEffect(() => {
+    if (!mapReady || !mapRef.current || !showOpnaviClickInfo) return;
+    const map = mapRef.current;
+
+    const handleMapClick = async (e: LType.LeafletMouseEvent) => {
+      const { lat, lng } = e.latlng;
+      try {
+        const res = await fetch(`/api/reverse-geocode?lat=${lat}&lng=${lng}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        const container = document.createElement('div');
+        container.className = 'p-3 w-64 text-white bg-slate-900 rounded-xl border border-slate-700 shadow-2xl space-y-1 text-xs';
+        const parts = [data?.desa, data?.kecamatan, data?.kabupaten, data?.provinsi].filter(
+          (v) => v && v !== '-'
+        );
+        container.innerHTML = `
+          <div style="font-weight:700;color:#38bdf8;font-size:11px;text-transform:uppercase;letter-spacing:0.04em;">Info Lokasi (Opnavi / OSM)</div>
+          <div style="color:#f1f5f9;font-weight:600;">${escapeHtml(data?.displayName || parts.join(', ') || `${lat.toFixed(5)}, ${lng.toFixed(5)}`)}</div>
+          <div style="color:#94a3b8;font-size:10px;">Desa: ${escapeHtml(data?.desa || '-')} • Kec: ${escapeHtml(data?.kecamatan || '-')}</div>
+          <div style="color:#94a3b8;font-size:10px;">Kab/Kota: ${escapeHtml(data?.kabupaten || '-')} • Prov: ${escapeHtml(data?.provinsi || '-')}</div>
+          <div style="color:#fbbf24;font-size:10px;font-family:monospace;">${lat.toFixed(5)}, ${lng.toFixed(5)}</div>
+        `;
+        openStandalonePopup(lat, lng, container);
+      } catch {
+        // Ignore reverse-geocode click error
+      }
+    };
+
+    map.on('click', handleMapClick);
+    return () => {
+      map.off('click', handleMapClick);
+    };
+  }, [mapReady, showOpnaviClickInfo]);
 
   // 5. Sync Pan Lock
   useEffect(() => {
@@ -1623,21 +1604,9 @@ export function LeafletGisMap({
           }
         `
       }} />
-      <div ref={containerRef} className={cn('w-full h-full min-h-[250px]', mapStyle === 'opnavi' && 'hidden')} />
-      {mapStyle === 'opnavi' && (
-        <div className="w-full h-full min-h-[250px]">
-          <OpnaviMapOverlay
-            center={opnaviView.center}
-            zoom={opnaviView.zoom}
-            markers={markers}
-            selectedMarkerId={selectedMarkerId}
-            onMarkerClick={onMarkerClick}
-            isPanLocked={isPanLocked}
-          />
-        </div>
-      )}
+      <div ref={containerRef} className="w-full h-full min-h-[250px]" />
 
-      {/* Top-right Map Style Switcher & Opnavi Place Search */}
+      {/* Top-right OSM Theme Switcher (Dark/Light) & Opnavi Place Search */}
       <div className="absolute top-3 right-3 z-[400] pointer-events-auto flex flex-col items-end gap-1.5 max-w-[calc(100%-1.5rem)]">
         <div className="flex items-center gap-1 bg-background/85 backdrop-blur-md border border-border/60 rounded-lg p-1 shadow-md max-w-full overflow-x-auto">
           <button
@@ -1657,20 +1626,7 @@ export function LeafletGisMap({
           <span className="h-4 w-px bg-border/60 mx-0.5 flex-shrink-0" />
           {OSM_MAP_STYLES.map((style) => {
             const isActive = mapStyle === style.id;
-            const IconComponent =
-              style.icon === 'moon'
-                ? Moon
-                : style.icon === 'compass'
-                ? Compass
-                : style.icon === 'sun'
-                ? Sun
-                : style.icon === 'map'
-                ? MapIcon
-                : style.icon === 'mountain'
-                ? Mountain
-                : style.icon === 'box'
-                ? Box
-                : Satellite;
+            const IconComponent = style.icon === 'moon' ? Moon : Sun;
             return (
               <button
                 key={style.id}
@@ -1727,7 +1683,6 @@ export function LeafletGisMap({
                     type="button"
                     onClick={() => {
                       mapRef.current?.setView([item.lat, item.lng], 14, { animate: true });
-                      setOpnaviView({ center: { lat: item.lat, lng: item.lng }, zoom: 14 });
                       setSearchOpen(false);
                       toastRef.current({
                         title: item.name,
@@ -1839,6 +1794,24 @@ export function LeafletGisMap({
                 className="accent-sky-500 h-3.5 w-3.5"
               />
             </label>
+            <label className="flex items-center justify-between gap-2 cursor-pointer">
+              <span className="text-foreground">Citra Satelit (Overlay)</span>
+              <input
+                type="checkbox"
+                checked={showSatelliteOverlay}
+                onChange={(e) => setShowSatelliteOverlay(e.target.checked)}
+                className="accent-indigo-500 h-3.5 w-3.5"
+              />
+            </label>
+            <label className="flex items-center justify-between gap-2 cursor-pointer">
+              <span className="text-foreground">Info Alamat Klik (Opnavi)</span>
+              <input
+                type="checkbox"
+                checked={showOpnaviClickInfo}
+                onChange={(e) => setShowOpnaviClickInfo(e.target.checked)}
+                className="accent-cyan-500 h-3.5 w-3.5"
+              />
+            </label>
           </div>
         )}
         <div className="flex flex-col gap-1.5 shadow-lg">
@@ -1848,7 +1821,7 @@ export function LeafletGisMap({
           size="icon"
           className={cn(
             'w-9 h-9 bg-background/90 backdrop-blur border-border/50',
-            (overlayMenuOpen || showForestHatch || showKehutanan || showSdaLingkungan || focusedProvinceId !== null) &&
+            (overlayMenuOpen || showForestHatch || showKehutanan || showSdaLingkungan || showSatelliteOverlay || focusedProvinceId !== null) &&
               'bg-emerald-500/20 border-emerald-500/50 text-emerald-400'
           )}
           onClick={() => setOverlayMenuOpen((o) => !o)}
@@ -1883,16 +1856,12 @@ export function LeafletGisMap({
           type="button"
           variant="outline"
           size="icon"
-          onClick={() => {
-            const idx = OSM_MAP_STYLES.findIndex((s) => s.id === mapStyle);
-            const next = OSM_MAP_STYLES[(idx + 1) % OSM_MAP_STYLES.length];
-            setMapStyle(next.id);
-          }}
+          onClick={() => setMapStyle(mapStyle === 'dark' ? 'light' : 'dark')}
           className={cn(
             'h-9 w-9 bg-background/80 hover:bg-background backdrop-blur-md border-border/60 shadow-md',
-            mapStyle !== 'dark' && 'bg-amber-500/20 border-amber-500/50 text-amber-500'
+            mapStyle === 'light' && 'bg-amber-500/20 border-amber-500/50 text-amber-500'
           )}
-          title="Ganti Variasi Tampilan Peta OSM"
+          title="Ganti Tema OSM Gelap / Terang"
         >
           <Layers className="h-4 w-4" />
         </Button>
@@ -1901,13 +1870,7 @@ export function LeafletGisMap({
             type="button"
             variant="ghost"
             size="icon"
-            onClick={() => {
-              if (mapStyle === 'opnavi') {
-                setOpnaviView((prev) => ({ ...prev, zoom: Math.min(19, prev.zoom + 1) }));
-              } else {
-                mapRef.current?.zoomIn();
-              }
-            }}
+            onClick={() => mapRef.current?.zoomIn()}
             className="h-9 w-9 rounded-none hover:bg-muted/80 text-foreground"
             title="Perbesar"
           >
@@ -1917,13 +1880,7 @@ export function LeafletGisMap({
             type="button"
             variant="ghost"
             size="icon"
-            onClick={() => {
-              if (mapStyle === 'opnavi') {
-                setOpnaviView((prev) => ({ ...prev, zoom: Math.max(3, prev.zoom - 1) }));
-              } else {
-                mapRef.current?.zoomOut();
-              }
-            }}
+            onClick={() => mapRef.current?.zoomOut()}
             className="h-9 w-9 rounded-none hover:bg-muted/80 text-foreground"
             title="Perkecil"
           >
